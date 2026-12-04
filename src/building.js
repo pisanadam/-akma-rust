@@ -1,6 +1,6 @@
 // İnşa sistemi: temel, duvar, kapı çerçevesi, kapı, tavan/zemin, merdiven
 import * as THREE from 'three';
-import { twigTexture, woodTexture, stoneTexture } from './textures.js';
+import { twigTexture, woodTexture, stoneTexture, metalTexture } from './textures.js';
 
 export const C = 3;
 export const WALL_H = 3;
@@ -11,8 +11,9 @@ export const GRADES = {
   twig: { n: 'Dal', hp: 10, cost: { wood: 50 } },
   wood: { n: 'Ahşap', hp: 250, cost: { wood: 200 } },
   stone: { n: 'Taş', hp: 500, cost: { stone: 300 } },
+  metal: { n: 'Metal', hp: 1000, cost: { metal_frag: 200 } },
 };
-export const GRADE_ORDER = ['twig', 'wood', 'stone'];
+export const GRADE_ORDER = ['twig', 'wood', 'stone', 'metal'];
 
 export const PIECES = {
   foundation: { n: 'Temel', i: '⬛' },
@@ -81,6 +82,8 @@ export class Building {
       twig: new THREE.MeshLambertMaterial({ map: tw, color: '#c9b597' }),
       wood: new THREE.MeshLambertMaterial({ map: wd }),
       stone: new THREE.MeshLambertMaterial({ map: st }),
+      metal: new THREE.MeshLambertMaterial({ map: metalTexture() }),
+      doorMetal: new THREE.MeshLambertMaterial({ map: metalTexture(), color: '#a8a8a8' }),
       door: new THREE.MeshLambertMaterial({ map: wd, color: '#b08860' }),
       handle: new THREE.MeshLambertMaterial({ color: '#333' }),
     };
@@ -100,7 +103,7 @@ export class Building {
       const pivot = new THREE.Group();
       const hinge = -0.6;
       if (p.o === 0) pivot.position.set(p.x + hinge, p.y, p.z); else pivot.position.set(p.x, p.y, p.z + hinge);
-      const leaf = new THREE.Mesh(this.boxGeo, this.mats.door);
+      const leaf = new THREE.Mesh(this.boxGeo, p.g === 'metal' ? this.mats.doorMetal : this.mats.door);
       const hand = new THREE.Mesh(this.boxGeo, this.mats.handle);
       if (p.o === 0) {
         leaf.scale.set(1.18, 2.18, 0.08); leaf.position.set(0.6, 1.1, 0);
@@ -129,8 +132,8 @@ export class Building {
   add(p) {
     p.id = p.id || this.nextId++;
     this.nextId = Math.max(this.nextId, p.id + 1);
-    if (p.t !== 'door' && !p.g) p.g = 'twig';
-    p.hp = p.hp || (GRADES[p.g] ? GRADES[p.g].hp : 200);
+    if (!p.g) p.g = p.t === 'door' ? 'wood' : 'twig';
+    p.hp = p.hp || (p.t !== 'door' && GRADES[p.g] ? GRADES[p.g].hp : 200);
     p.boxes = boxesOf(p);
     this.makeMesh(p);
     this.pieces.push(p);

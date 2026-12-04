@@ -1,5 +1,5 @@
 // Oyun içi arayüz: HUD, hızlı çubuk, envanter, üretim, konteyner, inşa/çekiç menüleri, ölüm ekranı
-import { ITEMS, RECIPES, moveSlot, costText } from './items.js';
+import { ITEMS, RECIPES, moveSlot, costText, WEAR_SLOTS } from './items.js';
 import { PIECES, GRADES, GRADE_ORDER } from './building.js';
 import { ENT } from './entities.js';
 import { layoutOf, DEFAULT_LAYOUT } from './settings.js';
@@ -19,6 +19,7 @@ export const HUD_HTML = `
 <div id="topinfo"><span id="clock"></span> <span id="fps"></span></div>
 <div id="notes"></div>
 <div id="queue"></div>
+<div id="ammo"></div>
 <div class="mv" data-id="hotbar" id="hotbar"></div>
 <div class="mv btn" data-id="joy" id="joy"><div class="ring"></div><div class="knob"></div></div>
 <div class="mv btn big" data-id="attack" data-btn="attack"><i>✊</i><span>Vur</span></div>
@@ -29,9 +30,11 @@ export const HUD_HTML = `
 <div class="mv btn sm" data-id="inv" data-btn="inv"><i>🎒</i></div>
 <div class="mv btn sm" data-id="craft" data-btn="craft"><i>🛠️</i></div>
 <div class="mv btn sm" data-id="pause" data-btn="pause"><i>⏸</i></div>
+<div class="mv btn sm" data-id="map" data-btn="map"><i>🗺️</i></div>
+<div id="mapov"><canvas></canvas><div class="maplg">🗺️ Harita · ▲ Sen · 🛏️ Tulum · ■ Yapı · 🎒 Çanta — kapatmak için dokun</div></div>
 `;
 
-const SIZES = { joy: 150, attack: 92, use: 68, jump: 68, crouch: 58, piece: 60, inv: 52, craft: 52, pause: 46 };
+const SIZES = { map: 52, joy: 150, attack: 92, use: 68, jump: 68, crouch: 58, piece: 60, inv: 52, craft: 52, pause: 46 };
 
 export function applyLayout(root, s) {
   root.querySelectorAll('.mv').forEach((el) => {
@@ -130,7 +133,8 @@ export class HUD {
     b.querySelector('i').textContent = icon; b.querySelector('span').textContent = label;
   }
 
-  showPieceBtn(v) { this.$('#btn-piece').style.display = v ? '' : 'none'; }
+  showPieceBtn(v, icon = '🧱', label = 'Yapı') { const b = this.$('#btn-piece'); b.style.display = v ? '' : 'none'; b.querySelector('i').textContent = icon; b.querySelector('span').textContent = label; }
+  setAmmo(t) { const a = this.$('#ammo'); a.textContent = t; a.style.display = t ? 'block' : 'none'; }
   setCrouch(v) { this.$('#btn-crouch').classList.toggle('on', v); }
 
   notify(txt, cls = '') {
@@ -162,6 +166,40 @@ export class HUD {
     });
   }
 
+  // ---------- Harita ----------
+  mapOpen() { return this.$('#mapov').classList.contains('show'); }
+  toggleMap() {
+    const m = this.$('#mapov');
+    if (m.classList.toggle('show')) this.drawMap();
+    m.onpointerdown = (e) => { e.stopPropagation(); m.classList.remove('show'); };
+  }
+  drawMap() {
+    const g = this.g, W = g.world, img = g.mapImage();
+    const cv = this.$('#mapov canvas');
+    const S = Math.min(innerWidth, innerHeight) * 0.9;
+    cv.width = cv.height = Math.round(S * devicePixelRatio);
+    cv.style.width = cv.style.height = S + 'px';
+    const c = cv.getContext('2d');
+    const k = cv.width / W.ext;
+    c.imageSmoothingEnabled = true;
+    c.drawImage(img, 0, 0, cv.width, cv.height);
+    const X = (x) => (x + W.ext / 2) * k, Z = (z) => (z + W.ext / 2) * k;
+    c.fillStyle = '#c9a77f';
+    for (const p of g.building.pieces) if (p.t === 'foundation') c.fillRect(X(p.x) - 1.5 * k, Z(p.z) - 1.5 * k, 3 * k, 3 * k);
+    c.font = `${Math.round(14 * devicePixelRatio)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const e of g.ents.list) {
+      if (e.type === 'sleepbag') c.fillText('🛏️', X(e.x), Z(e.z));
+      if (e.type === 'bag') c.fillText('🎒', X(e.x), Z(e.z));
+    }
+    for (const m of g.monuments || []) { c.fillText('🏚️', X(m.x), Z(m.z)); c.fillStyle = '#fff'; c.fillText(m.n, X(m.x), Z(m.z) + 16 * devicePixelRatio); }
+    c.save(); c.translate(X(g.pos.x), Z(g.pos.z)); c.rotate(-g.yaw);
+    const s = 9 * devicePixelRatio;
+    c.fillStyle = '#ff5a3a'; c.strokeStyle = '#000'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.7, s); c.lineTo(0, s * 0.5); c.lineTo(-s * 0.7, s); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+    c.fillStyle = '#fff'; c.font = `bold ${Math.round(16 * devicePixelRatio)}px sans-serif`; c.fillText('K', cv.width / 2, 14 * devicePixelRatio);
+  }
+
   // ---------- Envanter paneli ----------
   isOpen() { return this.panel.classList.contains('show'); }
 
@@ -175,12 +213,13 @@ export class HUD {
 
   close() {
     this.panel.classList.remove('show');
+    const c = this.container;
     this.container = null;
     this.sel = null;
-    this.g.onPanelClosed();
+    this.g.onPanelClosed(c);
   }
 
-  invOf(key) { return key === 'p' ? this.g.inv : this.container && this.container.inv; }
+  invOf(key) { return key === 'p' ? this.g.inv : key === 'w' ? this.g.wear : this.container && this.container.inv; }
 
   slotClick(key, i) {
     const inv = this.invOf(key);
@@ -189,7 +228,7 @@ export class HUD {
       const a = this.invOf(this.sel.k);
       if (this.sel.k === key && this.sel.i === i) { this.sel = null; }
       else if (a.s[this.sel.i]) {
-        moveSlot(a, this.sel.i, inv, i);
+        if (moveSlot(a, this.sel.i, inv, i) === false) this.g.hud.notify('Bu eşya oraya giyilemez', 'warn');
         this.sel = inv.s[i] ? { k: key, i } : null;
         sfx('ui');
         this.g.onInvChanged();
@@ -216,6 +255,8 @@ export class HUD {
         if (d.food) btns.push(`<button data-a="use">${it.id === 'bandage' ? 'Kullan' : 'Ye'}</button>`);
         if (this.sel.k === 'p' && this.sel.i >= 6 && (d.tool || d.bow || d.plan || d.hammer || d.deploy || d.food)) btns.push('<button data-a="tohot">Hızlı Çubuğa</button>');
         if (it.n > 1) btns.push('<button data-a="split">Böl</button>');
+        if (d.wear && this.sel.k !== 'w') btns.push('<button data-a="wear" class="green">Giy</button>');
+        if (this.sel.k === 'w') btns.push('<button data-a="unwear">Çıkar</button>');
         if (this.container) btns.push('<button data-a="move">Aktar ⇄</button>');
         btns.push('<button data-a="drop" class="red">At</button>');
         info = `<div class="iname">${d.i} ${d.n} ${it.n > 1 ? 'x' + it.n : ''}</div><div class="idesc">${d.d || ''}${it.dur != null && d.dur ? `<br>Dayanıklılık: ${Math.ceil(it.dur)}/${d.dur}` : ''}</div><div class="ibtns">${btns.join('')}</div>`;
@@ -229,6 +270,7 @@ export class HUD {
       let cs = '';
       c.inv.s.forEach((it, i) => { cs += slotHTML(it, selOf('c', i)).replace('class="slot', `data-k="c" data-i="${i}" class="slot`); });
       let extra = '';
+      if (c.type === 'furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🟫 Metal Cevheri → 🔩 Metal Parçası, 🟨 Sülfür Cevheri → 🧂 Sülfür olarak erir. Odun kömüre dönüşür.</div></div>`;
       if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır (her 3 odun → 1 kömür). İçine koyduğun 🥩 Çiğ Et, ateş yanarken 🍖 Pişmiş Ete dönüşür.</div></div>`;
       right = `${tabs}<div class="grid c6">${cs}</div>${extra}<div class="ibtns"><button data-a="takeall">Hepsini Al</button></div>`;
     } else {
@@ -242,12 +284,13 @@ export class HUD {
         }
       }
       const r = RECIPES.find((x) => x.id === this.craftSel) || RECIPES[0];
-      const can = inv.has(r.cost, this.craftQty);
+      const can = inv.has(r.cost, this.craftQty) && (!r.wb || g.nearWorkbench());
       const mulCost = {}; for (const k in r.cost) mulCost[k] = r.cost[k] * this.craftQty;
       right = `${tabs}<div class="craft"><div class="rlist">${list}</div><div class="rdet">
         <div class="iname">${ITEMS[r.id].i} ${ITEMS[r.id].n}</div>
         <div class="idesc">${ITEMS[r.id].d || ''}</div>
         <div class="cost">${costText(mulCost, inv)}</div>
+        ${r.wb ? `<div class="${g.nearWorkbench() ? 'ok' : 'no'} wbn">🛠️ Çalışma Tezgâhı gerekli${g.nearWorkbench() ? ' ✔' : ''}</div>` : ''}
         <div class="muted">Süre: ${r.t * this.craftQty} sn${r.out ? ` · ${r.out * this.craftQty} adet` : ''}</div>
         <div class="qty"><button data-a="q-">−</button><b>${this.craftQty}</b><button data-a="q+">+</button></div>
         <button class="craftbtn ${can ? 'green' : 'off'}" data-a="craft">ÜRET</button>
@@ -259,6 +302,8 @@ export class HUD {
         <div class="pleft">
           <div class="ptitle">🎒 Envanter <button class="x" data-a="close">✖</button></div>
           <div class="grid c6">${main}</div>
+          <div class="sub">Giyilenler <span class="muted">· Koruma %${Math.round(g.armor().prot * 100)} · Sıcaklık +${g.armor().warm}</span></div>
+          <div class="grid c6">${WEAR_SLOTS.map((w, i) => slotHTML(g.wear.s[i], selOf('w', i) + 'wear').replace('class="slot', `data-k="w" data-i="${i}" data-ph="${{ head: '🧢', body: '👕', legs: '👖', feet: '🥾' }[w]}" class="slot`)).join('')}</div>
           <div class="sub">Hızlı Çubuk</div>
           <div class="grid c6">${hot}</div>
           <div class="info">${info}</div>
@@ -289,7 +334,14 @@ export class HUD {
     const inv = this.invOf(this.sel.k), it = inv.s[this.sel.i];
     if (!it) return;
     if (a === 'use') { g.consume(inv, this.sel.i); if (!inv.s[this.sel.i]) this.sel = null; }
-    else if (a === 'tohot' && inv === g.inv) {
+    else if (a === 'wear') {
+      moveSlot(inv, this.sel.i, g.wear, WEAR_SLOTS.indexOf(ITEMS[it.id].wear.slot));
+      this.sel = null; sfx('ui');
+    } else if (a === 'unwear') {
+      const left = g.inv.addItem(it);
+      if (left === 0) inv.s[this.sel.i] = null; else this.g.hud.notify('Envanter dolu', 'warn');
+      this.sel = null;
+    } else if (a === 'tohot' && inv === g.inv) {
       const e = inv.s.findIndex((x, i) => i < 6 && !x);
       moveSlot(inv, this.sel.i, inv, e >= 0 ? e : g.active);
       this.sel = null;

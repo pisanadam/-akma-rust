@@ -11,6 +11,10 @@ export const ENT = {
   bag: { n: 'Çanta', slots: 30, r: 0.5 },
   drop: { n: 'Eşya', slots: 1, r: 0.45 },
   arrow: { n: 'Ok', slots: 1, r: 0.4 },
+  furnace: { n: 'Fırın', slots: 9, r: 0.8 },
+  workbench: { n: 'Çalışma Tezgâhı', slots: 0, r: 1.0 },
+  box_large: { n: 'Büyük Sandık', slots: 30, r: 0.8 },
+  crate: { n: 'Erzak Sandığı', slots: 8, r: 0.7 },
 };
 
 export class Entities {
@@ -31,6 +35,7 @@ export class Entities {
       pillow: new THREE.MeshLambertMaterial({ color: '#c9c2a8' }),
       sack: new THREE.MeshLambertMaterial({ color: '#5b4632', flatShading: true }),
       drop: new THREE.MeshLambertMaterial({ color: '#a08050' }),
+      metal: new THREE.MeshLambertMaterial({ color: '#6d6a66', flatShading: true }),
     };
   }
 
@@ -64,6 +69,24 @@ export class Entities {
       b.position.y = 0.3; b.castShadow = true;
       const lid = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.06, 0.64), M.log);
       lid.position.y = 0.58;
+      g.add(b, lid);
+    } else if (e.type === 'furnace') {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 1.2, 8), M.stone); body.position.y = 0.6; body.castShadow = true;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.4, 8), M.stone); top.position.y = 1.4;
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.2), M.ash); mouth.position.set(0, 0.35, 0.5);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.05), M.fire); glow.position.set(0, 0.35, 0.6);
+      g.add(body, top, mouth, glow);
+      e.fire = glow;
+    } else if (e.type === 'workbench') {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.8), M.log); t.position.y = 0.85; t.castShadow = true;
+      g.add(t);
+      for (const [x, z] of [[-0.7, -0.32], [0.7, -0.32], [-0.7, 0.32], [0.7, 0.32]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.1), M.log); l.position.set(x, 0.42, z); g.add(l); }
+      const v = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.18, 0.2), M.metal); v.position.set(0.5, 0.99, 0); g.add(v);
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.6), M.log); sh.position.y = 0.3; g.add(sh);
+      const saw = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.15), M.metal); saw.position.set(-0.3, 0.91, 0.1); g.add(saw);
+    } else if (e.type === 'box_large') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 0.8), M.box); b.position.y = 0.4; b.castShadow = true;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.08, 0.84), M.metal); lid.position.y = 0.8;
       g.add(b, lid);
     } else if (e.type === 'sleepbag') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 1.9), M.bag); b.position.y = 0.06;
@@ -128,15 +151,38 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
+    const S = { box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
     for (const e of this.list) {
-      if (e.type !== 'box') continue;
+      const s = S[e.type];
+      if (!s) continue;
       if (Math.abs(e.x - x) > 3 || Math.abs(e.z - z) > 3) continue;
-      cb([e.x - 0.5, e.y, e.z - 0.5, e.x + 0.5, e.y + 0.6, e.z + 0.5]);
+      cb([e.x - s[0], e.y, e.z - s[0], e.x + s[0], e.y + s[1], e.z + s[0]]);
     }
   }
 
   update(dt, t, game) {
     for (const e of this.list.slice()) {
+      if (e.type === 'furnace') {
+        if (e.on) {
+          e.burn = (e.burn || 0) + dt;
+          if (e.burn >= 3) {
+            e.burn = 0;
+            if (e.inv.remove('wood', 1)) {
+              e.coal = (e.coal || 0) + 1;
+              if (e.coal >= 3) { e.coal = 0; e.inv.add('charcoal', 1); }
+              let n = 2;
+              for (const [from, to] of [['metal_ore', 'metal_frag'], ['sulfur_ore', 'sulfur']]) {
+                const c = Math.min(n, e.inv.count(from));
+                if (c > 0 && e.inv.add(to, c) === 0) { e.inv.remove(from, c); n -= c; }
+              }
+            } else e.on = false;
+            if (game) game.onContainerChanged(e);
+          }
+          e.fire.material = Math.sin(t * 9) > 0 ? this.mats.fire : this.mats.fire2;
+        }
+        e.fire.visible = !!e.on;
+        continue;
+      }
       if (e.type === 'campfire') {
         if (e.on) {
           e.burn = (e.burn || 0) + dt;

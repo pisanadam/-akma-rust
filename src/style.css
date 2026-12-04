@@ -193,3 +193,10 @@ body.ingame #hud{display:block}
 #crosshair.hit{animation:hitm .35s}
 @keyframes hitm{0%{transform:scale(3.5);background:#ff5a3a}100%{transform:scale(1)}}
 .bowbar{position:absolute;left:50%;top:calc(50% + 40px);width:90px;height:5px;margin-left:-45px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden;pointer-events:none!important;display:none}.bowbar b{display:block;height:100%;background:#e8c070}
+.slot.wear:empty:before{content:attr(data-ph);opacity:.25;font-size:22px}
+.wbn{font-size:12px}.wbn.ok{color:#b8d68a}.wbn.no{color:#e07a66}
+#ammo{position:absolute;left:50%;bottom:calc(8% + 64px);transform:translateX(-50%);margin-left:210px;background:rgba(16,12,9,.6);padding:4px 12px;border-radius:4px;font-weight:800;font-size:16px;pointer-events:none!important;display:none;white-space:nowrap}
+#mapov{position:absolute;inset:0;background:rgba(8,6,4,.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;z-index:15}
+#mapov.show{display:flex}
+#mapov canvas{border:3px solid #4a3d30;border-radius:4px}
+.maplg{font-size:12px;color:#c9bca6}

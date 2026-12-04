@@ -104,7 +104,24 @@ function woodPileGeo() {
   return mergeGeometries(parts);
 }
 
-// kind: tree | node | hemp | food | pile
+function barrelGeo() {
+  const r = mulberry32(61);
+  const parts = [paint(new THREE.CylinderGeometry(0.4, 0.4, 1.1, 10).translate(0, 0.55, 0), '#2f5a7a', 0.15, r, ['#7a4a2a', 0.25])];
+  for (const y of [0.2, 0.55, 0.9]) parts.push(paint(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 10).translate(0, y, 0), '#25475f', 0.1, r));
+  parts.push(paint(new THREE.CylinderGeometry(0.36, 0.36, 0.02, 10).translate(0, 1.11, 0), '#3a3a3a', 0.1, r));
+  return mergeGeometries(parts);
+}
+
+function crateGeo() {
+  const r = mulberry32(71);
+  const parts = [paint(new THREE.BoxGeometry(1.1, 0.6, 0.7).translate(0, 0.3, 0), '#55602f', 0.15, r)];
+  parts.push(paint(new THREE.BoxGeometry(1.14, 0.08, 0.74).translate(0, 0.62, 0), '#434c24', 0.1, r));
+  for (const x of [-0.45, 0.45]) parts.push(paint(new THREE.BoxGeometry(0.06, 0.62, 0.74).translate(x, 0.31, 0), '#3a4120', 0.1, r));
+  parts.push(paint(new THREE.BoxGeometry(0.16, 0.12, 0.04).translate(0, 0.45, 0.37), '#b8a040', 0.1, r));
+  return mergeGeometries(parts);
+}
+
+// kind: tree | node | hemp | food | pile | barrel | crate
 export const RT = {
   pine: { kind: 'tree', geo: pineGeo, hp: [180, 320], scale: [0.85, 1.6], r: 0.28, hr: 0.45, h: 5.8, respawn: 1200, shadow: true },
   oak: { kind: 'tree', geo: oakGeo, hp: [240, 400], scale: [0.85, 1.4], r: 0.34, hr: 0.5, h: 5, respawn: 1200, shadow: true },
@@ -116,6 +133,8 @@ export const RT = {
   stonepile: { kind: 'pile', geo: () => stonePileGeo('#8b8682', '#77726e'), scale: [1, 1.2], hr: 0.7, h: 0.5, respawn: 700, give: ['stone', 50] },
   metalpile: { kind: 'pile', geo: () => stonePileGeo('#7a7570', '#8c5734'), scale: [1, 1.2], hr: 0.7, h: 0.5, respawn: 900, give: ['metal_ore', 35] },
   sulfurpile: { kind: 'pile', geo: () => stonePileGeo('#88826f', '#d1b53a'), scale: [1, 1.2], hr: 0.7, h: 0.5, respawn: 900, give: ['sulfur_ore', 35] },
+  barrel: { kind: 'barrel', geo: barrelGeo, hp: [30, 30], scale: [1, 1], r: 0.4, hr: 0.55, h: 1.1, respawn: 900, shadow: true },
+  crate: { kind: 'crate', geo: crateGeo, scale: [1, 1], r: 0.5, hr: 0.7, h: 0.65, respawn: 1200, shadow: true },
   woodpile: { kind: 'pile', geo: woodPileGeo, scale: [1, 1.2], hr: 0.75, h: 0.5, respawn: 700, give: ['wood', 50] },
 };
 
@@ -255,6 +274,8 @@ export class World {
     place('woodpile', (A / 3200) * dens, (x, z, y, sl) => (y > 1.5 && sl < 0.6 ? 1 : 0));
     place('metalpile', (A / 6000) * dens, (x, z, y, sl) => (y > 1 && sl < 0.8 ? 1 : 0));
     place('sulfurpile', (A / 7000) * dens, (x, z, y, sl) => (y > 1 && sl < 0.8 ? 1 : 0));
+    place('barrel', (A / 2200) * dens, (x, z, y, sl) => (y > 1 && y < 30 && sl < 0.4 ? 1 : 0));
+    place('crate', (A / 5500) * dens, (x, z, y, sl) => (y > 1 && y < 30 && sl < 0.3 ? 1 : 0));
     this.buildInstances();
   }
 

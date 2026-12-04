@@ -86,7 +86,7 @@ export class Controls {
   }
 
   _bind() {
-    const map = { Space: 'jump', KeyE: 'use', KeyC: 'crouch', Tab: 'inv', KeyI: 'inv', KeyQ: 'craft', KeyR: 'piece', Escape: 'pause', KeyP: 'pause' };
+    const map = { Space: 'jump', KeyE: 'use', KeyC: 'crouch', Tab: 'inv', KeyI: 'inv', KeyQ: 'craft', KeyR: 'piece', Escape: 'pause', KeyP: 'pause', KeyM: 'map' };
     window.addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       this.keys[e.code] = true;

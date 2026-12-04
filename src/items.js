@@ -12,20 +12,56 @@ export const ITEMS = {
   cooked_meat: { n: 'Pişmiş Et', i: '🍖', s: 20, d: 'Doyurucu ve sağlıklı.', food: { f: 32, w: 2, h: 8 } },
   leather: { n: 'Deri', i: '🟤', s: 1000, d: 'Hayvan derisi. (Kıyafetler ileriki aşamada)' },
   arrow: { n: 'Tahta Ok', i: '➶', s: 64, d: 'Av Yayı ile atılır. Yere saplanan oklar geri toplanabilir.' },
+  metal_frag: { n: 'Metal Parçası', i: '🔩', s: 1000, d: 'Fırında metal cevheri eritilerek elde edilir.' },
+  sulfur: { n: 'Sülfür', i: '🧂', s: 1000, d: 'Fırında sülfür cevheri eritilerek elde edilir.' },
+  gunpowder: { n: 'Barut', i: '💥', s: 1000, d: 'Kömür ve sülfürden tezgâhta yapılır. Mermi üretiminde kullanılır.' },
+  scrap: { n: 'Hurda', i: '⚙️', s: 1000, d: 'Variller ve sandıklardan çıkar. Tezgâh ve gelişmiş eşyalar için gerekir.' },
+  rope: { n: 'Halat', i: '🪢', s: 50, d: 'Bileşen. Variller ve sandıklarda bulunur.' },
+  tarp: { n: 'Branda', i: '🟩', s: 20, d: 'Bileşen. Variller ve sandıklarda bulunur.' },
+  gears: { n: 'Dişli', i: '🛞', s: 20, d: 'Bileşen. Variller ve sandıklarda bulunur.' },
+  blade: { n: 'Metal Bıçak', i: '🔪', s: 20, d: 'Bileşen. Variller ve sandıklarda bulunur.' },
+  pipe: { n: 'Metal Boru', i: '🧪', s: 20, d: 'Bileşen. Silah yapımında kullanılır.' },
+  spring: { n: 'Metal Yay', i: '➰', s: 20, d: 'Bileşen. Silah yapımında kullanılır.' },
+  sewing: { n: 'Dikiş Seti', i: '🧵', s: 20, d: 'Bileşen. Zırh yapımında kullanılır.' },
+  can_beans: { n: 'Fasulye Konservesi', i: '🥫', s: 10, d: 'Sandıklardan çıkar. Doyurucu.', food: { f: 30, w: 4, h: 3 } },
+  water_bottle: { n: 'Su Şişesi', i: '🍶', s: 10, d: 'Susuzluğu giderir.', food: { f: 0, w: 40, h: 0 } },
+  medkit: { n: 'İlk Yardım Çantası', i: '🧰', s: 3, d: 'Çok sağlık yeniler.', food: { f: 0, w: 0, h: 60 } },
   bandage: { n: 'Bandaj', i: '🩹', s: 5, d: 'Sağlığı yeniler.', food: { f: 0, w: 0, h: 18 } },
 
+  burlap_shirt: { n: 'Çuval Gömlek', i: '👕', s: 1, d: 'Biraz koruma ve sıcaklık.', wear: { slot: 'body', prot: 0.05, warm: 4 } },
+  burlap_pants: { n: 'Çuval Pantolon', i: '👖', s: 1, d: 'Biraz koruma ve sıcaklık.', wear: { slot: 'legs', prot: 0.05, warm: 4 } },
+  burlap_shoes: { n: 'Çuval Ayakkabı', i: '🥿', s: 1, d: 'Biraz sıcaklık.', wear: { slot: 'feet', prot: 0.03, warm: 2 } },
+  hide_hood: { n: 'Deri Başlık', i: '🧢', s: 1, d: 'Başı korur, sıcak tutar.', wear: { slot: 'head', prot: 0.08, warm: 3 } },
+  hide_vest: { n: 'Deri Yelek', i: '🦺', s: 1, d: 'İyi koruma ve sıcaklık.', wear: { slot: 'body', prot: 0.12, warm: 6 } },
+  hide_pants: { n: 'Deri Pantolon', i: '👖', s: 1, d: 'İyi koruma ve sıcaklık.', wear: { slot: 'legs', prot: 0.1, warm: 5 } },
+  hide_boots: { n: 'Deri Çizme', i: '🥾', s: 1, d: 'Ayakları korur.', wear: { slot: 'feet', prot: 0.06, warm: 3 } },
+  metal_mask: { n: 'Metal Maske', i: '🪖', s: 1, d: 'Güçlü baş koruması. Soğuk tutar.', wear: { slot: 'head', prot: 0.25, warm: -1 } },
+  metal_plate: { n: 'Metal Göğüslük', i: '🛡️', s: 1, d: 'Güçlü gövde koruması. Soğuk tutar.', wear: { slot: 'body', prot: 0.3, warm: -2 } },
   rock: { n: 'Kaya', i: '✊', s: 1, d: 'Başlangıç aleti. Ağaç ve kayalara vurabilirsin.', tool: { gather: { tree: 10, ore: 8, flesh: 1 }, cd: 0.85, dmg: 10 } },
   torch: { n: 'Meşale', i: '🔥', s: 1, d: 'Karanlıkta etrafı aydınlatır.', tool: { gather: { tree: 3, ore: 2, flesh: 0.7 }, cd: 0.8, dmg: 8, light: true } },
   hatchet: { n: 'Taş Balta', i: '🪓', s: 1, dur: 150, d: 'Ağaç kesmek için.', tool: { gather: { tree: 28, ore: 4, flesh: 1.5 }, cd: 0.75, dmg: 16 } },
   pickaxe: { n: 'Taş Kazma', i: '⛏️', s: 1, dur: 150, d: 'Kayalardan taş ve cevher çıkarmak için.', tool: { gather: { tree: 4, ore: 22, flesh: 1 }, cd: 0.9, dmg: 15 } },
   spear: { n: 'Tahta Mızrak', i: '🔱', s: 1, dur: 120, d: 'Güçlü yakın dövüş silahı. Uzun menzilli.', tool: { gather: { tree: 4, ore: 1, flesh: 1.2 }, cd: 0.95, dmg: 34, reach: 3.4 } },
   bow: { n: 'Av Yayı', i: '🏹', s: 1, dur: 200, d: 'Vur tuşuna basılı tutarak ger, bırakınca ok fırlat. Tahta Ok gerekir.', bow: true },
+  hatchet_metal: { n: 'Metal Balta', i: '🪓', s: 1, dur: 300, d: 'Hızlı ağaç keser. (Tezgâh gerekir)', tool: { gather: { tree: 50, ore: 6, flesh: 2 }, cd: 0.7, dmg: 24 }, metal: true },
+  pickaxe_metal: { n: 'Metal Kazma', i: '⛏️', s: 1, dur: 300, d: 'Hızlı kaya kazar. (Tezgâh gerekir)', tool: { gather: { tree: 6, ore: 40, flesh: 1 }, cd: 0.85, dmg: 22 }, metal: true },
+  machete: { n: 'Pala', i: '🗡️', s: 1, dur: 250, d: 'Güçlü yakın dövüş silahı.', tool: { gather: { tree: 8, ore: 2, flesh: 2.5 }, cd: 0.75, dmg: 42, reach: 3 } },
+  pistol: { n: 'El Yapımı Tabanca', i: '🔫', s: 1, dur: 300, d: 'Yarı otomatik tabanca. 8 mermilik şarjör. Boşalınca otomatik doldurur.', gun: { dmg: 34, cd: 0.28, mag: 8, reload: 1.8, speed: 140, ammo: 'ammo_pistol', spread: 0.012, recoil: 0.035 } },
+  shotgun: { n: 'Pompalı Av Tüfeği', i: '🔫', s: 1, dur: 250, d: 'Yakın mesafede çok güçlü. 4 fişek alır.', gun: { dmg: 14, pellets: 8, cd: 0.9, mag: 4, reload: 3, speed: 110, ammo: 'ammo_shell', spread: 0.07, recoil: 0.09 } },
+  rifle: { n: 'Kurma Tüfek', i: '🔫', s: 1, dur: 300, d: 'Uzun menzilli, güçlü tek atış tüfeği. 4 mermi alır.', gun: { dmg: 80, cd: 1.2, mag: 4, reload: 2.6, speed: 260, ammo: 'ammo_rifle', spread: 0.002, recoil: 0.08 } },
+  ammo_pistol: { n: 'Tabanca Mermisi', i: '•', s: 128, d: 'El Yapımı Tabanca için.' },
+  ammo_shell: { n: 'Saçma Fişeği', i: '🧨', s: 64, d: 'Pompalı Av Tüfeği için.' },
+  ammo_rifle: { n: 'Tüfek Mermisi', i: '▪', s: 128, d: 'Kurma Tüfek için.' },
   hammer: { n: 'Çekiç', i: '🔨', s: 1, d: 'Yapılara vurarak yükseltme / yıkma menüsünü açar. Eşyaları geri toplar.', hammer: true },
   plan: { n: 'İnşa Planı', i: '📜', s: 1, d: 'Temel, duvar, kapı çerçevesi, tavan ve merdiven inşa eder.', plan: true },
 
   campfire: { n: 'Kamp Ateşi', i: '🏕️', s: 5, d: 'Işık verir. İçine odun koyup yakınca kömür üretir.', deploy: 'campfire' },
   box: { n: 'Küçük Sandık', i: '📦', s: 5, d: '12 yuvalı depolama sandığı.', deploy: 'box' },
   door: { n: 'Ahşap Kapı', i: '🚪', s: 5, d: 'Kapı çerçevesine yerleştirilir.', deploy: 'door' },
+  furnace: { n: 'Fırın', i: '🧱', s: 3, d: 'Odunla yakılır. Metal ve sülfür cevherini eritir.', deploy: 'furnace' },
+  workbench: { n: 'Çalışma Tezgâhı', i: '🛠️', s: 2, d: 'Yanındayken gelişmiş eşyalar üretilebilir.', deploy: 'workbench' },
+  box_large: { n: 'Büyük Sandık', i: '🗃️', s: 3, d: '30 yuvalı büyük depolama sandığı.', deploy: 'box_large' },
+  door_metal: { n: 'Metal Kapı', i: '🚪', s: 5, d: 'Sağlam metal kapı. Kapı çerçevesine takılır.', deploy: 'door' },
   sleepbag: { n: 'Uyku Tulumu', i: '🛏️', s: 5, d: 'Öldüğünde burada yeniden doğabilirsin.', deploy: 'sleepbag' },
 };
 
@@ -44,6 +80,30 @@ export const RECIPES = [
   { id: 'box', cost: { wood: 100 }, t: 4, cat: 'Eşyalar' },
   { id: 'sleepbag', cost: { cloth: 30 }, t: 4, cat: 'Eşyalar' },
   { id: 'bandage', cost: { cloth: 4 }, t: 2, cat: 'Tıbbi' },
+  { id: 'medkit', cost: { cloth: 30, bandage: 2, sewing: 1 }, t: 6, cat: 'Tıbbi', wb: 1 },
+  { id: 'furnace', cost: { stone: 200, wood: 100, cloth: 30 }, t: 6, cat: 'Eşyalar' },
+  { id: 'workbench', cost: { wood: 500, metal_frag: 100, scrap: 50 }, t: 10, cat: 'Eşyalar' },
+  { id: 'box_large', cost: { wood: 250, metal_frag: 50 }, t: 6, cat: 'Eşyalar', wb: 1 },
+  { id: 'door_metal', cost: { metal_frag: 150, gears: 1 }, t: 8, cat: 'İnşa', wb: 1 },
+  { id: 'hatchet_metal', cost: { wood: 100, metal_frag: 75 }, t: 8, cat: 'Aletler', wb: 1 },
+  { id: 'pickaxe_metal', cost: { wood: 100, metal_frag: 125 }, t: 8, cat: 'Aletler', wb: 1 },
+  { id: 'machete', cost: { metal_frag: 50, blade: 1, wood: 25 }, t: 6, cat: 'Silahlar', wb: 1 },
+  { id: 'pistol', cost: { metal_frag: 75, pipe: 1, spring: 1 }, t: 12, cat: 'Silahlar', wb: 1 },
+  { id: 'shotgun', cost: { metal_frag: 100, pipe: 2, wood: 75 }, t: 14, cat: 'Silahlar', wb: 1 },
+  { id: 'rifle', cost: { metal_frag: 150, pipe: 1, spring: 1, gears: 1, wood: 50 }, t: 18, cat: 'Silahlar', wb: 1 },
+  { id: 'ammo_pistol', cost: { metal_frag: 10, gunpowder: 5 }, t: 2, cat: 'Silahlar', wb: 1, out: 4 },
+  { id: 'ammo_shell', cost: { metal_frag: 5, gunpowder: 5 }, t: 2, cat: 'Silahlar', wb: 1, out: 2 },
+  { id: 'ammo_rifle', cost: { metal_frag: 10, gunpowder: 10 }, t: 3, cat: 'Silahlar', wb: 1, out: 3 },
+  { id: 'gunpowder', cost: { charcoal: 30, sulfur: 20 }, t: 3, cat: 'Kaynaklar', wb: 1, out: 10 },
+  { id: 'burlap_shirt', cost: { cloth: 30 }, t: 3, cat: 'Giyim' },
+  { id: 'burlap_pants', cost: { cloth: 30 }, t: 3, cat: 'Giyim' },
+  { id: 'burlap_shoes', cost: { cloth: 15, leather: 5 }, t: 3, cat: 'Giyim' },
+  { id: 'hide_hood', cost: { leather: 20, cloth: 5 }, t: 3, cat: 'Giyim' },
+  { id: 'hide_vest', cost: { leather: 40, cloth: 10 }, t: 4, cat: 'Giyim' },
+  { id: 'hide_pants', cost: { leather: 30, cloth: 5 }, t: 4, cat: 'Giyim' },
+  { id: 'hide_boots', cost: { leather: 15 }, t: 3, cat: 'Giyim' },
+  { id: 'metal_mask', cost: { metal_frag: 60, leather: 10, sewing: 1 }, t: 8, cat: 'Giyim', wb: 1 },
+  { id: 'metal_plate', cost: { metal_frag: 150, leather: 20, sewing: 2 }, t: 10, cat: 'Giyim', wb: 1 },
 ];
 
 export class Inventory {
@@ -71,7 +131,7 @@ export class Inventory {
     const all = [...Array(this.size).keys()];
     if (!this.hotbar) return all;
     const hot = all.slice(0, this.hotbar), main = all.slice(this.hotbar);
-    const toolish = d.tool || d.bow || d.plan || d.hammer || d.deploy || (d.food && !d.cook);
+    const toolish = d.tool || d.bow || d.gun || d.plan || d.hammer || d.deploy || (d.food && !d.cook);
     return toolish ? hot.concat(main) : main.concat(hot);
   }
   // kalan miktarı döndürür
@@ -100,9 +160,13 @@ export class Inventory {
   load(arr) { this.s = new Array(this.size).fill(null); (arr || []).forEach((x, i) => { if (i < this.size && x && ITEMS[x.id]) this.s[i] = x; }); }
 }
 
+export const WEAR_SLOTS = ['head', 'body', 'legs', 'feet'];
+function fits(inv, i, it) { return !it || !inv.wear || (ITEMS[it.id].wear && ITEMS[it.id].wear.slot === WEAR_SLOTS[i]); }
+
 export function moveSlot(aInv, ai, bInv, bi) {
   const A = aInv.s[ai], B = bInv.s[bi];
-  if (!A || (aInv === bInv && ai === bi)) return;
+  if (!A || (aInv === bInv && ai === bi)) return false;
+  if (!fits(bInv, bi, A) || !fits(aInv, ai, B)) return false;
   if (B && B.id === A.id && (ITEMS[A.id].s || 1) > 1) {
     const max = ITEMS[A.id].s;
     const t = Math.min(A.n, max - B.n);
@@ -110,6 +174,7 @@ export function moveSlot(aInv, ai, bInv, bi) {
     if (A.n <= 0) aInv.s[ai] = null;
     else if (t === 0) { aInv.s[ai] = B; bInv.s[bi] = A; }
   } else { aInv.s[ai] = B; bInv.s[bi] = A; }
+  return true;
 }
 
 export function costText(cost, inv) {

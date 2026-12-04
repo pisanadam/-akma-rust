@@ -106,6 +106,31 @@ export class ViewModel {
         g.rotation.set(0, 0, 0.25); g.position.set(-0.1, 0.12, 0);
         this.cache[id] = g; return g;
       }
+      case 'hatchet_metal': case 'pickaxe_metal': {
+        const base = this.model(id === 'hatchet_metal' ? 'hatchet' : 'pickaxe').clone();
+        base.traverse((o) => { if (o.material === M.stone) o.material = M.metal; });
+        this.cache[id] = base; return base;
+      }
+      case 'machete': {
+        g.add(handle(0.16));
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.5, 0.07), M.metal); b.position.set(0, 0.33, -0.02); g.add(b);
+        const gd = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.1), M.handle); gd.position.y = 0.08; g.add(gd);
+        break;
+      }
+      case 'pistol': case 'shotgun': case 'rifle': {
+        const L = id === 'pistol' ? 0.22 : 0.75;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, L), M.metal); bar.position.set(0, 0.1, -L / 2 + 0.05);
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.05), M.handle); grip.position.set(0, 0.02, 0.06); grip.rotation.x = 0.25;
+        g.add(bar, grip);
+        if (id !== 'pistol') {
+          const stock = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.08, 0.3), M.handle); stock.position.set(0, 0.07, 0.2); g.add(stock);
+          const fore = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.25), M.handle); fore.position.set(0, 0.065, -0.3); g.add(fore);
+        }
+        if (id === 'shotgun') { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 6).rotateX(Math.PI / 2), M.metal); t.position.set(0, 0.07, -0.3); g.add(t); }
+        if (id === 'rifle') { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 6).rotateX(Math.PI / 2), M.metal); sc.position.set(0, 0.15, -0.1); g.add(sc); }
+        g.rotation.set(0, 0, 0); g.position.set(-0.12, 0.02, 0);
+        this.cache[id] = g; return g;
+      }
       case 'raw_meat': case 'cooked_meat': {
         const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07, 0), new THREE.MeshLambertMaterial({ color: id === 'raw_meat' ? '#b8403a' : '#7a4524', flatShading: true }));
         m.scale.set(1.3, 0.8, 1); m.position.set(0, 0.06, 0); g.add(m); break;
@@ -120,6 +145,8 @@ export class ViewModel {
     this.cache[id] = g;
     return g;
   }
+
+  kick() { this.kickT = 1; }
 
   setItem(id) {
     if (this.cur === id) return;
@@ -153,6 +180,8 @@ export class ViewModel {
       ry = Math.sin(s * Math.PI) * 0.2;
       if (this.swingT >= 1) this.swingT = -1;
     }
+    this.kickT = Math.max(0, (this.kickT || 0) - dt * 8);
+    rx += this.kickT * 0.25; pz += this.kickT * 0.06;
     this.hand.rotation.set(rx, ry, 0);
     this.hand.position.set(bx, by + py - eq * 0.3, pz);
     if (this.bow) {

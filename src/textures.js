@@ -70,6 +70,18 @@ export function stoneTexture() {
   return toTex(c);
 }
 
+export function metalTexture() {
+  const [c, g] = canvas(); const r = mulberry32(13);
+  for (let x = 0; x < 128; x += 8) {
+    const v = 95 + Math.round(Math.sin(x / 8 * Math.PI) * 25);
+    g.fillStyle = `rgb(${v},${v - 2},${v - 6})`; g.fillRect(x, 0, 8, 128);
+  }
+  speckle(g, 128, r, 700, ['rgba(120,60,20,0.35)', 'rgba(0,0,0,0.2)', 'rgba(255,255,255,0.06)']);
+  g.fillStyle = 'rgba(40,40,40,0.8)';
+  for (const [x, y] of [[6, 6], [122, 6], [6, 122], [122, 122], [64, 6], [64, 122]]) { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  return toTex(c);
+}
+
 export function planTexture() {
   const [c, g] = canvas(64);
   g.fillStyle = '#2a5d9a'; g.fillRect(0, 0, 64, 64);

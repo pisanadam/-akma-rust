@@ -218,7 +218,7 @@ export class Animals {
         tx = P.x; tz = P.z; speed = D.run;
         if (dist < D.r + 1.2) {
           speed = 0;
-          if (a.atk <= 0 && Math.abs(P.y - a.y) < 2) { a.atk = 1.2; game.damage(D.dmg); sfx('bite'); }
+          if (a.atk <= 0 && Math.abs(P.y - a.y) < 2) { a.atk = 1.2; game.damage(D.dmg, true, true); sfx('bite'); }
         }
       } else {
         if (a.t <= 0) {
@@ -281,18 +281,18 @@ export function arrowMesh() {
 export class Arrows {
   constructor(scene) { this.scene = scene; this.list = []; this.q = new THREE.Quaternion(); this.fwd = new THREE.Vector3(0, 0, -1); }
 
-  fire(pos, vel) {
-    const m = arrowMesh();
+  fire(pos, vel, bullet = null) {
+    const m = bullet ? new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.9), new THREE.MeshBasicMaterial({ color: '#ffe8a0' })) : arrowMesh();
     m.position.copy(pos);
     this.scene.add(m);
-    this.list.push({ m, p: pos.clone(), v: vel.clone(), life: 6 });
+    this.list.push({ m, p: pos.clone(), v: vel.clone(), life: bullet ? 1.5 : 6, bullet });
   }
 
   update(dt, game) {
     for (const a of this.list.slice()) {
       a.life -= dt;
       const p0 = a.p.clone();
-      a.v.y -= 9.8 * dt;
+      a.v.y -= (a.bullet ? 2 : 9.8) * dt;
       a.p.addScaledVector(a.v, dt);
       const dir = a.v.clone().normalize();
       a.m.position.copy(a.p);
@@ -300,7 +300,7 @@ export class Arrows {
       let end = false;
       const an = game.animals.segHit(p0, a.p);
       if (an) {
-        const dmg = 14 + a.v.length() * 0.75;
+        const dmg = a.bullet ? a.bullet.dmg : 14 + a.v.length() * 0.75;
         game.animals.damage(an, dmg, game);
         game.particles.burst(a.p, '#8a1a12', 10);
         game.hud.hitMarker();
@@ -312,7 +312,8 @@ export class Arrows {
         if (bh || a.p.y <= gh) {
           const at = bh ? bh.point : new THREE.Vector3(a.p.x, Math.max(gh, a.p.y), a.p.z);
           sfx('thud');
-          if (Math.random() < 0.75 && at.y > -1) {
+          if (a.bullet) game.particles.burst(at, '#9a8a70', 3);
+          else if (Math.random() < 0.75 && at.y > -1) {
             const e = game.ents.add({ type: 'arrow', x: at.x, y: at.y, z: at.z, rot: Math.atan2(-dir.x, -dir.z), pit: Math.asin(Math.max(-1, Math.min(1, dir.y))), expire: game.time.total + 600 });
             e.inv.s[0] = { id: 'arrow', n: 1 };
           }

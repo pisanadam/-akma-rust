@@ -56,6 +56,10 @@ export function sfx(name) {
     case 'squeal': tone('sawtooth', 700, 1100, 0.18, 0.12); tone('sawtooth', 1000, 600, 0.15, 0.1, 0.15); break;
     case 'growl': tone('sawtooth', 90, 70, 0.6, 0.25); noise(0.5, 'lowpass', 250, 0.3); break;
     case 'bite': noise(0.08, 'highpass', 1500, 0.6); tone('square', 220, 120, 0.1, 0.2); break;
+    case 'gun': noise(0.18, 'lowpass', 2500, 1.2); tone('square', 120, 40, 0.15, 0.4); break;
+    case 'shotgun': noise(0.3, 'lowpass', 1500, 1.4); tone('square', 90, 30, 0.25, 0.5); break;
+    case 'reload': tone('square', 900, 900, 0.03, 0.15); tone('square', 600, 600, 0.03, 0.15, 0.25); tone('square', 1100, 1100, 0.03, 0.15, 0.5); break;
+    case 'empty': tone('square', 1500, 1500, 0.02, 0.15); break;
     case 'ui': tone('sine', 700, 700, 0.04, 0.15); break;
     default: break;
   }

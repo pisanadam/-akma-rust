@@ -9,11 +9,13 @@ import { HUD } from './hud.js';
 import { Animals, Arrows } from './animals.js';
 import { sfx } from './audio.js';
 import { saveWorldData, upsertMeta } from './saves.js';
+import { rollLoot } from './loot.js';
 
 const DAY_LEN = 1500; // saniye (25 dk tam gün)
 const SWIM_Y = -1.35;
 const RES_NAMES = {
   pine: 'Çam Ağacı', oak: 'Meşe Ağacı', stone: 'Taş Kayası', metal: 'Metal Kayası', sulfur: 'Sülfür Kayası', hemp: 'Kenevir',
+  barrel: 'Varil', crate: 'Erzak Sandığı',
   mushroom: 'Mantar', stonepile: 'Taş Yığını', woodpile: 'Odun Yığını', metalpile: 'Metal Cevheri Yığını', sulfurpile: 'Sülfür Yığını',
 };
 const DIFF = { easy: 0.5, normal: 1, hard: 1.6 };
@@ -98,6 +100,8 @@ export class Game {
     this.drawing = false; this.drawT = 0;
 
     this.inv = new Inventory(30, 6);
+    this.wear = new Inventory(4); this.wear.wear = true;
+    this.temp = 20;
     this.active = 0;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -148,7 +152,7 @@ export class Game {
       time: this.time,
       player: {
         x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, pitch: this.pitch,
-        hp: this.hp, food: this.food, water: this.water, inv: this.inv.toJSON(), active: this.active, dead: this.dead,
+        hp: this.hp, food: this.food, water: this.water, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead,
       },
       res: this.world.serialize(),
       pieces: this.building.serialize(),
@@ -165,6 +169,7 @@ export class Game {
     this.yaw = p.yaw || 0; this.pitch = p.pitch || 0;
     this.hp = p.hp != null ? p.hp : 100; this.food = p.food != null ? p.food : 60; this.water = p.water != null ? p.water : 60;
     this.inv.load(p.inv);
+    this.wear.load(p.wear);
     this.active = p.active || 0;
     this.world.load(d.res);
     this.building.load(d.pieces);
@@ -206,7 +211,31 @@ export class Game {
     this.world.dispose();
   }
 
+  mapImage() {
+    if (this._map) return this._map;
+    const W = this.world, N = 256, cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const c = cv.getContext('2d'), im = c.createImageData(N, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = -W.ext / 2 + (i + 0.5) * W.ext / N, z = -W.ext / 2 + (j + 0.5) * W.ext / N, h = W.heightAt(x, z);
+      let col;
+      if (h < -3) col = [28, 70, 90]; else if (h < 0) col = [45, 105, 120]; else if (h < 1.8) col = [194, 176, 131];
+      else if (h > 42) col = [225, 230, 232]; else if (W.slopeAt(x, z) > 0.7) col = [110, 106, 98];
+      else { const f = W.n3.fbm(x * 0.012, z * 0.012, 3); col = f > 0.05 ? [58, 78, 40] : [95, 110, 50]; }
+      const sh = 1 + (W.heightAt(x - 2, z - 2) - h) * 0.04;
+      const o = (j * N + i) * 4;
+      im.data[o] = col[0] * sh; im.data[o + 1] = col[1] * sh; im.data[o + 2] = col[2] * sh; im.data[o + 3] = 255;
+    }
+    c.putImageData(im, 0, 0);
+    this._map = cv;
+    return cv;
+  }
+
   // ---------- Yardımcılar ----------
+  nearWorkbench() { return this.ents.list.some((e) => e.type === 'workbench' && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 4 && Math.abs(e.y - this.pos.y) < 3); }
+
+  armor() { let p = 0, w = 0; for (const it of this.wear.s) if (it) { p += ITEMS[it.id].wear.prot; w += ITEMS[it.id].wear.warm; } return { prot: Math.min(0.7, p), warm: w }; }
+
   isNight() { const h = this.time.day * 24; return h < 5.5 || h >= 20; }
 
   held() { return this.inv.s[this.active]; }
@@ -224,10 +253,13 @@ export class Game {
       else if (d.deploy) { icon = '📍'; label = 'Yerleştir'; }
       else if (d.food) { icon = '🍴'; label = it.id === 'bandage' ? 'Kullan' : 'Ye'; }
       else if (d.bow) { icon = '🏹'; label = 'Ger / At'; }
+      else if (d.gun) { icon = '🔫'; label = 'Ateş'; }
       else if (d.tool) { icon = d.i; label = 'Vur'; }
     }
     this.hud.setAttackIcon(icon, label);
-    this.hud.showPieceBtn(!!(d && d.plan));
+    this.hud.showPieceBtn(!!(d && (d.plan || d.gun)), d && d.gun ? '🔄' : '🧱', d && d.gun ? 'Doldur' : 'Yapı');
+    this.reloading = false;
+    this.updateAmmo();
     this.building.hideGhost();
     this.dGhost.visible = false;
     this.placement = null;
@@ -244,7 +276,12 @@ export class Game {
     if (this.hud.isOpen() && this.hud.container === e) this.hud.renderPanel();
   }
 
-  onPanelClosed() { this.controls.reset(); }
+  onPanelClosed(cont) {
+    this.controls.reset();
+    if (cont && cont.ephemeral && cont.res) {
+      if (cont.inv.isEmpty()) { this.world.deplete(cont.res, this.time.total); cont.res.cont = null; }
+    }
+  }
 
   give(id, n) {
     n = Math.round(n);
@@ -304,6 +341,7 @@ export class Game {
   queueCraft(id, n) {
     const r = RECIPES.find((x) => x.id === id);
     if (!r) return;
+    if (r.wb && !this.nearWorkbench()) { this.hud.notify('🛠️ Bunun için Çalışma Tezgâhının yanında olmalısın', 'warn'); sfx('hurt'); return; }
     if (!this.inv.has(r.cost, n)) { this.hud.notify('Yetersiz malzeme', 'warn'); sfx('hurt'); return; }
     this.inv.take(r.cost, n);
     this.craftQueue.push({ id, n, t: r.t, left: r.t, out: r.out || 1 });
@@ -360,6 +398,7 @@ export class Game {
         if (r.kind === 'hemp') c = { type: 'res', r, label: 'Topla', icon: '🌿' };
         else if (r.kind === 'food') c = { type: 'res', r, label: 'Topla', icon: '🍄' };
         else if (r.kind === 'pile') c = { type: 'res', r, label: 'Topla', icon: '✋' };
+        else if (r.kind === 'crate') c = { type: 'crate', r, label: 'Aç', icon: '📦' };
         else c = { type: 'info', label: null };
         c.hint = RES_NAMES[r.type] + (r.max > 1 ? ` · ${Math.ceil((r.amt / r.max) * 100)}%` : '');
       } else if (h.kind === 'animal') {
@@ -369,7 +408,8 @@ export class Game {
         const e = h.ent;
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
         else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
-        else c = { type: 'open', e, label: 'Aç', icon: e.type === 'campfire' ? '🔥' : e.type === 'box' ? '📦' : '🎒', hint: ENT[e.type].n };
+        else if (e.type === 'workbench') c = { type: 'info', label: null, hint: '🛠️ Çalışma Tezgâhı · yanında gelişmiş üretim yapabilirsin' };
+        else c = { type: 'open', e, label: 'Aç', icon: { campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
       } else if (h.kind === 'piece') {
         const p = h.piece;
         if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: 'Ahşap Kapı' };
@@ -402,6 +442,15 @@ export class Game {
         sfx('pick');
         this.onInvChanged();
       }
+    } else if (c.type === 'crate') {
+      const r = c.r;
+      if (!r.cont) {
+        r.cont = { type: 'crate', inv: new Inventory(8), x: r.x, y: r.y, z: r.z, ephemeral: true, res: r };
+        for (const [id, n] of rollLoot(Math.random() < 0.1 ? 'elite' : 'crate')) r.cont.inv.add(id, n);
+      }
+      this.controls.exitLock();
+      this.hud.open('cont', r.cont);
+      sfx('door');
     } else if (c.type === 'open') {
       this.controls.exitLock();
       this.hud.open('cont', c.e);
@@ -457,6 +506,20 @@ export class Game {
           this.give(T.ore === 'stone' ? 'stone' : T.ore === 'metal' ? 'metal_ore' : 'sulfur_ore', 30);
         }
         this.wearTool();
+      } else if (r.kind === 'barrel') {
+        r.amt -= tool.dmg || 5;
+        sfx('thud');
+        this.particles.burst(h.point, '#2f5a7a', 6);
+        if (r.amt <= 0) {
+          this.world.deplete(r, this.time.total);
+          sfx('break');
+          this.particles.burst(new THREE.Vector3(r.x, r.y + 0.5, r.z), '#2f5a7a', 18);
+          const e = this.ents.add({ type: 'bag', x: r.x, y: r.y, z: r.z, rot: 0, expire: this.time.total + 600 });
+          for (const [id, n] of rollLoot('barrel')) e.inv.add(id, n);
+          this.hud.notify('🛢️ Varil kırıldı! Ganimet çantasını aç.');
+        }
+      } else if (r.kind === 'crate') {
+        sfx('thud');
       } else {
         this.ctx = { type: 'res', r, label: 'x' };
         this.doUse();
@@ -501,7 +564,7 @@ export class Game {
     const h = this.aim(4.5, { noRes: true });
     if (!h || (h.kind !== 'terrain' && h.kind !== 'piece')) { this.dGhost.visible = false; this.hud.setHint('Yere nişan al'); return; }
     const pt = h.point;
-    const size = type === 'campfire' ? [1.1, 0.4, 1.1] : type === 'box' ? [1, 0.6, 0.6] : [0.8, 0.15, 1.9];
+    const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8] }[type] || [0.8, 0.15, 1.9];
     let reason = '';
     if (h.n.y < 0.75) reason = 'Zemin çok eğimli';
     else if (pt.y < -0.2) reason = 'Su içine konamaz';
@@ -531,7 +594,7 @@ export class Game {
         this.inv.take(cost);
         this.building.add(Object.assign({}, P.pl.p, { g: 'twig' }));
       } else {
-        this.building.add(Object.assign({}, P.pl.p));
+        this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_metal' ? 'metal' : 'wood' }));
         it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
       }
       this.building.ghostKey = '';
@@ -576,7 +639,7 @@ export class Game {
 
   demolish(p) {
     const refund = (piece) => {
-      if (piece.t === 'door') { this.give('door', 1); return; }
+      if (piece.t === 'door') { this.give(piece.g === 'metal' ? 'door_metal' : 'door', 1); return; }
       const c = GRADES[piece.g].cost;
       for (const k in c) this.give(k, Math.floor(c[k] / 2));
     };
@@ -595,8 +658,9 @@ export class Game {
   }
 
   // ---------- Hayatta kalma ----------
-  damage(x, flash = true) {
+  damage(x, flash = true, armored = false) {
     if (this.dead) return;
+    if (armored) x *= 1 - this.armor().prot;
     this.hp -= x;
     if (flash) { this.hud.flashDamage(); sfx('hurt'); }
     if (this.hp <= 0) this.die();
@@ -607,10 +671,11 @@ export class Game {
     this.dead = true;
     this.controls.exitLock();
     if (this.hud.isOpen()) this.hud.close();
-    if (!this.inv.isEmpty()) {
+    if (!this.inv.isEmpty() || !this.wear.isEmpty()) {
       const e = this.ents.add({ type: 'bag', x: this.pos.x, y: Math.max(this.world.heightAt(this.pos.x, this.pos.z), this.pos.y), z: this.pos.z, rot: 0, expire: this.time.total + 3600 });
-      e.inv.load(this.inv.s.filter(Boolean));
+      e.inv.load(this.inv.s.concat(this.wear.s).filter(Boolean));
       this.inv.load([]);
+      this.wear.load([]);
     }
     const bags = this.ents.list.filter((e) => e.type === 'sleepbag').map((e) => ({ e, dist: Math.hypot(e.x - this.pos.x, e.z - this.pos.z) }));
     this.hud.deathScreen(bags, (bag) => this.respawn(bag));
@@ -629,9 +694,44 @@ export class Game {
     this.controls.reset();
   }
 
+  // ---------- Ateşli silahlar ----------
+  updateAmmo() {
+    const it = this.held();
+    const g = it && ITEMS[it.id].gun;
+    this.hud.setAmmo(g ? `${this.reloading ? '🔄 ' : ''}${it.ammo || 0} / ${this.inv.count(g.ammo)}` : it && ITEMS[it.id].bow ? `➶ ${this.inv.count('arrow')}` : '');
+  }
+
+  startReload(it, G) {
+    if (this.reloading || (it.ammo || 0) >= G.mag) return;
+    if (this.inv.count(G.ammo) <= 0) { if (!this._noAmmoT || this.time.total - this._noAmmoT > 1.5) { this._noAmmoT = this.time.total; this.hud.notify(`Mermi yok! (${ITEMS[G.ammo].n})`, 'warn'); sfx('empty'); } return; }
+    this.reloading = true; this.reloadT = G.reload; this.reloadItem = it;
+    sfx('reload'); this.vm.swing(G.reload);
+    this.updateAmmo();
+  }
+
+  fireGun(it, G) {
+    it.ammo -= 1;
+    this.cool = G.cd;
+    const o = this.camera.position.clone().addScaledVector(this.lookDir, 0.4);
+    for (let k = 0; k < (G.pellets || 1); k++) {
+      const s = G.spread * (this.vel.lengthSq() > 2 ? 1.6 : 1);
+      const dir = this.lookDir.clone().add(new THREE.Vector3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)).normalize();
+      this.arrows.fire(o, dir.multiplyScalar(G.speed), { dmg: G.dmg });
+    }
+    this.pitch = Math.min(1.5, this.pitch + G.recoil);
+    this.yaw += (Math.random() - 0.5) * G.recoil * 0.5;
+    this.flashT = 0.06;
+    this.vm.kick();
+    sfx(G.pellets ? 'shotgun' : 'gun');
+    this.noise = 60;
+    this.wearTool();
+    this.updateAmmo();
+  }
+
   // ---------- Yay ----------
   fireArrow(power) {
     if (!this.inv.remove('arrow', 1)) return;
+    this.updateAmmo();
     const o = this.camera.position.clone().addScaledVector(this.lookDir, 0.5);
     const spread = (1 - power) * 0.03;
     const dir = this.lookDir.clone().add(new THREE.Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread)).normalize();
@@ -721,8 +821,9 @@ export class Game {
       case 'crouch': this.crouch = !this.crouch; this.hud.setCrouch(this.crouch); break;
       case 'inv': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
       case 'craft': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
-      case 'piece': if (d && d.plan) { this.controls.exitLock(); hud.pieceMenu(); } break;
+      case 'piece': if (d && d.plan) { this.controls.exitLock(); hud.pieceMenu(); } else if (d && d.gun) this.startReload(it, d.gun); break;
       case 'pause': this.app.pause(); break;
+      case 'map': hud.toggleMap(); sfx('ui'); break;
       case 'next': this.selectSlot((this.active + 1) % 6); break;
       case 'prev': this.selectSlot((this.active + 5) % 6); break;
       case 'attack':
@@ -784,6 +885,22 @@ export class Game {
         if (this.drawT > 0.12) { this.fireArrow(Math.min(1, this.drawT / 0.8)); this.cool = 0.35; }
       }
     } else this.drawing = false;
+    const isGun = d && d.gun;
+    if (isGun) {
+      if (it.ammo == null) it.ammo = 0;
+      if (this.reloading) {
+        this.reloadT -= dt;
+        if (this.reloadT <= 0) {
+          this.reloading = false;
+          const n = Math.min(d.gun.mag - it.ammo, this.inv.count(d.gun.ammo));
+          this.inv.remove(d.gun.ammo, n); it.ammo += n;
+          this.onInvChanged();
+        }
+      } else if (!block && c.held.attack && this.cool <= 0) {
+        if (it.ammo > 0) this.fireGun(it, d.gun); else this.startReload(it, d.gun);
+      }
+    } else this.reloading = false;
+    this.noise = Math.max(0, (this.noise || 0) - dt * 20);
     const drawK = this.drawing ? Math.min(1, this.drawT / 0.8) : 0;
     this.vm.drawK = drawK;
     const bb = this.hud.$('#bowbar');
@@ -804,7 +921,9 @@ export class Game {
       const k = this.diff * (this.sprinting ? 1.5 : 1);
       this.food = Math.max(0, this.food - (dt / 28) * k);
       this.water = Math.max(0, this.water - (dt / 17) * k);
+      this.updateTemp(dt);
       if (this.food <= 0 || this.water <= 0) this.damage(dt * 0.6, false);
+      else if (this.temp < 5) { this.damage(dt * (5 - this.temp) * 0.06, false); this.food = Math.max(0, this.food - dt / 40); }
       else if (this.food > 35 && this.water > 35 && this.hp < 100) this.hp = Math.min(100, this.hp + dt * 0.15);
       // yakındaki yanan ateş hafifçe iyileştirir
     }
@@ -823,16 +942,17 @@ export class Game {
 
     // Işıklar
     const torch = it && it.id === 'torch';
-    this.torchLight.intensity = torch ? 4.5 + Math.sin(this.time.total * 21) * 0.35 : 0;
-    if (torch) this.torchLight.position.copy(this.camera.position).addScaledVector(this.lookDir, 0.6).add(new THREE.Vector3(0, 0.2, 0));
+    this.flashT = (this.flashT || 0) - dt;
+    this.torchLight.intensity = this.flashT > 0 ? 9 : torch ? 4.5 + Math.sin(this.time.total * 21) * 0.35 : 0;
+    if (torch || this.flashT > 0) this.torchLight.position.copy(this.camera.position).addScaledVector(this.lookDir, 0.6).add(new THREE.Vector3(0, 0.2, 0));
     let bestF = null, bd = 45;
-    for (const e of this.ents.list) if (e.type === 'campfire' && e.on) { const dd = Math.hypot(e.x - this.pos.x, e.z - this.pos.z); if (dd < bd) { bd = dd; bestF = e; } }
+    for (const e of this.ents.list) if ((e.type === 'campfire' || e.type === 'furnace') && e.on) { const dd = Math.hypot(e.x - this.pos.x, e.z - this.pos.z); if (dd < bd) { bd = dd; bestF = e; } }
     if (bestF) { this.fireLight.position.set(bestF.x, bestF.y + 0.8, bestF.z); this.fireLight.intensity = 5 + Math.sin(this.time.total * 17) * 0.5; } else this.fireLight.intensity = 0;
 
     // Açık konteynerden uzaklaşınca kapat
     if (this.hud.isOpen() && this.hud.container) {
       const e = this.hud.container;
-      if (!this.ents.list.includes(e) || Math.hypot(e.x - this.pos.x, e.z - this.pos.z) > 4.5) this.hud.close();
+      if ((!e.ephemeral && !this.ents.list.includes(e)) || Math.hypot(e.x - this.pos.x, e.z - this.pos.z) > 4.5) this.hud.close();
     }
 
     this.visT -= dt;
@@ -842,7 +962,10 @@ export class Game {
       this.hudT = 0.25;
       this.hud.update();
       const hh = Math.floor(this.time.day * 24), mm = Math.floor((this.time.day * 24 - hh) * 60);
-      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+      const dirs = ['K', 'KB', 'B', 'GB', 'G', 'GD', 'D', 'KD'];
+      const di = dirs[((Math.round(this.yaw / (Math.PI / 4)) % 8) + 8) % 8];
+      const tc = this.temp < 5 ? '🥶' : this.temp > 30 ? '🥵' : '🌡';
+      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 🧭 ${di} · ${tc} ${Math.round(this.temp)}°C`);
     }
     this.fpsF++; this.fpsT += dt;
     if (this.fpsT >= 1) { this.hud.setFps(this.s.showFps ? `${this.fpsF} FPS` : ''); this.fpsF = 0; this.fpsT = 0; }
@@ -852,6 +975,16 @@ export class Game {
 
     const moving = Math.hypot(this.vel.x, this.vel.z) > 0.5 && this.onGround;
     this.vm.update(dt, moving, this.sprinting, this.dayLight, this.time.total);
+  }
+
+  updateTemp(dt) {
+    const hh = this.time.day * 24;
+    let t = 6 + 16 * Math.max(0, Math.sin(((hh - 5) / 16) * Math.PI));
+    t -= Math.max(0, this.pos.y - 20) * 0.3;
+    if (this.inWater || this.pos.y < -0.3) t -= 8;
+    for (const e of this.ents.list) if ((e.type === 'campfire' || e.type === 'furnace') && e.on && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 5) { t += 15; break; }
+    t += this.armor().warm;
+    this.temp += (t - this.temp) * Math.min(1, dt * 0.5);
   }
 
   updateSky() {
