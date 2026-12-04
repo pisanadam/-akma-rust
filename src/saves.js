@@ -6,7 +6,7 @@ export function listWorlds() {
   try { return JSON.parse(localStorage.getItem(LIST)) || []; } catch (e) { return []; }
 }
 
-function writeList(l) { localStorage.setItem(LIST, JSON.stringify(l)); }
+function writeList(l) { try { localStorage.setItem(LIST, JSON.stringify(l)); } catch (e) { /* depolama yok */ } }
 
 export function upsertMeta(meta) {
   const l = listWorlds();
@@ -26,5 +26,5 @@ export function saveWorldData(id, data) {
 
 export function deleteWorld(id) {
   writeList(listWorlds().filter((w) => w.id !== id));
-  localStorage.removeItem(DATA + id);
+  try { localStorage.removeItem(DATA + id); } catch (e) { /* */ }
 }
