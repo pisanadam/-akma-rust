@@ -1,0 +1,347 @@
+// Oyun içi arayüz: HUD, hızlı çubuk, envanter, üretim, konteyner, inşa/çekiç menüleri, ölüm ekranı
+import { ITEMS, RECIPES, moveSlot, costText } from './items.js';
+import { PIECES, GRADES, GRADE_ORDER } from './building.js';
+import { ENT } from './entities.js';
+import { layoutOf, DEFAULT_LAYOUT } from './settings.js';
+import { sfx } from './audio.js';
+
+export const HUD_HTML = `
+<div id="look"></div>
+<div id="crosshair"></div>
+<div id="hint"></div>
+<div id="dmg"></div>
+<div class="mv" data-id="stats" id="stats">
+  <div class="bar hp"><i>❤</i><b></b><span></span></div>
+  <div class="bar food"><i>🍗</i><b></b><span></span></div>
+  <div class="bar water"><i>💧</i><b></b><span></span></div>
+</div>
+<div id="topinfo"><span id="clock"></span> <span id="fps"></span></div>
+<div id="notes"></div>
+<div id="queue"></div>
+<div class="mv" data-id="hotbar" id="hotbar"></div>
+<div class="mv btn" data-id="joy" id="joy"><div class="ring"></div><div class="knob"></div></div>
+<div class="mv btn big" data-id="attack" data-btn="attack"><i>✊</i><span>Vur</span></div>
+<div class="mv btn" data-id="use" data-btn="use" id="btn-use"><i>✋</i><span>Etkileşim</span></div>
+<div class="mv btn" data-id="jump" data-btn="jump"><i>⤒</i><span>Zıpla</span></div>
+<div class="mv btn" data-id="crouch" data-btn="crouch" id="btn-crouch"><i>⤓</i><span>Eğil</span></div>
+<div class="mv btn" data-id="piece" data-btn="piece" id="btn-piece"><i>🧱</i><span>Yapı</span></div>
+<div class="mv btn sm" data-id="inv" data-btn="inv"><i>🎒</i></div>
+<div class="mv btn sm" data-id="craft" data-btn="craft"><i>🛠️</i></div>
+<div class="mv btn sm" data-id="pause" data-btn="pause"><i>⏸</i></div>
+`;
+
+const SIZES = { joy: 150, attack: 92, use: 68, jump: 68, crouch: 58, piece: 60, inv: 52, craft: 52, pause: 46 };
+
+export function applyLayout(root, s) {
+  root.querySelectorAll('.mv').forEach((el) => {
+    const id = el.dataset.id;
+    const L = layoutOf(s, id);
+    const isBtn = el.classList.contains('btn');
+    const k = (isBtn ? s.btnScale : 1) * (L.k || 1);
+    if (SIZES[id]) { el.style.width = el.style.height = SIZES[id] + 'px'; }
+    el.style.left = (L.x * 100) + '%';
+    el.style.top = (L.y * 100) + '%';
+    el.style.transform = `translate(-50%,-50%) scale(${k})`;
+    if (isBtn) el.style.opacity = s.btnOpacity;
+  });
+}
+
+export function slotHTML(it, extra = '') {
+  if (!it) return `<div class="slot ${extra}"></div>`;
+  const d = ITEMS[it.id];
+  const dur = it.dur != null && d.dur ? `<em style="width:${Math.max(0, it.dur / d.dur) * 100}%"></em>` : '';
+  const n = it.n > 1 ? `<b>${it.n >= 10000 ? Math.floor(it.n / 1000) + 'k' : it.n}</b>` : '';
+  return `<div class="slot full ${extra}"><i>${d.i}</i>${n}${dur}</div>`;
+}
+
+export class HUD {
+  constructor(game, root, settings) {
+    this.g = game;
+    this.root = root;
+    this.s = settings;
+    root.innerHTML = HUD_HTML;
+    this.$ = (q) => root.querySelector(q);
+    applyLayout(root, settings);
+    this.hotbar = this.$('#hotbar');
+    this.hotbar.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.slot');
+      if (!el) return;
+      e.stopPropagation();
+      game.selectSlot(Number(el.dataset.i));
+    });
+    this.panel = document.getElementById('panel');
+    this.popup = document.getElementById('popup');
+    this.sel = null;
+    this.craftSel = 'hatchet';
+    this.craftQty = 1;
+    this.tab = 'craft';
+    this.lastStats = '';
+    this.renderHotbar();
+  }
+
+  applyLayout() { applyLayout(this.root, this.s); }
+
+  renderHotbar() {
+    const inv = this.g.inv;
+    let h = '';
+    for (let i = 0; i < 6; i++) h += slotHTML(inv.s[i], (i === this.g.active ? 'act ' : '') + 'hb').replace('class="slot', `data-i="${i}" class="slot`);
+    this.hotbar.innerHTML = h;
+  }
+
+  update(dt) {
+    const g = this.g;
+    const st = `${Math.ceil(g.hp)}|${Math.ceil(g.food)}|${Math.ceil(g.water)}`;
+    if (st !== this.lastStats) {
+      this.lastStats = st;
+      const set = (cls, v) => {
+        const el = this.$(`#stats .${cls}`);
+        el.querySelector('b').style.width = Math.max(0, Math.min(100, v)) + '%';
+        el.querySelector('span').textContent = Math.ceil(v);
+        el.classList.toggle('low', v < 20);
+      };
+      set('hp', g.hp); set('food', g.food); set('water', g.water);
+    }
+  }
+
+  setClock(txt) { this.$('#clock').textContent = txt; }
+  setFps(txt) { this.$('#fps').textContent = txt; }
+
+  setUse(label, icon) {
+    const b = this.$('#btn-use');
+    const k = label || '';
+    if (b.dataset.k === k) return;
+    b.dataset.k = k;
+    b.querySelector('span').textContent = label || 'Etkileşim';
+    b.querySelector('i').textContent = icon || '✋';
+    b.classList.toggle('dim', !label);
+  }
+
+  setHint(txt) {
+    const h = this.$('#hint');
+    if (h.textContent !== txt) h.textContent = txt;
+    h.style.display = txt ? 'block' : 'none';
+  }
+
+  setAttackIcon(icon, label) {
+    const b = this.root.querySelector('[data-btn=attack]');
+    if (b.dataset.k === label) return;
+    b.dataset.k = label;
+    b.querySelector('i').textContent = icon; b.querySelector('span').textContent = label;
+  }
+
+  showPieceBtn(v) { this.$('#btn-piece').style.display = v ? '' : 'none'; }
+  setCrouch(v) { this.$('#btn-crouch').classList.toggle('on', v); }
+
+  notify(txt, cls = '') {
+    const n = document.createElement('div');
+    n.className = 'note ' + cls;
+    n.innerHTML = txt;
+    const box = this.$('#notes');
+    box.appendChild(n);
+    while (box.children.length > 6) box.removeChild(box.firstChild);
+    setTimeout(() => n.classList.add('out'), 2200);
+    setTimeout(() => n.remove(), 2800);
+  }
+
+  flashDamage() {
+    const d = this.$('#dmg');
+    d.classList.remove('on'); void d.offsetWidth; d.classList.add('on');
+  }
+
+  renderQueue() {
+    const q = this.g.craftQueue;
+    this.$('#queue').innerHTML = q.map((c, i) => `<div class="qi" data-q="${i}">${ITEMS[c.id].i} ${ITEMS[c.id].n}${c.n > 1 ? ' x' + c.n : ''} <b>${Math.ceil(c.left)}s</b> <u>✖</u></div>`).join('');
+    this.$('#queue').querySelectorAll('.qi').forEach((el) => {
+      el.onpointerdown = (e) => { e.stopPropagation(); this.g.cancelCraft(Number(el.dataset.q)); };
+    });
+  }
+
+  // ---------- Envanter paneli ----------
+  isOpen() { return this.panel.classList.contains('show'); }
+
+  open(tab = 'craft', container = null) {
+    this.tab = container ? 'cont' : tab;
+    this.container = container;
+    this.sel = null;
+    this.panel.classList.add('show');
+    this.renderPanel();
+  }
+
+  close() {
+    this.panel.classList.remove('show');
+    this.container = null;
+    this.sel = null;
+    this.g.onPanelClosed();
+  }
+
+  invOf(key) { return key === 'p' ? this.g.inv : this.container && this.container.inv; }
+
+  slotClick(key, i) {
+    const inv = this.invOf(key);
+    if (!inv) return;
+    if (this.sel) {
+      const a = this.invOf(this.sel.k);
+      if (this.sel.k === key && this.sel.i === i) { this.sel = null; }
+      else if (a.s[this.sel.i]) {
+        moveSlot(a, this.sel.i, inv, i);
+        this.sel = inv.s[i] ? { k: key, i } : null;
+        sfx('ui');
+        this.g.onInvChanged();
+      } else this.sel = inv.s[i] ? { k: key, i } : null;
+    } else if (inv.s[i]) this.sel = { k: key, i };
+    this.renderPanel();
+  }
+
+  renderPanel() {
+    if (!this.isOpen()) return;
+    const g = this.g, inv = g.inv;
+    const selOf = (k, i) => (this.sel && this.sel.k === k && this.sel.i === i ? 'sel ' : '');
+    let main = '';
+    for (let i = 6; i < 30; i++) main += slotHTML(inv.s[i], selOf('p', i)).replace('class="slot', `data-k="p" data-i="${i}" class="slot`);
+    let hot = '';
+    for (let i = 0; i < 6; i++) hot += slotHTML(inv.s[i], selOf('p', i) + (i === g.active ? 'act ' : '')).replace('class="slot', `data-k="p" data-i="${i}" class="slot`);
+
+    let info = '<div class="muted">Bir eşyaya dokun. Sonra başka bir yuvaya dokunarak taşı / değiştir.</div>';
+    if (this.sel) {
+      const it = this.invOf(this.sel.k).s[this.sel.i];
+      if (it) {
+        const d = ITEMS[it.id];
+        const btns = [];
+        if (d.food) btns.push(`<button data-a="use">${it.id === 'bandage' ? 'Kullan' : 'Ye'}</button>`);
+        if (it.n > 1) btns.push('<button data-a="split">Böl</button>');
+        if (this.container) btns.push('<button data-a="move">Aktar ⇄</button>');
+        btns.push('<button data-a="drop" class="red">At</button>');
+        info = `<div class="iname">${d.i} ${d.n} ${it.n > 1 ? 'x' + it.n : ''}</div><div class="idesc">${d.d || ''}${it.dur != null && d.dur ? `<br>Dayanıklılık: ${Math.ceil(it.dur)}/${d.dur}` : ''}</div><div class="ibtns">${btns.join('')}</div>`;
+      }
+    }
+
+    let right = '';
+    const tabs = `<div class="tabs">${this.container ? `<button data-tab="cont" class="${this.tab === 'cont' ? 'on' : ''}">${ENT[this.container.type].n}</button>` : ''}<button data-tab="craft" class="${this.tab === 'craft' ? 'on' : ''}">🛠️ Üretim</button></div>`;
+    if (this.tab === 'cont' && this.container) {
+      const c = this.container;
+      let cs = '';
+      c.inv.s.forEach((it, i) => { cs += slotHTML(it, selOf('c', i)).replace('class="slot', `data-k="c" data-i="${i}" class="slot`); });
+      let extra = '';
+      if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır. Her 3 odun → 1 kömür. (Pişirme ileriki aşamada hayvanlarla gelecek.)</div></div>`;
+      right = `${tabs}<div class="grid c6">${cs}</div>${extra}<div class="ibtns"><button data-a="takeall">Hepsini Al</button></div>`;
+    } else {
+      const cats = [...new Set(RECIPES.map((r) => r.cat))];
+      let list = '';
+      for (const cat of cats) {
+        list += `<div class="rcat">${cat}</div>`;
+        for (const r of RECIPES.filter((x) => x.cat === cat)) {
+          const can = inv.has(r.cost);
+          list += `<div class="rec ${this.craftSel === r.id ? 'sel' : ''} ${can ? '' : 'cant'}" data-r="${r.id}"><i>${ITEMS[r.id].i}</i><span>${ITEMS[r.id].n}</span></div>`;
+        }
+      }
+      const r = RECIPES.find((x) => x.id === this.craftSel) || RECIPES[0];
+      const can = inv.has(r.cost, this.craftQty);
+      const mulCost = {}; for (const k in r.cost) mulCost[k] = r.cost[k] * this.craftQty;
+      right = `${tabs}<div class="craft"><div class="rlist">${list}</div><div class="rdet">
+        <div class="iname">${ITEMS[r.id].i} ${ITEMS[r.id].n}</div>
+        <div class="idesc">${ITEMS[r.id].d || ''}</div>
+        <div class="cost">${costText(mulCost, inv)}</div>
+        <div class="muted">Süre: ${r.t * this.craftQty} sn</div>
+        <div class="qty"><button data-a="q-">−</button><b>${this.craftQty}</b><button data-a="q+">+</button></div>
+        <button class="craftbtn ${can ? 'green' : 'off'}" data-a="craft">ÜRET</button>
+      </div></div>`;
+    }
+
+    this.panel.innerHTML = `
+      <div class="pwrap">
+        <div class="pleft">
+          <div class="ptitle">🎒 Envanter <button class="x" data-a="close">✖</button></div>
+          <div class="grid c6">${main}</div>
+          <div class="sub">Hızlı Çubuk</div>
+          <div class="grid c6">${hot}</div>
+          <div class="info">${info}</div>
+        </div>
+        <div class="pright">${right}</div>
+      </div>`;
+    this.panel.querySelectorAll('.slot[data-k]').forEach((el) => {
+      el.onpointerdown = (e) => { e.stopPropagation(); this.slotClick(el.dataset.k, Number(el.dataset.i)); };
+    });
+    this.panel.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = () => { this.tab = el.dataset.tab; this.renderPanel(); }; });
+    this.panel.querySelectorAll('[data-r]').forEach((el) => { el.onclick = () => { this.craftSel = el.dataset.r; this.craftQty = 1; this.renderPanel(); }; });
+    this.panel.querySelectorAll('[data-a]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); this.action(el.dataset.a); }; });
+  }
+
+  action(a) {
+    const g = this.g;
+    if (a === 'close') return this.close();
+    if (a === 'q-') { this.craftQty = Math.max(1, this.craftQty - 1); return this.renderPanel(); }
+    if (a === 'q+') { this.craftQty = Math.min(50, this.craftQty + 1); return this.renderPanel(); }
+    if (a === 'craft') { g.queueCraft(this.craftSel, this.craftQty); return this.renderPanel(); }
+    if (a === 'fire' && this.container) { g.toggleFire(this.container); return this.renderPanel(); }
+    if (a === 'takeall' && this.container) {
+      const c = this.container.inv;
+      c.s.forEach((it, i) => { if (it) { const left = g.inv.addItem(it); if (left > 0) it.n = left; else c.s[i] = null; } });
+      g.onInvChanged(); return this.renderPanel();
+    }
+    if (!this.sel) return;
+    const inv = this.invOf(this.sel.k), it = inv.s[this.sel.i];
+    if (!it) return;
+    if (a === 'use') { g.consume(inv, this.sel.i); if (!inv.s[this.sel.i]) this.sel = null; }
+    else if (a === 'split') {
+      const empty = inv.s.findIndex((x, i) => !x && (inv !== g.inv || i >= 6));
+      const e2 = empty >= 0 ? empty : inv.s.findIndex((x) => !x);
+      if (e2 >= 0) { const h = Math.floor(it.n / 2); it.n -= h; inv.s[e2] = { id: it.id, n: h }; }
+    } else if (a === 'move' && this.container) {
+      const other = this.sel.k === 'p' ? this.container.inv : g.inv;
+      const left = other.addItem(it);
+      if (left > 0) it.n = left; else inv.s[this.sel.i] = null;
+      this.sel = null;
+    } else if (a === 'drop') { g.dropItem(inv, this.sel.i); this.sel = null; }
+    g.onInvChanged();
+    this.renderPanel();
+  }
+
+  // ---------- Açılır menüler ----------
+  showPopup(html, bind) {
+    this.popup.innerHTML = `<div class="pop">${html}</div>`;
+    this.popup.classList.add('show');
+    this.popup.querySelectorAll('[data-p]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); bind(el.dataset.p); }; });
+    this.popup.onclick = (e) => { if (e.target === this.popup) this.hidePopup(); };
+  }
+
+  hidePopup() { this.popup.classList.remove('show'); this.popup.innerHTML = ''; this.g.onPanelClosed(); }
+  popupOpen() { return this.popup.classList.contains('show'); }
+
+  pieceMenu() {
+    const g = this.g;
+    const html = `<div class="ptitle">📜 Yapı Seç <button class="x" data-p="x">✖</button></div><div class="pieces">${Object.keys(PIECES).map((k) => `<button data-p="${k}" class="${g.buildType === k ? 'on' : ''}"><i>${PIECES[k].i}</i>${PIECES[k].n}<small>${GRADES.twig.cost.wood} Odun</small></button>`).join('')}</div><div class="muted">Temellere ve tavanlara nişan alarak duvar koy. Duvarların üstüne tavan, temel/tavan üstüne merdiven koyabilirsin. Çekiçle yükselt.</div>`;
+    this.showPopup(html, (p) => { if (p !== 'x') { g.buildType = p; sfx('ui'); } this.hidePopup(); });
+  }
+
+  hammerMenu(piece) {
+    const g = this.g;
+    const idx = GRADE_ORDER.indexOf(piece.g);
+    let opts = '';
+    if (piece.t === 'door') opts = '<div class="muted">Kapılar yükseltilemez.</div>';
+    else for (let i = idx + 1; i < GRADE_ORDER.length; i++) {
+      const gr = GRADES[GRADE_ORDER[i]];
+      const can = g.inv.has(gr.cost);
+      opts += `<button data-p="up:${GRADE_ORDER[i]}" class="${can ? 'green' : 'off'}">⬆ ${gr.n} <small>${costText(gr.cost, g.inv)}</small></button>`;
+    }
+    const name = piece.t === 'door' ? 'Ahşap Kapı' : `${PIECES[piece.t].n} (${GRADES[piece.g].n})`;
+    const html = `<div class="ptitle">🔨 ${name} <button class="x" data-p="x">✖</button></div><div class="hopts">${opts}<button data-p="rm" class="red">🗑 Yık (yarı malzeme iade)</button></div>`;
+    this.showPopup(html, (p) => {
+      if (p.startsWith('up:')) g.upgradePiece(piece, p.slice(3));
+      else if (p === 'rm') g.demolish(piece);
+      this.hidePopup();
+    });
+  }
+
+  deathScreen(bags, onSpawn) {
+    const el = document.getElementById('death');
+    el.innerHTML = `<div class="dbox"><h1>ÖLDÜN</h1><p>Eşyaların öldüğün yerde bir çantada kaldı.</p>
+      <button data-s="beach" class="big">🏖️ Sahilde Uyan</button>
+      ${bags.map((b, i) => `<button data-s="${i}" class="big">🛏️ Uyku Tulumunda Uyan (${Math.round(b.dist)}m)</button>`).join('')}</div>`;
+    el.classList.add('show');
+    el.querySelectorAll('[data-s]').forEach((b) => {
+      b.onclick = () => { el.classList.remove('show'); onSpawn(b.dataset.s === 'beach' ? null : bags[Number(b.dataset.s)].e); };
+    });
+  }
+}
+
+export { DEFAULT_LAYOUT };

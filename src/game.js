@@ -1,0 +1,845 @@
+// Oyun çekirdeği: oyuncu, fizik, toplama, inşa, hayatta kalma, gün/gece, kayıt
+import * as THREE from 'three';
+import { World, RT } from './world.js';
+import { Building, GRADES, PIECES } from './building.js';
+import { Entities, ENT } from './entities.js';
+import { ViewModel } from './viewmodel.js';
+import { Inventory, ITEMS, RECIPES } from './items.js';
+import { HUD } from './hud.js';
+import { sfx } from './audio.js';
+import { saveWorldData, upsertMeta } from './saves.js';
+
+const DAY_LEN = 1500; // saniye (25 dk tam gün)
+const SWIM_Y = -1.35;
+const RES_NAMES = {
+  pine: 'Çam Ağacı', oak: 'Meşe Ağacı', stone: 'Taş Kayası', metal: 'Metal Kayası', sulfur: 'Sülfür Kayası', hemp: 'Kenevir',
+  mushroom: 'Mantar', stonepile: 'Taş Yığını', woodpile: 'Odun Yığını', metalpile: 'Metal Cevheri Yığını', sulfurpile: 'Sülfür Yığını',
+};
+const DIFF = { easy: 0.5, normal: 1, hard: 1.6 };
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+class Particles {
+  constructor(scene) {
+    this.max = 80;
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshLambertMaterial({ color: '#ffffff' }), this.max);
+    this.mesh.frustumCulled = false;
+    this.p = [];
+    this.m = new THREE.Matrix4();
+    this.c = new THREE.Color();
+    for (let i = 0; i < this.max; i++) { this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0)); this.mesh.setColorAt(i, this.c.set('#fff')); }
+    scene.add(this.mesh);
+    this.idx = 0;
+  }
+  burst(pt, color, n = 8) {
+    for (let k = 0; k < n; k++) {
+      const i = this.idx = (this.idx + 1) % this.max;
+      this.p[i] = { x: pt.x, y: pt.y, z: pt.z, vx: (Math.random() - 0.5) * 4, vy: Math.random() * 4 + 1, vz: (Math.random() - 0.5) * 4, life: 0.6 + Math.random() * 0.4 };
+      this.mesh.setColorAt(i, this.c.set(color).multiplyScalar(0.8 + Math.random() * 0.4));
+    }
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+  update(dt) {
+    let any = false;
+    for (let i = 0; i < this.max; i++) {
+      const p = this.p[i];
+      if (!p) continue;
+      any = true;
+      p.life -= dt;
+      if (p.life <= 0) { this.p[i] = null; this.mesh.setMatrixAt(i, this.m.makeScale(0, 0, 0)); continue; }
+      p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const s = Math.min(1, p.life * 2);
+      this.m.makeScale(s, s, s).setPosition(p.x, p.y, p.z);
+      this.mesh.setMatrixAt(i, this.m);
+    }
+    if (any || this._any) this.mesh.instanceMatrix.needsUpdate = true;
+    this._any = any;
+  }
+}
+
+export class Game {
+  constructor(app, meta, data) {
+    this.app = app;
+    this.meta = meta;
+    this.s = app.settings;
+    this.renderer = app.renderer;
+    this.controls = app.controls;
+    this.diff = DIFF[meta.difficulty] || 1;
+
+    const scene = this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(this.s.fov, innerWidth / innerHeight, 0.08, this.s.viewDist + 40);
+    this.camera.rotation.order = 'YXZ';
+    scene.fog = new THREE.Fog('#9cc4dd', 30, 150);
+    this.hemi = new THREE.HemisphereLight('#cfe3ff', '#4a4232', 0.9);
+    this.sun = new THREE.DirectionalLight('#fff4e0', 1.6);
+    this.sun.shadow.mapSize.set(1024, 1024);
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -40; sc.right = sc.top = 40; sc.near = 1; sc.far = 200;
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.04;
+    scene.add(this.hemi, this.sun, this.sun.target);
+    this.torchLight = new THREE.PointLight('#ffae5a', 0, 22, 1);
+    this.fireLight = new THREE.PointLight('#ff9a40', 0, 24, 1);
+    scene.add(this.torchLight, this.fireLight);
+    this.skyNight = new THREE.Color('#142036');
+    this.skyDay = new THREE.Color('#9cc4dd');
+    this.skyDusk = new THREE.Color('#d98c5f');
+    this.skyCol = new THREE.Color();
+
+    this.world = new World(scene, { seed: meta.seed, size: meta.size, density: meta.density });
+    this.world.buildTerrain();
+    this.world.genResources();
+    this.building = new Building(scene);
+    this.ents = new Entities(scene);
+    this.particles = new Particles(scene);
+    this.vm = new ViewModel();
+
+    this.inv = new Inventory(30, 6);
+    this.active = 0;
+    this.pos = new THREE.Vector3();
+    this.vel = new THREE.Vector3();
+    this.yaw = 0; this.pitch = 0;
+    this.onGround = false; this.crouch = false; this.inWater = false;
+    this.eyeH = 1.62;
+    this.hp = 100; this.food = 60; this.water = 60;
+    this.time = { total: 0, day: 0.3 };
+    this.craftQueue = [];
+    this.buildType = 'foundation';
+    this.cool = 0; this.hitT = 0;
+    this.ctx = null; this.ctxT = 0;
+    this.visT = 0; this.saveT = 45; this.hudT = 0;
+    this.fpsF = 0; this.fpsT = 0;
+    this.dead = false;
+    this.paused = false;
+    this.lookDir = new THREE.Vector3(0, 0, -1);
+    this.ghostMat = { ok: this.building.ghostOk, bad: this.building.ghostBad };
+    this.dGhost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.ghostMat.ok);
+    this.dGhost.visible = false;
+    scene.add(this.dGhost);
+
+    if (data) this.load(data);
+    else this.newPlayer();
+
+    this.hud = new HUD(this, document.getElementById('hud'), this.s);
+    this.controls.attach(document.getElementById('hud'), this.renderer.domElement);
+    this.controls.reset();
+    this.applySettings();
+    this.selectSlot(this.active);
+    this.world.updateVisibility(this.pos.x, this.pos.z, this.s.viewDist);
+    if (!data) setTimeout(() => this.hud.notify('🏝️ Hayatta kal! Ağaçlara ve kayalara <b>Vur</b>. 🛠️ ile alet üret.', 'big'), 600);
+  }
+
+  // ---------- Kurulum / kayıt ----------
+  newPlayer() {
+    const sp = this.world.findBeachSpawn();
+    this.pos.set(sp.x, sp.y + 0.2, sp.z);
+    this.yaw = Math.atan2(sp.x, sp.z);
+    this.inv.add('rock', 1);
+    this.inv.add('torch', 1);
+    this.hp = 100; this.food = 60; this.water = 60;
+  }
+
+  serialize() {
+    return {
+      v: 1,
+      time: this.time,
+      player: {
+        x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, pitch: this.pitch,
+        hp: this.hp, food: this.food, water: this.water, inv: this.inv.toJSON(), active: this.active, dead: this.dead,
+      },
+      res: this.world.serialize(),
+      pieces: this.building.serialize(),
+      ents: this.ents.serialize(),
+      queue: this.craftQueue,
+      buildType: this.buildType,
+    };
+  }
+
+  load(d) {
+    this.time = Object.assign({ total: 0, day: 0.3 }, d.time);
+    const p = d.player || {};
+    this.pos.set(p.x || 0, p.y || 0, p.z || 0);
+    this.yaw = p.yaw || 0; this.pitch = p.pitch || 0;
+    this.hp = p.hp != null ? p.hp : 100; this.food = p.food != null ? p.food : 60; this.water = p.water != null ? p.water : 60;
+    this.inv.load(p.inv);
+    this.active = p.active || 0;
+    this.world.load(d.res);
+    this.building.load(d.pieces);
+    this.ents.load(d.ents);
+    this.craftQueue = (d.queue || []).filter((q) => ITEMS[q.id]);
+    this.buildType = PIECES[d.buildType] ? d.buildType : 'foundation';
+    if (p.dead || this.hp <= 0) { const sp = this.world.findBeachSpawn(); this.pos.set(sp.x, sp.y + 0.2, sp.z); this.hp = 60; }
+    // Arazinin altına düşmeyi önle
+    const gh = this.world.heightAt(this.pos.x, this.pos.z);
+    if (this.pos.y < gh - 0.5) this.pos.y = gh + 0.2;
+  }
+
+  save() {
+    const ok = saveWorldData(this.meta.id, this.serialize());
+    this.meta.last = Date.now();
+    this.meta.playTime = (this.meta.playTime || 0) + (this.time.total - (this._savedAt || 0));
+    this._savedAt = this.time.total;
+    upsertMeta(this.meta);
+    return ok;
+  }
+
+  applySettings() {
+    const s = this.s;
+    this.camera.fov = s.fov;
+    this.camera.far = s.viewDist + 40;
+    this.camera.updateProjectionMatrix();
+    this.renderer.shadowMap.enabled = s.shadows;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.sun.castShadow = s.shadows;
+    this.world.setShadows(s.shadows);
+    this.scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); });
+    this.app.resize();
+    if (this.hud) this.hud.applyLayout();
+    this.world.updateVisibility(this.pos.x, this.pos.z, s.viewDist);
+  }
+
+  dispose() {
+    this.controls.detach();
+    this.world.dispose();
+  }
+
+  // ---------- Yardımcılar ----------
+  held() { return this.inv.s[this.active]; }
+
+  selectSlot(i) {
+    this.active = i;
+    const it = this.held();
+    this.vm.setItem(it ? it.id : null);
+    this.hud.renderHotbar();
+    const d = it ? ITEMS[it.id] : null;
+    let icon = '✊', label = 'Vur';
+    if (d) {
+      if (d.plan) { icon = '🏗️'; label = 'İnşa Et'; }
+      else if (d.hammer) { icon = '🔨'; label = 'Çekiç'; }
+      else if (d.deploy) { icon = '📍'; label = 'Yerleştir'; }
+      else if (d.food) { icon = '🍴'; label = it.id === 'bandage' ? 'Kullan' : 'Ye'; }
+      else if (d.tool) { icon = d.i; label = 'Vur'; }
+    }
+    this.hud.setAttackIcon(icon, label);
+    this.hud.showPieceBtn(!!(d && d.plan));
+    this.building.hideGhost();
+    this.dGhost.visible = false;
+    this.placement = null;
+  }
+
+  onInvChanged() {
+    const it = this.held();
+    this.vm.setItem(it ? it.id : null);
+    this.selectSlot(this.active);
+    if (this.hud.isOpen()) this.hud.renderPanel();
+  }
+
+  onContainerChanged(e) {
+    if (this.hud.isOpen() && this.hud.container === e) this.hud.renderPanel();
+  }
+
+  onPanelClosed() { this.controls.reset(); }
+
+  give(id, n) {
+    n = Math.round(n);
+    if (n <= 0) return;
+    const left = this.inv.add(id, n);
+    if (left < n) this.hud.notify(`+${n - left} ${ITEMS[id].i} ${ITEMS[id].n}`);
+    if (left > 0) { this.spawnDrop({ id, n: left }); this.hud.notify('Envanter dolu! Eşya yere düştü.', 'warn'); }
+    this.onInvChanged();
+  }
+
+  spawnDrop(it) {
+    const y = this.world.heightAt(this.pos.x, this.pos.z);
+    const a = Math.random() * Math.PI * 2;
+    const e = this.ents.add({ type: 'drop', x: this.pos.x + Math.cos(a) * 0.6, y: Math.max(y, this.pos.y), z: this.pos.z + Math.sin(a) * 0.6, rot: a, expire: this.time.total + 1800 });
+    e.inv.s[0] = it;
+  }
+
+  dropItem(inv, i) {
+    const it = inv.s[i];
+    if (!it) return;
+    inv.s[i] = null;
+    this.spawnDrop(it);
+    sfx('ui');
+  }
+
+  consume(inv, i) {
+    const it = inv.s[i];
+    if (!it) return;
+    const f = ITEMS[it.id].food;
+    if (!f) return;
+    if (this.hp >= 100 && it.id === 'bandage') { this.hud.notify('Sağlığın zaten dolu'); return; }
+    this.food = Math.min(100, this.food + f.f);
+    this.water = Math.min(100, this.water + f.w);
+    this.hp = Math.min(100, this.hp + f.h);
+    it.n -= 1;
+    if (it.n <= 0) inv.s[i] = null;
+    sfx('eat');
+    this.hud.notify(`${ITEMS[it.id].i} ${ITEMS[it.id].n} kullanıldı`);
+    this.onInvChanged();
+  }
+
+  wearTool() {
+    const it = this.held();
+    if (!it || it.dur == null) return;
+    it.dur -= 1;
+    if (it.dur <= 0) {
+      this.inv.s[this.active] = null;
+      this.hud.notify(`${ITEMS[it.id].i} ${ITEMS[it.id].n} kırıldı!`, 'warn');
+      sfx('break');
+      this.onInvChanged();
+    } else if (this.hud.isOpen()) this.hud.renderPanel();
+    else this.hud.renderHotbar();
+  }
+
+  // ---------- Üretim ----------
+  queueCraft(id, n) {
+    const r = RECIPES.find((x) => x.id === id);
+    if (!r) return;
+    if (!this.inv.has(r.cost, n)) { this.hud.notify('Yetersiz malzeme', 'warn'); sfx('hurt'); return; }
+    this.inv.take(r.cost, n);
+    this.craftQueue.push({ id, n, t: r.t, left: r.t });
+    sfx('ui');
+    this.onInvChanged();
+    this.hud.renderQueue();
+  }
+
+  cancelCraft(i) {
+    const q = this.craftQueue[i];
+    if (!q) return;
+    const r = RECIPES.find((x) => x.id === q.id);
+    for (const k in r.cost) this.give(k, r.cost[k] * q.n);
+    this.craftQueue.splice(i, 1);
+    this.hud.renderQueue();
+  }
+
+  updateCraft(dt) {
+    const q = this.craftQueue[0];
+    if (!q) return;
+    q.left -= dt;
+    if (q.left <= 0) {
+      this.give(q.id, 1);
+      sfx('craft');
+      q.n -= 1;
+      if (q.n <= 0) this.craftQueue.shift(); else q.left = q.t;
+    }
+    this.qT = (this.qT || 0) - dt;
+    if (this.qT <= 0) { this.qT = 0.25; this.hud.renderQueue(); }
+  }
+
+  // ---------- Işın / nişan ----------
+  aim(maxD, opts = {}) {
+    const o = this.camera.position, d = this.lookDir;
+    let best = null;
+    const consider = (c) => { if (c && c.t <= maxD && (!best || c.t < best.t)) best = c; };
+    if (!opts.noRes) { const r = this.world.rayRes(o, d, maxD); if (r) consider({ kind: 'res', res: r.res, t: r.t }); }
+    const p = this.building.rayCast(o, d, maxD); if (p) consider({ kind: 'piece', piece: p.piece, t: p.t, n: p.n, point: p.point });
+    if (!opts.noEnt) { const e = this.ents.rayCast(o, d, maxD); if (e) consider({ kind: 'ent', ent: e.ent, t: e.t }); }
+    const t = this.world.rayTerrain(o, d, maxD);
+    if (t) consider({ kind: 'terrain', t: t.t });
+    if (best && !best.point) best.point = new THREE.Vector3(o.x + d.x * best.t, o.y + d.y * best.t, o.z + d.z * best.t);
+    if (best && best.kind === 'terrain') best.n = this.world.normalAt(best.point.x, best.point.z, new THREE.Vector3());
+    return best;
+  }
+
+  computeCtx() {
+    const h = this.aim(3.2);
+    let c = null;
+    if (h) {
+      if (h.kind === 'res') {
+        const r = h.res;
+        if (r.kind === 'hemp') c = { type: 'res', r, label: 'Topla', icon: '🌿' };
+        else if (r.kind === 'food') c = { type: 'res', r, label: 'Topla', icon: '🍄' };
+        else if (r.kind === 'pile') c = { type: 'res', r, label: 'Topla', icon: '✋' };
+        else c = { type: 'info', label: null };
+        c.hint = RES_NAMES[r.type] + (r.max > 1 ? ` · ${Math.ceil((r.amt / r.max) * 100)}%` : '');
+      } else if (h.kind === 'ent') {
+        const e = h.ent;
+        if (e.type === 'drop') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
+        else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
+        else c = { type: 'open', e, label: 'Aç', icon: e.type === 'campfire' ? '🔥' : e.type === 'box' ? '📦' : '🎒', hint: ENT[e.type].n };
+      } else if (h.kind === 'piece') {
+        const p = h.piece;
+        if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: 'Ahşap Kapı' };
+        else c = { type: 'info', label: null, hint: `${PIECES[p.t].n} · ${GRADES[p.g].n}` };
+      }
+    }
+    if ((!c || !c.label) && this.pos.y < 0.05 && this.world.heightAt(this.pos.x, this.pos.z) < 0.05) {
+      c = Object.assign(c || {}, { type: 'water', label: 'Su İç', icon: '💧' });
+    }
+    this.ctx = c;
+    this.hud.setUse(c && c.label, c && c.icon);
+    this.hud.setHint(c && c.hint ? c.hint : '');
+  }
+
+  doUse() {
+    this.computeCtx();
+    const c = this.ctx;
+    if (!c || !c.label) return;
+    if (c.type === 'res') {
+      const r = c.r, T = RT[r.type];
+      this.give(T.give[0], T.give[1] + (r.kind === 'hemp' ? Math.floor(Math.random() * 5) - 2 : 0));
+      this.world.deplete(r, this.time.total);
+      sfx('pick');
+    } else if (c.type === 'pick') {
+      const it = c.e.inv.s[0];
+      if (it) {
+        const left = this.inv.addItem(it);
+        if (left < it.n) this.hud.notify(`+${it.n - left} ${ITEMS[it.id].i} ${ITEMS[it.id].n}`);
+        if (left > 0) it.n = left; else { c.e.inv.s[0] = null; this.ents.remove(c.e); }
+        sfx('pick');
+        this.onInvChanged();
+      }
+    } else if (c.type === 'open') {
+      this.controls.exitLock();
+      this.hud.open('cont', c.e);
+      sfx('ui');
+    } else if (c.type === 'door') {
+      this.building.toggleDoor(c.p);
+      sfx('door');
+    } else if (c.type === 'water') {
+      if (this.water >= 100) { this.hud.notify('Susuz değilsin'); return; }
+      this.water = Math.min(100, this.water + 15);
+      sfx('drink');
+      this.hud.notify('💧 Su içtin');
+    }
+    this.ctxT = 0;
+  }
+
+  doHit() {
+    const it = this.held();
+    const tool = it && ITEMS[it.id].tool ? ITEMS[it.id].tool : { gather: { tree: 2, ore: 1 } };
+    const h = this.aim(2.8);
+    if (!h) return;
+    if (h.kind === 'res') {
+      const r = h.res;
+      if (r.kind === 'tree') {
+        const take = Math.min(tool.gather.tree, r.amt);
+        r.amt -= take;
+        this.give('wood', take);
+        sfx('wood');
+        this.particles.burst(h.point, '#7a5634', 7);
+        if (r.amt <= 0) { this.world.deplete(r, this.time.total, Math.atan2(r.x - this.pos.x, r.z - this.pos.z)); this.hud.notify('🌲 Ağaç devrildi!'); }
+        this.wearTool();
+      } else if (r.kind === 'node') {
+        const take = Math.min(tool.gather.ore, r.amt);
+        r.amt -= take;
+        const T = RT[r.type];
+        if (T.ore === 'stone') this.give('stone', take);
+        else {
+          this.give(T.ore === 'metal' ? 'metal_ore' : 'sulfur_ore', Math.max(1, Math.round(take * 0.55)));
+          this.give('stone', Math.round(take * 0.45));
+        }
+        sfx('stone');
+        this.particles.burst(h.point, T.ore === 'stone' ? '#8a8580' : T.ore === 'metal' ? '#8c5734' : '#d1b53a', 8);
+        if (r.amt <= 0) {
+          this.world.deplete(r, this.time.total);
+          this.particles.burst(new THREE.Vector3(r.x, r.y + 0.6, r.z), '#8a8580', 20);
+          this.give(T.ore === 'stone' ? 'stone' : T.ore === 'metal' ? 'metal_ore' : 'sulfur_ore', 30);
+        }
+        this.wearTool();
+      } else {
+        this.ctx = { type: 'res', r, label: 'x' };
+        this.doUse();
+      }
+    } else if (h.kind === 'piece' || h.kind === 'ent') {
+      sfx('thud');
+      this.particles.burst(h.point, '#9a8a70', 4);
+    } else if (h.kind === 'terrain') {
+      sfx('thud');
+      this.particles.burst(h.point, '#5b5030', 4);
+    }
+  }
+
+  // ---------- İnşa / yerleştirme ----------
+  resBlock(cx, cz, half) {
+    let b = false;
+    this.world.nearby(cx, cz, half + 2, (r) => {
+      if (r.cr > 0 && Math.abs(r.x - cx) < half + r.cr && Math.abs(r.z - cz) < half + r.cr) b = true;
+    });
+    return b;
+  }
+
+  updatePlacement() {
+    const it = this.held();
+    const d = it ? ITEMS[it.id] : null;
+    this.placement = null;
+    if (!d || (!d.plan && !d.deploy) || this.hud.isOpen()) { this.building.hideGhost(); this.dGhost.visible = false; return; }
+    const type = d.plan ? this.buildType : d.deploy;
+    if (d.plan || type === 'door') {
+      this.dGhost.visible = false;
+      const h = this.aim(type === 'door' ? 4 : 7, { noRes: false, noEnt: true });
+      const hit = h && (h.kind === 'piece' || h.kind === 'terrain') ? { piece: h.piece, n: h.n, point: h.point } : null;
+      const pl = hit ? this.building.computePlacement(type, hit, this.lookDir, this.pos, this.world, (x, z, r) => this.resBlock(x, z, r)) : null;
+      this.placement = pl ? { kind: 'piece', pl } : null;
+      this.building.showGhost(pl);
+      if (pl && !pl.ok) this.hud.setHint(pl.reason);
+      else if (pl) this.hud.setHint(`${type === 'door' ? 'Ahşap Kapı' : PIECES[type].n}${d.plan ? ' · ' + GRADES.twig.cost.wood + ' Odun' : ''}`);
+      else this.hud.setHint(d.plan ? (type === 'foundation' ? 'Zemine nişan al' : type === 'floor' ? 'Duvar üstüne / tavana nişan al' : 'Temel veya tavana nişan al') : 'Kapı çerçevesine nişan al');
+      return;
+    }
+    this.building.hideGhost();
+    const h = this.aim(4.5, { noRes: true });
+    if (!h || (h.kind !== 'terrain' && h.kind !== 'piece')) { this.dGhost.visible = false; this.hud.setHint('Yere nişan al'); return; }
+    const pt = h.point;
+    const size = type === 'campfire' ? [1.1, 0.4, 1.1] : type === 'box' ? [1, 0.6, 0.6] : [0.8, 0.15, 1.9];
+    let reason = '';
+    if (h.n.y < 0.75) reason = 'Zemin çok eğimli';
+    else if (pt.y < -0.2) reason = 'Su içine konamaz';
+    else if (this.ents.list.some((e) => Math.hypot(e.x - pt.x, e.z - pt.z) < 0.9 && Math.abs(e.y - pt.y) < 1)) reason = 'Çok yakın';
+    else if (this.resBlock(pt.x, pt.z, 0.4)) reason = 'Engel var';
+    const rot = this.yaw;
+    this.dGhost.scale.set(size[0], size[1], size[2]);
+    this.dGhost.position.set(pt.x, pt.y + size[1] / 2, pt.z);
+    this.dGhost.rotation.set(0, rot, 0);
+    this.dGhost.material = reason ? this.ghostMat.bad : this.ghostMat.ok;
+    this.dGhost.visible = true;
+    this.placement = { kind: 'ent', type, x: pt.x, y: pt.y, z: pt.z, rot, ok: !reason, reason };
+    this.hud.setHint(reason || ITEMS[it.id].n);
+  }
+
+  placeAction() {
+    const it = this.held();
+    if (!it) return;
+    const d = ITEMS[it.id];
+    const P = this.placement;
+    if (!P) { this.hud.notify('Geçerli bir yere nişan al', 'warn'); return; }
+    if (P.kind === 'piece') {
+      if (!P.pl.ok) { this.hud.notify(P.pl.reason, 'warn'); return; }
+      if (d.plan) {
+        const cost = GRADES.twig.cost;
+        if (!this.inv.has(cost)) { this.hud.notify(`Yetersiz malzeme (${cost.wood} Odun gerekli)`, 'warn'); sfx('hurt'); return; }
+        this.inv.take(cost);
+        this.building.add(Object.assign({}, P.pl.p, { g: 'twig' }));
+      } else {
+        this.building.add(Object.assign({}, P.pl.p));
+        it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
+      }
+      this.building.ghostKey = '';
+      sfx('build');
+      this.particles.burst(P.pl.p.t === 'foundation' ? new THREE.Vector3(P.pl.p.x, P.pl.p.y, P.pl.p.z) : this.camera.position.clone().addScaledVector(this.lookDir, 3), '#a08458', 10);
+      this.onInvChanged();
+      return;
+    }
+    if (!P.ok) { this.hud.notify(P.reason, 'warn'); return; }
+    const e = this.ents.add({ type: P.type, x: P.x, y: P.y, z: P.z, rot: P.rot });
+    it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
+    sfx('build');
+    this.hud.notify(`${ITEMS[it.id].i} ${ENT[e.type].n} yerleştirildi`);
+    this.onInvChanged();
+  }
+
+  hammerAction() {
+    const h = this.aim(4);
+    if (!h) return;
+    if (h.kind === 'piece') {
+      this.controls.exitLock();
+      this.hud.hammerMenu(h.piece);
+    } else if (h.kind === 'ent') {
+      const e = h.ent;
+      if (e.type === 'bag' || e.type === 'drop') return;
+      if (e.inv && !e.inv.isEmpty()) { this.hud.notify('Önce içini boşalt', 'warn'); return; }
+      this.ents.remove(e);
+      this.give(e.type, 1);
+      sfx('pick');
+    }
+  }
+
+  upgradePiece(p, g) {
+    const gr = GRADES[g];
+    if (!this.inv.has(gr.cost)) { this.hud.notify('Yetersiz malzeme', 'warn'); sfx('hurt'); return; }
+    this.inv.take(gr.cost);
+    this.building.setGrade(p, g);
+    sfx('build');
+    this.hud.notify(`⬆ ${PIECES[p.t].n} → ${gr.n}`);
+    this.onInvChanged();
+  }
+
+  demolish(p) {
+    const refund = (piece) => {
+      if (piece.t === 'door') { this.give('door', 1); return; }
+      const c = GRADES[piece.g].cost;
+      for (const k in c) this.give(k, Math.floor(c[k] / 2));
+    };
+    this.building.remove(p);
+    refund(p);
+    const extra = this.building.collapseUnsupported();
+    extra.forEach(refund);
+    sfx('break');
+    if (extra.length) this.hud.notify(`Desteksiz kalan ${extra.length} parça yıkıldı`, 'warn');
+  }
+
+  toggleFire(e) {
+    if (!e.on && e.inv.count('wood') <= 0) { this.hud.notify('Yakmak için içine odun koy', 'warn'); return; }
+    e.on = !e.on;
+    sfx(e.on ? 'build' : 'ui');
+  }
+
+  // ---------- Hayatta kalma ----------
+  damage(x, flash = true) {
+    if (this.dead) return;
+    this.hp -= x;
+    if (flash) { this.hud.flashDamage(); sfx('hurt'); }
+    if (this.hp <= 0) this.die();
+  }
+
+  die() {
+    this.hp = 0;
+    this.dead = true;
+    this.controls.exitLock();
+    if (this.hud.isOpen()) this.hud.close();
+    if (!this.inv.isEmpty()) {
+      const e = this.ents.add({ type: 'bag', x: this.pos.x, y: Math.max(this.world.heightAt(this.pos.x, this.pos.z), this.pos.y), z: this.pos.z, rot: 0, expire: this.time.total + 3600 });
+      e.inv.load(this.inv.s.filter(Boolean));
+      this.inv.load([]);
+    }
+    const bags = this.ents.list.filter((e) => e.type === 'sleepbag').map((e) => ({ e, dist: Math.hypot(e.x - this.pos.x, e.z - this.pos.z) }));
+    this.hud.deathScreen(bags, (bag) => this.respawn(bag));
+    this.save();
+  }
+
+  respawn(bag) {
+    if (bag) this.pos.set(bag.x, bag.y + 0.3, bag.z);
+    else { const sp = this.world.findBeachSpawn(); this.pos.set(sp.x, sp.y + 0.2, sp.z); this.yaw = Math.atan2(sp.x, sp.z); }
+    this.vel.set(0, 0, 0);
+    this.hp = 60; this.food = Math.max(this.food, 40); this.water = Math.max(this.water, 40);
+    this.inv.add('rock', 1); this.inv.add('torch', 1);
+    this.active = 0;
+    this.dead = false;
+    this.onInvChanged();
+    this.controls.reset();
+  }
+
+  // ---------- Fizik ----------
+  resolve(boxes, axis, R, H, STEP) {
+    const P = this.pos;
+    for (const b of boxes) {
+      if (b[4] - P.y <= STEP || b[1] >= P.y + H) continue;
+      if (P.x + R > b[0] && P.x - R < b[3] && P.z + R > b[2] && P.z - R < b[5]) {
+        if (axis === 'x') { P.x = P.x < (b[0] + b[3]) / 2 ? b[0] - R : b[3] + R; this.vel.x = 0; }
+        else { P.z = P.z < (b[2] + b[5]) / 2 ? b[2] - R : b[5] + R; this.vel.z = 0; }
+      }
+    }
+  }
+
+  physics(dt, mv) {
+    const P = this.pos, V = this.vel;
+    const H = this.crouch ? 1.15 : 1.75, R = 0.3, STEP = 0.55;
+    const terrainH = this.world.heightAt(P.x, P.z);
+    this.inWater = terrainH < SWIM_Y + 0.05 && P.y <= SWIM_Y + 0.4;
+
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+    const fwd = -mv.y, right = mv.x;
+    let wx = -sin * fwd + cos * right, wz = -cos * fwd - sin * right;
+    const sprint = mv.sprint && fwd > 0.3 && !this.crouch;
+    this.sprinting = sprint && (wx || wz);
+    const speed = this.inWater ? 2.6 : this.crouch ? 1.9 : sprint ? 6.2 : 4.0;
+    const acc = this.onGround || this.inWater ? 12 : 2.5;
+    V.x += (wx * speed - V.x) * Math.min(1, acc * dt);
+    V.z += (wz * speed - V.z) * Math.min(1, acc * dt);
+    V.y -= (this.inWater ? 6 : 18) * dt;
+    if (this.inWater) V.y = Math.max(V.y, -2);
+
+    const boxes = [];
+    this.building.boxesNear(P.x, P.z, 3, (b) => boxes.push(b));
+    this.ents.boxesNear(P.x, P.z, (b) => boxes.push(b));
+
+    P.x += V.x * dt; this.resolve(boxes, 'x', R, H, STEP);
+    P.z += V.z * dt; this.resolve(boxes, 'z', R, H, STEP);
+    this.world.nearby(P.x, P.z, 3, (r) => {
+      if (!r.cr) return;
+      if (P.y > r.y + (r.kind === 'tree' ? r.h : 1.1 * r.s)) return;
+      const dx = P.x - r.x, dz = P.z - r.z, d = Math.hypot(dx, dz), min = r.cr + R;
+      if (d < min && d > 1e-4) { P.x = r.x + (dx / d) * min; P.z = r.z + (dz / d) * min; }
+    });
+    const lim = this.world.ext / 2 - 4;
+    P.x = Math.max(-lim, Math.min(lim, P.x)); P.z = Math.max(-lim, Math.min(lim, P.z));
+
+    const oldY = P.y;
+    P.y += V.y * dt;
+    let ground = this.world.heightAt(P.x, P.z);
+    if (ground < SWIM_Y) ground = SWIM_Y;
+    for (const b of boxes) {
+      if (!(P.x + R - 0.02 > b[0] && P.x - R + 0.02 < b[3] && P.z + R - 0.02 > b[2] && P.z - R + 0.02 < b[5])) continue;
+      if (b[4] <= oldY + STEP + 0.001) { if (b[4] > ground) ground = b[4]; }
+      else if (V.y > 0 && P.y + H > b[1] && oldY + H <= b[1] + 0.05) { P.y = b[1] - H; V.y = 0; }
+    }
+    if (P.y <= ground) {
+      if (!this.onGround && V.y < -12 && !this.inWater) this.damage((-V.y - 12) * 7);
+      // Basamak çıkarken yumuşak yükselme
+      P.y = ground - P.y > 0.05 && ground - oldY < STEP + 0.01 ? Math.min(ground, oldY + Math.max(0.12, dt * 6)) : ground;
+      if (P.y < ground - 0.3) P.y = ground;
+      V.y = 0;
+      this.onGround = true;
+    } else this.onGround = P.y - ground < 0.06;
+  }
+
+  // ---------- Girdi ----------
+  handleTap(t) {
+    const hud = this.hud;
+    if (hud.isOpen()) { if (t === 'inv' || t === 'pause' || t === 'craft') hud.close(); return; }
+    if (hud.popupOpen()) { if (t === 'pause') hud.hidePopup(); return; }
+    const it = this.held();
+    const d = it ? ITEMS[it.id] : null;
+    switch (t) {
+      case 'jump':
+        if (this.crouch) { this.crouch = false; this.hud.setCrouch(false); }
+        else if (this.onGround || this.inWater) { this.vel.y = this.inWater ? 3.5 : 5.4; this.onGround = false; }
+        break;
+      case 'use': this.doUse(); break;
+      case 'crouch': this.crouch = !this.crouch; this.hud.setCrouch(this.crouch); break;
+      case 'inv': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
+      case 'craft': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
+      case 'piece': if (d && d.plan) { this.controls.exitLock(); hud.pieceMenu(); } break;
+      case 'pause': this.app.pause(); break;
+      case 'next': this.selectSlot((this.active + 1) % 6); break;
+      case 'prev': this.selectSlot((this.active + 5) % 6); break;
+      case 'attack':
+        if (d && (d.plan || d.deploy)) this.placeAction();
+        else if (d && d.hammer) this.hammerAction();
+        else if (d && d.food) this.consume(this.inv, this.active);
+        break;
+      default:
+        if (t.startsWith('slot')) this.selectSlot(Number(t.slice(4)));
+    }
+  }
+
+  // ---------- Ana döngü ----------
+  update(dt) {
+    const c = this.controls;
+    const block = this.dead || this.paused || this.hud.isOpen() || this.hud.popupOpen();
+    c.enabled = !this.paused && !this.dead;
+    for (const t of c.consumeTaps()) if (!this.dead && !this.paused) this.handleTap(t);
+    if (this.paused) return;
+
+    const l = c.consumeLook();
+    if (!block) {
+      const k = (c.locked ? 0.0024 : 0.0048) * this.s.sens;
+      this.yaw -= l.x * k;
+      this.pitch -= l.y * k * (this.s.invertY ? -1 : 1);
+      this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch));
+    }
+    const mv = this.dead || block ? { x: 0, y: 0, sprint: false } : c.moveVector();
+    if (!this.dead) this.physics(dt, mv);
+
+    this.eyeH += ((this.crouch ? 1.05 : 1.62) - this.eyeH) * Math.min(1, dt * 10);
+    this.camera.position.set(this.pos.x, this.pos.y + this.eyeH, this.pos.z);
+    this.camera.rotation.set(this.pitch, this.yaw, 0);
+    this.camera.updateMatrixWorld();
+    this.lookDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+
+    // Vuruş
+    const it = this.held();
+    const d = it ? ITEMS[it.id] : null;
+    this.cool -= dt;
+    if (!block && c.held.attack && this.cool <= 0 && (!d || d.tool)) {
+      const cd = d ? d.tool.cd : 0.7;
+      this.cool = cd;
+      this.vm.swing(cd);
+      this.hitT = cd * 0.4;
+      sfx('swing');
+    }
+    if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.doHit(); }
+
+    this.ctxT -= dt;
+    if (this.ctxT <= 0 && !this.dead) {
+      this.ctxT = 0.12;
+      const placing = d && (d.plan || d.deploy);
+      if (placing) { this.computeCtx(); this.updatePlacement(); } else this.computeCtx();
+    }
+
+    // Hayatta kalma
+    if (!this.dead) {
+      const k = this.diff * (this.sprinting ? 1.5 : 1);
+      this.food = Math.max(0, this.food - (dt / 28) * k);
+      this.water = Math.max(0, this.water - (dt / 17) * k);
+      if (this.food <= 0 || this.water <= 0) this.damage(dt * 0.6, false);
+      else if (this.food > 35 && this.water > 35 && this.hp < 100) this.hp = Math.min(100, this.hp + dt * 0.15);
+      // yakındaki yanan ateş hafifçe iyileştirir
+    }
+
+    // Zaman
+    this.time.total += dt;
+    this.time.day = (this.time.day + dt / DAY_LEN) % 1;
+    this.updateSky();
+
+    this.world.update(dt, this.time.total, this.pos.x, this.pos.z);
+    this.ents.update(dt, this.time.total, this);
+    this.particles.update(dt);
+    this.updateCraft(dt);
+
+    // Işıklar
+    const torch = it && it.id === 'torch';
+    this.torchLight.intensity = torch ? 4.5 + Math.sin(this.time.total * 21) * 0.35 : 0;
+    if (torch) this.torchLight.position.copy(this.camera.position).addScaledVector(this.lookDir, 0.6).add(new THREE.Vector3(0, 0.2, 0));
+    let bestF = null, bd = 45;
+    for (const e of this.ents.list) if (e.type === 'campfire' && e.on) { const dd = Math.hypot(e.x - this.pos.x, e.z - this.pos.z); if (dd < bd) { bd = dd; bestF = e; } }
+    if (bestF) { this.fireLight.position.set(bestF.x, bestF.y + 0.8, bestF.z); this.fireLight.intensity = 5 + Math.sin(this.time.total * 17) * 0.5; } else this.fireLight.intensity = 0;
+
+    // Açık konteynerden uzaklaşınca kapat
+    if (this.hud.isOpen() && this.hud.container) {
+      const e = this.hud.container;
+      if (!this.ents.list.includes(e) || Math.hypot(e.x - this.pos.x, e.z - this.pos.z) > 4.5) this.hud.close();
+    }
+
+    this.visT -= dt;
+    if (this.visT <= 0) { this.visT = 0.5; this.world.updateVisibility(this.pos.x, this.pos.z, this.s.viewDist); }
+    this.hudT -= dt;
+    if (this.hudT <= 0) {
+      this.hudT = 0.25;
+      this.hud.update();
+      const hh = Math.floor(this.time.day * 24), mm = Math.floor((this.time.day * 24 - hh) * 60);
+      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+    }
+    this.fpsF++; this.fpsT += dt;
+    if (this.fpsT >= 1) { this.hud.setFps(this.s.showFps ? `${this.fpsF} FPS` : ''); this.fpsF = 0; this.fpsT = 0; }
+
+    this.saveT -= dt;
+    if (this.saveT <= 0) { this.saveT = 45; this.save(); }
+
+    const moving = Math.hypot(this.vel.x, this.vel.z) > 0.5 && this.onGround;
+    this.vm.update(dt, moving, this.sprinting, this.dayLight, this.time.total);
+  }
+
+  updateSky() {
+    const a = (this.time.day - 0.25) * Math.PI * 2;
+    const el = Math.sin(a);
+    const dayK = smooth(-0.1, 0.3, el);
+    const duskK = Math.max(0, 1 - Math.abs(el - 0.02) * 5);
+    this.skyCol.copy(this.skyNight).lerp(this.skyDay, dayK).lerp(this.skyDusk, duskK * 0.55);
+    this.scene.fog.color.copy(this.skyCol);
+    const vd = this.s.viewDist;
+    this.scene.fog.near = vd * 0.3;
+    this.scene.fog.far = vd;
+    const sunDir = new THREE.Vector3(Math.cos(a), Math.max(el, -1), 0.35).normalize();
+    const lightDir = el > -0.05 ? sunDir : sunDir.clone().negate();
+    if (lightDir.y < 0.15) lightDir.y = 0.15;
+    lightDir.normalize();
+    this.sun.position.copy(this.pos).addScaledVector(lightDir, 80);
+    this.sun.target.position.copy(this.pos);
+    this.sun.target.updateMatrixWorld();
+    if (el > -0.05) {
+      this.sun.intensity = 0.15 + dayK * 1.55;
+      this.sun.color.setRGB(1, 0.75 + dayK * 0.22, 0.55 + dayK * 0.38);
+    } else {
+      this.sun.intensity = 0.4;
+      this.sun.color.set('#8aa2e0');
+    }
+    this.hemi.intensity = 0.45 + dayK * 0.5;
+    this.hemi.color.setRGB(0.55 + dayK * 0.25, 0.62 + dayK * 0.25, 0.85 + dayK * 0.12);
+    this.dayLight = Math.max(0.25, dayK);
+    const wd = this.world.waterMat.color;
+    wd.setRGB(0.1 + dayK * 0.08, 0.2 + dayK * 0.24, 0.26 + dayK * 0.24);
+  }
+
+  render() {
+    const r = this.renderer;
+    r.setClearColor(this.skyCol);
+    r.clear();
+    r.render(this.scene, this.camera);
+    r.clearDepth();
+    this.vm.cam.aspect = this.camera.aspect;
+    this.vm.cam.updateProjectionMatrix();
+    if (!this.dead) r.render(this.vm.scene, this.vm.cam);
+  }
+}

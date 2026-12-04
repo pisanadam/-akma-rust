@@ -1,0 +1,56 @@
+// Basit sentez ses efektleri (dosya gerektirmez)
+let ctx = null;
+let vol = 0.7;
+let noiseBuf = null;
+
+export function initAudio() {
+  if (!ctx) {
+    try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; }
+    if (ctx) {
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+  }
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+}
+
+export function setVolume(v) { vol = v; }
+
+function noise(dur, type, freq, gain, q = 1) {
+  const t = ctx.currentTime;
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(gain * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f); f.connect(g); g.connect(ctx.destination);
+  src.start(t); src.stop(t + dur);
+}
+
+function tone(type, f0, f1, dur, gain, delay = 0) {
+  const t = ctx.currentTime + delay;
+  const o = ctx.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(gain * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+export function sfx(name) {
+  if (!ctx || vol <= 0) return;
+  switch (name) {
+    case 'wood': noise(0.14, 'lowpass', 700, 0.9); tone('sine', 140, 70, 0.12, 0.6); break;
+    case 'stone': noise(0.1, 'highpass', 1800, 0.7); tone('triangle', 900, 500, 0.06, 0.25); break;
+    case 'swing': noise(0.16, 'bandpass', 900, 0.25, 0.8); break;
+    case 'thud': noise(0.12, 'lowpass', 300, 0.8); tone('sine', 90, 50, 0.12, 0.5); break;
+    case 'pick': tone('sine', 520, 880, 0.09, 0.3); break;
+    case 'craft': tone('square', 440, 440, 0.06, 0.12); tone('square', 660, 660, 0.08, 0.12, 0.07); break;
+    case 'build': noise(0.2, 'lowpass', 500, 0.8); tone('sine', 120, 60, 0.18, 0.6); break;
+    case 'hurt': tone('sawtooth', 260, 110, 0.2, 0.25); break;
+    case 'eat': noise(0.08, 'bandpass', 1500, 0.4, 2); noise(0.08, 'bandpass', 1200, 0.4, 2); break;
+    case 'drink': tone('sine', 300, 600, 0.12, 0.25); tone('sine', 350, 700, 0.12, 0.2, 0.12); break;
+    case 'break': noise(0.3, 'highpass', 1200, 0.8); break;
+    case 'door': tone('triangle', 200, 120, 0.25, 0.3); noise(0.1, 'lowpass', 400, 0.5); break;
+    case 'ui': tone('sine', 700, 700, 0.04, 0.15); break;
+    default: break;
+  }
+}

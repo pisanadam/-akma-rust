@@ -1,0 +1,133 @@
+// Birinci şahıs el ve tutulan alet modeli
+import * as THREE from 'three';
+import { planTexture } from './textures.js';
+
+export class ViewModel {
+  constructor() {
+    this.scene = new THREE.Scene();
+    this.cam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
+    this.amb = new THREE.AmbientLight('#ffffff', 0.6);
+    this.dir = new THREE.DirectionalLight('#ffffff', 1.0);
+    this.dir.position.set(0.5, 1, 0.6);
+    this.scene.add(this.amb, this.dir);
+    this.root = new THREE.Group();
+    this.root.position.set(0.34, -0.36, -0.62);
+    this.scene.add(this.root);
+    this.hand = new THREE.Group();
+    this.root.add(this.hand);
+    const skin = new THREE.MeshLambertMaterial({ color: '#c79a78', flatShading: true });
+    const sleeve = new THREE.MeshLambertMaterial({ color: '#4b4036', flatShading: true });
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), sleeve);
+    arm.position.set(0.04, -0.06, 0.28);
+    const fist = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.12), skin);
+    fist.position.set(0, 0, 0);
+    this.hand.add(arm, fist);
+    this.holder = new THREE.Group();
+    this.hand.add(this.holder);
+    this.cache = {};
+    this.cur = null;
+    this.swingT = -1;
+    this.swingDur = 0.6;
+    this.bob = 0;
+    this.flame = null;
+    this.mats = {
+      handle: new THREE.MeshLambertMaterial({ color: '#6b4a2c', flatShading: true }),
+      stone: new THREE.MeshLambertMaterial({ color: '#8b8680', flatShading: true }),
+      metal: new THREE.MeshLambertMaterial({ color: '#5d5a57', flatShading: true }),
+      cloth: new THREE.MeshLambertMaterial({ color: '#3a2d22', flatShading: true }),
+      fire: new THREE.MeshBasicMaterial({ color: '#ffa23a' }),
+      fire2: new THREE.MeshBasicMaterial({ color: '#ffe48a' }),
+      plan: new THREE.MeshBasicMaterial({ map: planTexture(), side: THREE.DoubleSide }),
+      rope: new THREE.MeshLambertMaterial({ color: '#b59b6a' }),
+    };
+  }
+
+  model(id) {
+    if (this.cache[id] !== undefined) return this.cache[id];
+    const M = this.mats;
+    const g = new THREE.Group();
+    const handle = (len) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, len, 6), M.handle); h.position.y = len / 2 - 0.08; return h; };
+    switch (id) {
+      case 'rock': {
+        const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.085, 0), M.stone); r.position.set(0, 0.05, -0.02); g.add(r); break;
+      }
+      case 'torch': {
+        g.add(handle(0.48));
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.1, 6), M.cloth); c.position.y = 0.38; g.add(c);
+        const f = new THREE.Group();
+        const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 6).translate(0, 0.08, 0), M.fire);
+        const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.1, 6).translate(0, 0.05, 0), M.fire2);
+        f.position.y = 0.42; f.add(f1, f2); g.add(f); g.userData.flame = f;
+        break;
+      }
+      case 'hatchet': {
+        g.add(handle(0.5));
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.16), M.stone); h.position.set(0, 0.36, -0.07); g.add(h);
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.06, 6), M.rope); r.position.y = 0.36; g.add(r);
+        break;
+      }
+      case 'pickaxe': {
+        g.add(handle(0.52));
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.34), M.stone); h.position.set(0, 0.38, 0); g.add(h);
+        const p1 = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 4).rotateX(-Math.PI / 2), M.stone); p1.position.set(0, 0.38, -0.2); g.add(p1);
+        break;
+      }
+      case 'hammer': {
+        g.add(handle(0.36));
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.14), M.metal); h.position.set(0, 0.25, -0.02); g.add(h);
+        break;
+      }
+      case 'plan': {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.19), M.plan); p.rotation.x = -1.0; p.position.set(-0.08, 0.06, -0.05); g.add(p);
+        break;
+      }
+      case 'mushroom': case 'bandage': case 'campfire': case 'box': case 'door': case 'sleepbag': {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), id === 'mushroom' ? new THREE.MeshLambertMaterial({ color: '#a8432c' }) : id === 'bandage' ? new THREE.MeshLambertMaterial({ color: '#eee' }) : M.handle);
+        m.position.set(0, 0.06, 0); g.add(m); break;
+      }
+      default: this.cache[id] = null; return null;
+    }
+    g.rotation.x = -0.35;
+    this.cache[id] = g;
+    return g;
+  }
+
+  setItem(id) {
+    if (this.cur === id) return;
+    this.cur = id;
+    while (this.holder.children.length) this.holder.remove(this.holder.children[0]);
+    const m = id ? this.model(id) : null;
+    this.flame = m ? m.userData.flame || null : null;
+    if (m) this.holder.add(m);
+    this.swingT = -1;
+    this.equipT = 0;
+  }
+
+  swing(dur) { this.swingT = 0; this.swingDur = Math.max(0.35, dur); }
+
+  update(dt, moving, sprint, light, t) {
+    this.amb.intensity = 0.25 + light * 0.45;
+    this.dir.intensity = 0.25 + light * 0.8;
+    if (moving) this.bob += dt * (sprint ? 12 : 8);
+    const bobA = moving ? 1 : 0;
+    const bx = Math.sin(this.bob) * 0.012 * bobA, by = Math.abs(Math.cos(this.bob)) * 0.014 * bobA;
+    this.equipT = Math.min(1, (this.equipT || 0) + dt * 4);
+    const eq = 1 - this.equipT;
+    let rx = 0, ry = 0, pz = 0, py = 0;
+    if (this.swingT >= 0) {
+      this.swingT += dt / this.swingDur;
+      const s = this.swingT;
+      if (s < 0.3) { const k = s / 0.3; rx = 0.6 * k; py = 0.05 * k; }
+      else if (s < 0.55) { const k = (s - 0.3) / 0.25; rx = 0.6 - 1.9 * k; pz = -0.12 * k; py = 0.05 - 0.1 * k; }
+      else { const k = Math.min(1, (s - 0.55) / 0.45); rx = -1.3 * (1 - k); pz = -0.12 * (1 - k); py = -0.05 * (1 - k); }
+      ry = Math.sin(s * Math.PI) * 0.2;
+      if (this.swingT >= 1) this.swingT = -1;
+    }
+    this.hand.rotation.set(rx, ry, 0);
+    this.hand.position.set(bx, by + py - eq * 0.3, pz);
+    if (this.flame) {
+      const s = 0.85 + Math.sin(t * 23) * 0.12 + Math.sin(t * 37) * 0.06;
+      this.flame.scale.set(s, 0.8 + Math.sin(t * 19) * 0.2, s);
+    }
+  }
+}

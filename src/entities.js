@@ -1,0 +1,164 @@
+// Yerleştirilebilir eşyalar ve yerdeki çantalar: kamp ateşi, sandık, uyku tulumu, ölüm çantası, düşen eşya
+import * as THREE from 'three';
+import { Inventory, ITEMS } from './items.js';
+import { boxTexture } from './textures.js';
+
+export const ENT = {
+  campfire: { n: 'Kamp Ateşi', slots: 6, r: 0.75 },
+  box: { n: 'Küçük Sandık', slots: 12, r: 0.6 },
+  sleepbag: { n: 'Uyku Tulumu', slots: 0, r: 0.9 },
+  bag: { n: 'Çanta', slots: 30, r: 0.5 },
+  drop: { n: 'Eşya', slots: 1, r: 0.45 },
+};
+
+export class Entities {
+  constructor(scene) {
+    this.scene = scene;
+    this.list = [];
+    this.nextId = 1;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.mats = {
+      stone: new THREE.MeshLambertMaterial({ color: '#77726c', flatShading: true }),
+      log: new THREE.MeshLambertMaterial({ color: '#5a3e26', flatShading: true }),
+      ash: new THREE.MeshLambertMaterial({ color: '#2a2622' }),
+      fire: new THREE.MeshBasicMaterial({ color: '#ffa23a', transparent: true, opacity: 0.9 }),
+      fire2: new THREE.MeshBasicMaterial({ color: '#ffe07a', transparent: true, opacity: 0.85 }),
+      box: new THREE.MeshLambertMaterial({ map: boxTexture() }),
+      bag: new THREE.MeshLambertMaterial({ color: '#4e6b3a', flatShading: true }),
+      pillow: new THREE.MeshLambertMaterial({ color: '#c9c2a8' }),
+      sack: new THREE.MeshLambertMaterial({ color: '#5b4632', flatShading: true }),
+      drop: new THREE.MeshLambertMaterial({ color: '#a08050' }),
+    };
+  }
+
+  build(e) {
+    const g = new THREE.Group();
+    const M = this.mats;
+    if (e.type === 'campfire') {
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), M.stone);
+        s.position.set(Math.cos(a) * 0.42, 0.07, Math.sin(a) * 0.42);
+        g.add(s);
+      }
+      g.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.35, 0.04, 8), M.ash), { position: new THREE.Vector3(0, 0.02, 0) }));
+      for (let i = 0; i < 3; i++) {
+        const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.7, 5), M.log);
+        l.rotation.z = Math.PI / 2 - 0.5; l.rotation.y = (i / 3) * Math.PI * 2; l.position.y = 0.18;
+        const piv = new THREE.Group(); piv.rotation.y = (i / 3) * Math.PI * 2; l.rotation.y = 0;
+        l.position.x = 0.12; piv.add(l); g.add(piv);
+      }
+      const fire = new THREE.Group();
+      const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6, 6).translate(0, 0.3, 0), M.fire);
+      const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.4, 6).translate(0, 0.2, 0), M.fire2);
+      fire.position.y = 0.06;
+      fire.add(f1, f2);
+      fire.visible = !!e.on;
+      g.add(fire);
+      e.fire = fire;
+    } else if (e.type === 'box') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.6, 0.6), M.box);
+      b.position.y = 0.3; b.castShadow = true;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.06, 0.64), M.log);
+      lid.position.y = 0.58;
+      g.add(b, lid);
+    } else if (e.type === 'sleepbag') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 1.9), M.bag); b.position.y = 0.06;
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.35), M.pillow); p.position.set(0, 0.14, -0.7);
+      g.add(b, p);
+    } else if (e.type === 'bag') {
+      const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), M.sack); b.scale.set(1, 0.7, 1); b.position.y = 0.22;
+      g.add(b);
+    } else if (e.type === 'drop') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.35), M.drop); b.position.y = 0.11;
+      g.add(b);
+    }
+    g.position.set(e.x, e.y, e.z);
+    g.rotation.y = e.rot || 0;
+    e.mesh = g;
+    this.group.add(g);
+  }
+
+  add(e) {
+    e.id = e.id || this.nextId++;
+    this.nextId = Math.max(this.nextId, e.id + 1);
+    const slots = ENT[e.type].slots;
+    if (slots) {
+      const inv = new Inventory(slots);
+      if (e.items) inv.load(e.items);
+      e.inv = inv;
+      delete e.items;
+    }
+    this.build(e);
+    this.list.push(e);
+    return e;
+  }
+
+  remove(e) {
+    this.group.remove(e.mesh);
+    this.list = this.list.filter((x) => x !== e);
+  }
+
+  rayCast(o, d, maxD) {
+    let best = null;
+    for (const e of this.list) {
+      const R = ENT[e.type].r;
+      const cy = e.y + 0.25;
+      const lx = e.x - o.x, ly = cy - o.y, lz = e.z - o.z;
+      const tca = lx * d.x + ly * d.y + lz * d.z;
+      const d2 = lx * lx + ly * ly + lz * lz - tca * tca;
+      if (d2 > R * R || tca < 0) continue;
+      const t = Math.max(0, tca - Math.sqrt(R * R - d2));
+      if (t <= maxD && (!best || t < best.t)) best = { ent: e, t };
+    }
+    return best;
+  }
+
+  // Basit çarpışma kutuları (sandık)
+  boxesNear(x, z, cb) {
+    for (const e of this.list) {
+      if (e.type !== 'box') continue;
+      if (Math.abs(e.x - x) > 3 || Math.abs(e.z - z) > 3) continue;
+      cb([e.x - 0.5, e.y, e.z - 0.5, e.x + 0.5, e.y + 0.6, e.z + 0.5]);
+    }
+  }
+
+  update(dt, t, game) {
+    for (const e of this.list.slice()) {
+      if (e.type === 'campfire') {
+        if (e.on) {
+          e.burn = (e.burn || 0) + dt;
+          if (e.burn >= 4) {
+            e.burn = 0;
+            if (e.inv.remove('wood', 1)) {
+              e.coal = (e.coal || 0) + 1;
+              if (e.coal >= 3) { e.coal = 0; e.inv.add('charcoal', 1); }
+              if (game) game.onContainerChanged(e);
+            } else { e.on = false; if (game) game.onContainerChanged(e); }
+          }
+          const s = 0.9 + Math.sin(t * 17 + e.id) * 0.08 + Math.sin(t * 29) * 0.05;
+          e.fire.scale.set(s, 0.85 + Math.sin(t * 13 + e.id * 3) * 0.15, s);
+        }
+        e.fire.visible = !!e.on;
+      } else if ((e.type === 'bag' || e.type === 'drop') && e.inv && e.inv.isEmpty()) {
+        this.remove(e);
+      } else if ((e.type === 'bag' || e.type === 'drop') && e.expire && game && game.time.total > e.expire) {
+        this.remove(e);
+      }
+    }
+  }
+
+  serialize() {
+    return this.list.map((e) => ({
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, on: e.on, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
+    }));
+  }
+
+  load(arr) { for (const e of arr || []) this.add(Object.assign({}, e)); }
+
+  label(e) {
+    if (e.type === 'drop' && e.inv && e.inv.s[0]) { const it = e.inv.s[0]; return `${ITEMS[it.id].n} x${it.n}`; }
+    return ENT[e.type].n;
+  }
+}

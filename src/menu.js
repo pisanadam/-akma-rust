@@ -1,0 +1,280 @@
+// Ana menü, dünya kayıtları, yeni dünya, ayarlar, tuş düzeni editörü, duraklatma menüsü
+import { listWorlds, deleteWorld, loadWorldData, upsertMeta } from './saves.js';
+import { QUALITY, applyQuality, saveSettings, DEFAULT_LAYOUT, LAYOUT_NAMES, layoutOf } from './settings.js';
+import { HUD_HTML, applyLayout } from './hud.js';
+import { hashStr } from './noise.js';
+import { sfx, setVolume, initAudio } from './audio.js';
+
+const SIZES = { small: { n: 'Küçük', v: 320 }, medium: { n: 'Orta', v: 460 }, large: { n: 'Büyük', v: 640 } };
+const DENS = { low: { n: 'Az', v: 0.7 }, normal: { n: 'Normal', v: 1 }, high: { n: 'Bol', v: 1.4 } };
+const DIFFS = { easy: 'Kolay', normal: 'Normal', hard: 'Zor' };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function fmtTime(sec) {
+  sec = Math.floor(sec || 0);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h ? `${h} sa ${m} dk` : `${m} dk`;
+}
+
+export class Menu {
+  constructor(app) {
+    this.app = app;
+    this.el = document.getElementById('menu');
+    this.pauseEl = document.getElementById('pause');
+    this.editor = document.getElementById('editor');
+    this.screen = 'main';
+    this.el.addEventListener('click', () => initAudio(), { capture: true });
+  }
+
+  get s() { return this.app.settings; }
+
+  show(screen = 'main') {
+    this.screen = screen;
+    this.el.classList.add('show');
+    this.el.classList.toggle('overlay', !!this.app.game);
+    this[screen]();
+  }
+
+  hide() { this.el.classList.remove('show'); }
+
+  bind(map) {
+    this.el.querySelectorAll('[data-go]').forEach((b) => {
+      b.onclick = () => { sfx('ui'); const v = b.dataset.go; if (map && map[v]) map[v](); else this.show(v); };
+    });
+  }
+
+  back() {
+    if (this.app.game) { this.hide(); this.app.showPause(); } else this.show('main');
+  }
+
+  main() {
+    const worlds = listWorlds();
+    const last = worlds[0];
+    const isApp = !!window.AndroidApp;
+    this.el.innerHTML = `
+      <div class="mbg"></div>
+      <div class="mmain">
+        <div class="logo"><h1>YABAN</h1><div class="tag">HAYATTA KAL · TOPLA · ÜRET · İNŞA ET</div></div>
+        <div class="mbtns">
+          ${last ? `<button data-go="cont" class="prime">▶ Devam Et <small>${esc(last.name)}</small></button>` : ''}
+          <button data-go="worlds">🌍 Dünyalar <small>${worlds.length} kayıt</small></button>
+          <button data-go="newWorld">➕ Yeni Dünya</button>
+          <button data-go="settings">⚙️ Ayarlar</button>
+          <button data-go="howto">❓ Nasıl Oynanır</button>
+          ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
+        </div>
+        <div class="ver">Aşama 1 · Temel Hayatta Kalma · v0.1</div>
+      </div>`;
+    this.bind({ cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
+  }
+
+  play(meta) {
+    const data = loadWorldData(meta.id);
+    meta.last = Date.now();
+    upsertMeta(meta);
+    this.app.startWorld(meta, data);
+  }
+
+  worlds() {
+    const worlds = listWorlds();
+    const rows = worlds.map((w) => `
+      <div class="wrow">
+        <div class="winfo"><b>${esc(w.name)}</b><small>${SIZES[w.sizeKey] ? SIZES[w.sizeKey].n : ''} · ${DIFFS[w.difficulty] || ''} · Tohum: ${esc(w.seedText)} · Oynama: ${fmtTime(w.playTime)}<br>Son: ${w.last ? new Date(w.last).toLocaleString('tr-TR') : '-'}</small></div>
+        <button data-play="${w.id}" class="green">▶ Oyna</button>
+        <button data-del="${w.id}" class="red">🗑</button>
+      </div>`).join('');
+    this.el.innerHTML = `<div class="mbg"></div><div class="mpanel">
+      <div class="mtitle"><button data-go="main" class="backb">←</button> 🌍 Dünyalar</div>
+      <div class="wlist">${rows || '<div class="muted">Henüz kayıtlı dünya yok. Yeni bir dünya oluştur!</div>'}</div>
+      <button data-go="newWorld" class="prime">➕ Yeni Dünya Oluştur</button></div>`;
+    this.bind();
+    this.el.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => this.play(worlds.find((w) => w.id === b.dataset.play)); });
+    this.el.querySelectorAll('[data-del]').forEach((b) => {
+      b.onclick = () => {
+        const w = worlds.find((x) => x.id === b.dataset.del);
+        if (b.dataset.sure) { deleteWorld(w.id); this.worlds(); }
+        else { b.dataset.sure = '1'; b.textContent = 'Emin misin?'; setTimeout(() => { if (b.isConnected) { b.textContent = '🗑'; delete b.dataset.sure; } }, 2500); }
+      };
+    });
+  }
+
+  newWorld() {
+    const n = listWorlds().length + 1;
+    const opt = (o, sel) => Object.keys(o).map((k) => `<button data-v="${k}" class="${k === sel ? 'on' : ''}">${o[k].n || o[k]}</button>`).join('');
+    this.el.innerHTML = `<div class="mbg"></div><div class="mpanel">
+      <div class="mtitle"><button data-go="main" class="backb">←</button> ➕ Yeni Dünya</div>
+      <label>Dünya Adı<input id="nw-name" maxlength="24" value="Ada ${n}"></label>
+      <label>Tohum (boş = rastgele)<input id="nw-seed" maxlength="20" placeholder="rastgele"></label>
+      <div class="lbl">Ada Boyutu</div><div class="seg" id="nw-size">${opt(SIZES, 'medium')}</div>
+      <div class="lbl">Kaynak Yoğunluğu</div><div class="seg" id="nw-dens">${opt(DENS, 'normal')}</div>
+      <div class="lbl">Zorluk (açlık / susuzluk hızı)</div><div class="seg" id="nw-diff">${opt(DIFFS, 'normal')}</div>
+      <button id="nw-go" class="prime">🌱 Dünyayı Oluştur ve Başla</button></div>`;
+    this.bind();
+    this.el.querySelectorAll('.seg').forEach((seg) => seg.querySelectorAll('button').forEach((b) => {
+      b.onclick = () => { seg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); sfx('ui'); };
+    }));
+    const val = (id) => this.el.querySelector(`#${id} .on`).dataset.v;
+    this.el.querySelector('#nw-go').onclick = () => {
+      const name = this.el.querySelector('#nw-name').value.trim() || `Ada ${n}`;
+      let seedText = this.el.querySelector('#nw-seed').value.trim();
+      if (!seedText) seedText = String(Math.floor(Math.random() * 1e9));
+      const sizeKey = val('nw-size');
+      const meta = {
+        id: 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36),
+        name, seedText, seed: /^\d+$/.test(seedText) ? Number(seedText) >>> 0 : hashStr(seedText),
+        sizeKey, size: SIZES[sizeKey].v, density: DENS[val('nw-dens')].v, difficulty: val('nw-diff'),
+        created: Date.now(), last: Date.now(), playTime: 0,
+      };
+      upsertMeta(meta);
+      this.app.startWorld(meta, null);
+    };
+  }
+
+  settings() {
+    const s = this.s;
+    const q = Object.keys(QUALITY).map((k) => `<button data-q="${k}" class="${s.quality === k ? 'on' : ''}">${QUALITY[k].n}</button>`).join('');
+    const slider = (id, label, min, max, step, v, fmt) => `<div class="srow"><span>${label}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"><b id="${id}-v">${fmt(v)}</b></div>`;
+    const tog = (id, label, v) => `<div class="srow"><span>${label}</span><button id="${id}" class="tog ${v ? 'on' : ''}">${v ? 'Açık' : 'Kapalı'}</button></div>`;
+    const pct = (v) => Math.round(v * 100) + '%';
+    this.el.innerHTML = `<div class="mbg"></div><div class="mpanel wide">
+      <div class="mtitle"><button data-go="back" class="backb">←</button> ⚙️ Ayarlar</div>
+      <div class="scols"><div>
+      <div class="sh">🎨 Grafik</div>
+      <div class="lbl">Kalite Ön Ayarı</div><div class="seg" id="s-q">${q}</div>
+      ${slider('s-rs', 'Çözünürlük', 0.35, 1.5, 0.05, s.renderScale, pct)}
+      ${slider('s-vd', 'Görüş Mesafesi', 60, 320, 10, s.viewDist, (v) => v + ' m')}
+      ${slider('s-fov', 'Görüş Açısı (FOV)', 55, 100, 1, s.fov, (v) => v + '°')}
+      ${tog('s-sh', 'Gölgeler', s.shadows)}
+      ${tog('s-fps', 'FPS Göster', s.showFps)}
+      <div class="sh">🔊 Ses</div>
+      ${slider('s-vol', 'Ses Seviyesi', 0, 1, 0.05, s.volume, pct)}
+      </div><div>
+      <div class="sh">🎮 Kontroller</div>
+      ${slider('s-sens', 'Bakış Hassasiyeti', 0.2, 3, 0.05, s.sens, (v) => Number(v).toFixed(2))}
+      ${tog('s-inv', 'Y Eksenini Ters Çevir', s.invertY)}
+      ${slider('s-bs', 'Tuş Boyutu', 0.6, 1.6, 0.05, s.btnScale, pct)}
+      ${slider('s-bo', 'Tuş Opaklığı', 0.2, 1, 0.05, s.btnOpacity, pct)}
+      <button data-go="layout" class="prime">✋ Tuş Yerlerini ve Boyutlarını Düzenle</button>
+      <button id="s-reset" class="red">↺ Tuş Düzenini Sıfırla</button>
+      <div class="muted">Düzenleyicide tuşları sürükleyerek taşı, seçip tek tek boyutlandır.</div>
+      </div></div></div>`;
+    this.bind({ back: () => this.back(), layout: () => this.openEditor() });
+    const changed = () => { saveSettings(s); this.app.applySettings(); };
+    this.el.querySelectorAll('#s-q button').forEach((b) => {
+      b.onclick = () => { applyQuality(s, b.dataset.q); changed(); this.settings(); sfx('ui'); };
+    });
+    const hook = (id, key, fmt, num = true) => {
+      const inp = this.el.querySelector('#' + id);
+      inp.oninput = () => { s[key] = num ? Number(inp.value) : inp.value; this.el.querySelector(`#${id}-v`).textContent = fmt(s[key]); if (key === 'volume') setVolume(s.volume); };
+      inp.onchange = () => { if (['renderScale', 'viewDist', 'fov'].includes(key)) s.quality = 'custom'; changed(); };
+    };
+    hook('s-rs', 'renderScale', pct); hook('s-vd', 'viewDist', (v) => v + ' m'); hook('s-fov', 'fov', (v) => v + '°');
+    hook('s-vol', 'volume', pct); hook('s-sens', 'sens', (v) => Number(v).toFixed(2)); hook('s-bs', 'btnScale', pct); hook('s-bo', 'btnOpacity', pct);
+    const tg = (id, key) => {
+      const b = this.el.querySelector('#' + id);
+      b.onclick = () => { s[key] = !s[key]; b.classList.toggle('on', s[key]); b.textContent = s[key] ? 'Açık' : 'Kapalı'; if (key === 'shadows') s.quality = 'custom'; changed(); sfx('ui'); };
+    };
+    tg('s-sh', 'shadows'); tg('s-fps', 'showFps'); tg('s-inv', 'invertY');
+    const rb = this.el.querySelector('#s-reset');
+    rb.onclick = () => {
+      if (!rb.dataset.sure) { rb.dataset.sure = 1; rb.textContent = 'Emin misin? Tekrar dokun'; return; }
+      s.layout = {}; s.btnScale = 1; s.btnOpacity = 0.7; changed(); this.settings();
+    };
+  }
+
+  howto() {
+    this.el.innerHTML = `<div class="mbg"></div><div class="mpanel wide">
+      <div class="mtitle"><button data-go="back" class="backb">←</button> ❓ Nasıl Oynanır</div>
+      <div class="howto">
+      <p><b>Amaç:</b> Issız bir adada çıplak elle başlarsın. Kaynak topla, alet üret, üs inşa et ve hayatta kal.</p>
+      <p><b>📱 Mobil:</b> Sol çubukla yürü (sonuna kadar itince koşarsın). Ekranın sağ tarafında parmağını kaydırarak etrafa bak. <b>Vur</b> tuşuna basılı tut: ağaca vurursan odun, kayaya vurursan taş/cevher toplarsın. <b>Etkileşim</b> ile kenevir/mantar topla, sandık ve kapı aç, denizde su iç.</p>
+      <p><b>⌨️ Bilgisayar:</b> WASD yürü, Shift koş, fare ile bak (ekrana tıkla), Sol tık vur, E etkileşim, Boşluk zıpla, C eğil, Tab envanter, Q üretim, R yapı seç, 1-6 hızlı çubuk, Esc duraklat.</p>
+      <p><b>🛠️ İlk adımlar:</b> 1) Kaya ile ağaçlardan odun, kayalardan taş topla. 2) Üretim menüsünden <b>Taş Balta</b> ve <b>Taş Kazma</b> yap — çok daha hızlı toplarlar. 3) Kenevirden kumaş topla, <b>Uyku Tulumu</b> yap. 4) <b>İnşa Planı</b> ve <b>Çekiç</b> üret.</p>
+      <p><b>🏗️ İnşa:</b> İnşa Planını eline al, <b>Yapı</b> tuşundan parça seç. Önce <b>Temel</b> koy, temelin üstüne nişan alarak <b>Duvar</b> / <b>Kapı Çerçevesi</b>, duvarların üstüne <b>Tavan</b>, temel üstüne <b>Merdiven</b> koy. Kapı çerçevesine <b>Ahşap Kapı</b> tak. Parçalar <b>Dal</b> olarak kurulur; <b>Çekiç</b> ile vurup Ahşap ve Taşa yükselt.</p>
+      <p><b>❤ Hayatta kalma:</b> Açlık ve susuzluk zamanla düşer. Mantar ye, denizde/kıyıda su iç. Bandaj sağlık verir. Ölürsen eşyaların bir çantada kalır; uyku tulumunda veya sahilde yeniden doğarsın.</p>
+      <p><b>🌙 Gece:</b> Geceler karanlıktır — <b>Meşale</b> tut veya <b>Kamp Ateşi</b> yak.</p>
+      <p><b>💾 Kayıt:</b> Oyun her 45 saniyede ve menüye dönerken otomatik kaydedilir.</p>
+      </div></div>`;
+    this.bind({ back: () => this.back() });
+  }
+
+  // ---------- Tuş düzeni editörü ----------
+  openEditor() {
+    this.hide();
+    const ed = this.editor;
+    ed.innerHTML = `<div class="edbg"></div><div class="edhud">${HUD_HTML}</div>
+      <div class="edbar"><b id="ed-name">Bir tuşa dokun ve sürükle</b>
+      <span>Boyut</span><input type="range" id="ed-k" min="0.5" max="2" step="0.05" value="1" disabled><b id="ed-kv">-</b>
+      <button id="ed-def">↺ Bu tuşu sıfırla</button><button id="ed-save" class="green">✔ Kaydet</button></div>`;
+    ed.classList.add('show');
+    const hud = ed.querySelector('.edhud');
+    hud.querySelector('#hotbar').innerHTML = '<div class="slot"></div>'.repeat(6);
+    hud.querySelector('#stats').querySelectorAll('.bar b').forEach((b) => { b.style.width = '70%'; });
+    const s = this.s;
+    const L = {};
+    Object.keys(DEFAULT_LAYOUT).forEach((k) => { L[k] = layoutOf(s, k); });
+    const tmp = Object.assign({}, s, { layout: L });
+    applyLayout(hud, tmp);
+    let sel = null;
+    const kIn = ed.querySelector('#ed-k');
+    const select = (id) => {
+      sel = id;
+      hud.querySelectorAll('.mv').forEach((e) => e.classList.toggle('edsel', e.dataset.id === id));
+      ed.querySelector('#ed-name').textContent = LAYOUT_NAMES[id];
+      kIn.disabled = false; kIn.value = L[id].k; ed.querySelector('#ed-kv').textContent = Math.round(L[id].k * 100) + '%';
+    };
+    hud.querySelectorAll('.mv').forEach((el) => {
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const id = el.dataset.id;
+        select(id);
+        const pid = e.pointerId;
+        const sx = e.clientX, sy = e.clientY, ox = L[id].x, oy = L[id].y;
+        const mv = (ev) => {
+          if (ev.pointerId !== pid) return;
+          L[id].x = Math.max(0.02, Math.min(0.98, ox + (ev.clientX - sx) / innerWidth));
+          L[id].y = Math.max(0.03, Math.min(0.97, oy + (ev.clientY - sy) / innerHeight));
+          applyLayout(hud, tmp);
+        };
+        const up = (ev) => { if (ev.pointerId !== pid) return; window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+        window.addEventListener('pointermove', mv);
+        window.addEventListener('pointerup', up);
+      });
+    });
+    kIn.oninput = () => { if (!sel) return; L[sel].k = Number(kIn.value); ed.querySelector('#ed-kv').textContent = Math.round(L[sel].k * 100) + '%'; applyLayout(hud, tmp); };
+    ed.querySelector('#ed-def').onclick = () => { if (!sel) return; L[sel] = Object.assign({}, DEFAULT_LAYOUT[sel]); applyLayout(hud, tmp); select(sel); };
+    ed.querySelector('#ed-save').onclick = () => {
+      s.layout = L;
+      saveSettings(s);
+      this.app.applySettings();
+      ed.classList.remove('show'); ed.innerHTML = '';
+      sfx('craft');
+      this.show('settings');
+    };
+  }
+
+  // ---------- Duraklatma ----------
+  showPause() {
+    const p = this.pauseEl;
+    p.innerHTML = `<div class="pbox"><h2>DURAKLATILDI</h2><div class="muted">${esc(this.app.game.meta.name)}</div>
+      <button data-p="resume" class="prime">▶ Devam Et</button>
+      <button data-p="save">💾 Kaydet</button>
+      <button data-p="settings">⚙️ Ayarlar</button>
+      <button data-p="howto">❓ Nasıl Oynanır</button>
+      <button data-p="quit" class="red">🏠 Kaydet ve Ana Menüye Dön</button></div>`;
+    p.classList.add('show');
+    p.querySelectorAll('[data-p]').forEach((b) => {
+      b.onclick = () => {
+        sfx('ui');
+        const a = b.dataset.p;
+        if (a === 'resume') this.app.resume();
+        else if (a === 'save') { const ok = this.app.game.save(); b.textContent = ok ? '✔ Kaydedildi' : '⚠ Kayıt başarısız (depolama dolu?)'; }
+        else if (a === 'settings') { p.classList.remove('show'); this.show('settings'); }
+        else if (a === 'howto') { p.classList.remove('show'); this.show('howto'); }
+        else if (a === 'quit') this.app.exitToMenu();
+      };
+    });
+  }
+
+  hidePause() { this.pauseEl.classList.remove('show'); }
+}

@@ -1,0 +1,66 @@
+// Ayarlar ve tuş düzeni (localStorage'da saklanır)
+const KEY = 'yaban_settings_v1';
+
+export const QUALITY = {
+  low: { n: 'Düşük', renderScale: 0.55, viewDist: 90, shadows: false },
+  medium: { n: 'Orta', renderScale: 0.75, viewDist: 140, shadows: false },
+  high: { n: 'Yüksek', renderScale: 1, viewDist: 200, shadows: true },
+  ultra: { n: 'Ultra', renderScale: 1.25, viewDist: 280, shadows: true },
+};
+
+// x,y: ekran oranı (merkez), k: öğe ölçeği
+export const DEFAULT_LAYOUT = {
+  joy: { x: 0.15, y: 0.70, k: 1 },
+  attack: { x: 0.885, y: 0.60, k: 1 },
+  use: { x: 0.765, y: 0.77, k: 1 },
+  jump: { x: 0.915, y: 0.84, k: 1 },
+  crouch: { x: 0.955, y: 0.40, k: 1 },
+  piece: { x: 0.765, y: 0.55, k: 1 },
+  inv: { x: 0.885, y: 0.09, k: 1 },
+  craft: { x: 0.81, y: 0.09, k: 1 },
+  pause: { x: 0.955, y: 0.09, k: 1 },
+  hotbar: { x: 0.5, y: 0.915, k: 1 },
+  stats: { x: 0.12, y: 0.12, k: 1 },
+};
+
+export const LAYOUT_NAMES = {
+  joy: 'Hareket Çubuğu', attack: 'Vur / Kullan', use: 'Etkileşim', jump: 'Zıpla', crouch: 'Eğil',
+  piece: 'Yapı Seçimi', inv: 'Envanter', craft: 'Üretim', pause: 'Duraklat', hotbar: 'Hızlı Çubuk', stats: 'Durum Barları',
+};
+
+export const DEFAULTS = {
+  quality: 'medium',
+  renderScale: 0.75,
+  viewDist: 140,
+  shadows: false,
+  fov: 72,
+  sens: 1,
+  invertY: false,
+  btnScale: 1,
+  btnOpacity: 0.7,
+  volume: 0.7,
+  showFps: true,
+  layout: {},
+};
+
+export function loadSettings() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { s = {}; }
+  const out = Object.assign({}, DEFAULTS, s);
+  out.layout = Object.assign({}, s.layout || {});
+  return out;
+}
+
+export function saveSettings(s) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* yoksay */ }
+}
+
+export function applyQuality(s, q) {
+  const p = QUALITY[q];
+  if (!p) return;
+  s.quality = q; s.renderScale = p.renderScale; s.viewDist = p.viewDist; s.shadows = p.shadows;
+}
+
+export function layoutOf(s, id) {
+  return Object.assign({}, DEFAULT_LAYOUT[id], s.layout[id] || {});
+}
