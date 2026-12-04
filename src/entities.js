@@ -17,6 +17,7 @@ export const ENT = {
   box_large: { n: 'Büyük Sandık', slots: 30, r: 0.8 },
   crate: { n: 'Erzak Sandığı', slots: 8, r: 0.7 },
   recycler: { n: 'Geri Dönüştürücü', slots: 12, r: 1.1 },
+  airdrop: { n: 'Yardım Kargosu', slots: 12, r: 0.9 },
 };
 
 export class Entities {
@@ -39,6 +40,8 @@ export class Entities {
       drop: new THREE.MeshLambertMaterial({ color: '#a08050' }),
       metal: new THREE.MeshLambertMaterial({ color: '#6d6a66', flatShading: true }),
       recy: new THREE.MeshLambertMaterial({ color: '#5f7a3a', flatShading: true }),
+      drop2: new THREE.MeshLambertMaterial({ color: '#3d5a8a' }),
+      cross: new THREE.MeshBasicMaterial({ color: '#e8e8e8' }),
     };
   }
 
@@ -94,6 +97,13 @@ export class Entities {
       const v = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.18, 0.2), M.metal); v.position.set(0.5, 0.99, 0); g.add(v);
       const sh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.6), M.log); sh.position.y = 0.3; g.add(sh);
       const saw = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.02, 0.15), M.metal); saw.position.set(-0.3, 0.91, 0.1); g.add(saw);
+    } else if (e.type === 'airdrop') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), M.drop2); b.position.y = 0.5; b.castShadow = true;
+      const s1 = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.12, 1.24), M.metal); s1.position.y = 0.2;
+      const s2 = s1.clone(); s2.position.y = 0.8;
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 1.25), M.cross); cr.position.y = 0.5;
+      const cr2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 1.25), M.cross); cr2.position.y = 0.5;
+      g.add(b, s1, s2, cr, cr2);
     } else if (e.type === 'box_large') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 0.8), M.box); b.position.y = 0.4; b.castShadow = true;
       const lid = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.08, 0.84), M.metal); lid.position.y = 0.8;
@@ -161,7 +171,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
+    const S = { airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
     for (const e of this.list) {
       const s = S[e.type];
       if (!s) continue;
@@ -239,7 +249,7 @@ export class Entities {
         e.fire.visible = !!e.on;
       } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') && e.inv && e.inv.isEmpty()) {
         this.remove(e);
-      } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') && e.expire && game && game.time.total > e.expire) {
+      } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow' || e.type === 'airdrop') && e.expire && game && game.time.total > e.expire) {
         this.remove(e);
       }
     }
@@ -247,7 +257,7 @@ export class Entities {
 
   serialize() {
     return this.list.filter((e) => !e.mon).map((e) => ({
-      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }
 

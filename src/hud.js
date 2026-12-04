@@ -190,6 +190,7 @@ export class HUD {
     for (const e of g.ents.list) {
       if (e.type === 'sleepbag') c.fillText('🛏️', X(e.x), Z(e.z));
       if (e.type === 'bag') c.fillText('🎒', X(e.x), Z(e.z));
+      if (e.type === 'airdrop') c.fillText('📦', X(e.x), Z(e.z));
     }
     for (const m of g.monuments ? g.monuments.list : []) { c.fillText('🏚️', X(m.x), Z(m.z)); c.fillStyle = '#fff'; c.fillText(m.n, X(m.x), Z(m.z) + 16 * devicePixelRatio); }
     c.save(); c.translate(X(g.pos.x), Z(g.pos.z)); c.rotate(-g.yaw);

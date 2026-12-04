@@ -11,6 +11,7 @@ import { sfx } from './audio.js';
 import { saveWorldData, upsertMeta } from './saves.js';
 import { rollLoot } from './loot.js';
 import { Monuments, pickMonuments } from './monuments.js';
+import { Weather, Airdrops } from './events.js';
 
 const DAY_LEN = 1500; // saniye (25 dk tam gün)
 const SWIM_Y = -1.35;
@@ -100,6 +101,7 @@ export class Game {
     this.vm = new ViewModel();
     this.animals = new Animals(scene, this.world, this.building);
     this.tracers = [];
+    this.weather = new Weather(scene);
     this.arrows = new Arrows(scene);
     this.drawing = false; this.drawT = 0;
 
@@ -130,6 +132,8 @@ export class Game {
 
     if (data) this.load(data);
     else this.newPlayer();
+    this.airdrops = new Airdrops(this);
+    if (data && data.weather) { this.weather.set(data.weather); this.airdrops.next = data.nextDrop || this.airdrops.next; }
     for (const m of this.monuments.list) {
       const x = m.x + m.recycler[0], z = m.z + m.recycler[1];
       this.ents.add({ type: 'recycler', x, y: m.type === 'radar' ? m.y : this.world.heightAt(x, z), z, rot: 0, mon: true });
@@ -167,6 +171,7 @@ export class Game {
       ents: this.ents.serialize(),
       queue: this.craftQueue,
       buildType: this.buildType,
+      weather: this.weather.state, nextDrop: this.airdrops.next,
     };
   }
 
@@ -427,7 +432,8 @@ export class Game {
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
         else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
         else if (e.type === 'workbench') c = { type: 'info', label: null, hint: '🛠️ Çalışma Tezgâhı · yanında gelişmiş üretim yapabilirsin' };
-        else c = { type: 'open', e, label: 'Aç', icon: { campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
+        else if (e.type === 'airdrop' && e.falling) c = { type: 'info', label: null, hint: 'Yardım Kargosu düşüyor…' };
+        else c = { type: 'open', e, label: 'Aç', icon: { airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
       } else if (h.kind === 'piece') {
         const p = h.piece;
         if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: 'Ahşap Kapı' };
@@ -959,6 +965,8 @@ export class Game {
     this.ents.update(dt, this.time.total, this);
     this.animals.update(dt, this);
     this.monuments.update(dt);
+    this.weather.update(dt, this);
+    this.airdrops.update(dt);
     for (const tr of this.tracers.slice()) { tr.t -= dt; if (tr.t <= 0) { this.scene.remove(tr.l); tr.l.geometry.dispose(); this.tracers.splice(this.tracers.indexOf(tr), 1); } }
     if (!this._monNote) { const m = this.monuments.list.find((mm) => Math.hypot(mm.x - this.pos.x, mm.z - this.pos.z) < mm.R + 25); if (m) { this._monNote = 30; this.hud.notify(`⚠️ ${m.n} — haydutlara dikkat!`, 'warn'); } } else this._monNote = Math.max(0, this._monNote - dt) || 0;
     this.arrows.update(dt, this);
@@ -990,7 +998,7 @@ export class Game {
       const dirs = ['K', 'KB', 'B', 'GB', 'G', 'GD', 'D', 'KD'];
       const di = dirs[((Math.round(this.yaw / (Math.PI / 4)) % 8) + 8) % 8];
       const tc = this.temp < 5 ? '🥶' : this.temp > 30 ? '🥵' : '🌡';
-      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 🧭 ${di} · ${tc} ${Math.round(this.temp)}°C`);
+      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 🧭 ${di} · ${tc} ${Math.round(this.temp)}°C · ${this.weather.label()}`);
     }
     this.fpsF++; this.fpsT += dt;
     if (this.fpsT >= 1) { this.hud.setFps(this.s.showFps ? `${this.fpsF} FPS` : ''); this.fpsF = 0; this.fpsT = 0; }
@@ -1008,6 +1016,7 @@ export class Game {
     t -= Math.max(0, this.pos.y - 20) * 0.3;
     if (this.inWater || this.pos.y < -0.3) t -= 8;
     for (const e of this.ents.list) if ((e.type === 'campfire' || e.type === 'furnace') && e.on && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 5) { t += 15; break; }
+    t -= this.weather.k * 6 + this.weather.fogK * 2;
     t += this.armor().warm;
     this.temp += (t - this.temp) * Math.min(1, dt * 0.5);
   }
@@ -1020,8 +1029,13 @@ export class Game {
     this.skyCol.copy(this.skyNight).lerp(this.skyDay, dayK).lerp(this.skyDusk, duskK * 0.55);
     this.scene.fog.color.copy(this.skyCol);
     const vd = this.s.viewDist;
-    this.scene.fog.near = vd * 0.3;
-    this.scene.fog.far = vd;
+    const fk = this.weather.fogK;
+    this.skyCol.lerp(new THREE.Color('#7d848a').multiplyScalar(0.35 + dayK * 0.65), Math.min(0.8, fk + this.weather.k * 0.4));
+    this.scene.fog.color.copy(this.skyCol);
+    this.scene.fog.near = vd * 0.3 * (1 - fk * 0.85);
+    this.scene.fog.far = vd * (1 - fk * 0.7);
+    this.lightning = Math.max(0, (this.lightning || 0) - 1 / 60);
+    if (this.lightning > 0) this.skyCol.lerp(new THREE.Color('#e8eef8'), this.lightning * 2);
     const sunDir = new THREE.Vector3(Math.cos(a), Math.max(el, -1), 0.35).normalize();
     const lightDir = el > -0.05 ? sunDir : sunDir.clone().negate();
     if (lightDir.y < 0.15) lightDir.y = 0.15;
@@ -1030,7 +1044,7 @@ export class Game {
     this.sun.target.position.copy(this.pos);
     this.sun.target.updateMatrixWorld();
     if (el > -0.05) {
-      this.sun.intensity = 0.15 + dayK * 1.55;
+      this.sun.intensity = (0.15 + dayK * 1.55) * (1 - (this.weather ? this.weather.k * 0.5 + this.weather.fogK * 0.3 : 0));
       this.sun.color.setRGB(1, 0.75 + dayK * 0.22, 0.55 + dayK * 0.38);
     } else {
       this.sun.intensity = 0.4;

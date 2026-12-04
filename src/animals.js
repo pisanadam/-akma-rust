@@ -8,6 +8,7 @@ export const ANIMALS = {
   deer: { n: 'Geyik', hp: 70, walk: 1.6, run: 8.2, r: 0.6, h: 1.5, behave: 'flee', sense: 20, loot: { raw_meat: 6, leather: 20 }, hits: 5, w: 3 },
   boar: { n: 'Yaban Domuzu', hp: 90, walk: 1.3, run: 6.2, r: 0.6, h: 0.95, behave: 'defend', sense: 5, dmg: 12, loot: { raw_meat: 5, leather: 15 }, hits: 5, w: 3 },
   bandit: { n: 'Haydut', hp: 120, walk: 1.5, run: 4.2, r: 0.4, h: 1.8, behave: 'bandit', sense: 38, dmg: 9, loot: {}, hits: 1, w: 0 },
+  bear: { n: 'Ayı', hp: 220, walk: 1.3, run: 6.8, r: 0.85, h: 1.45, behave: 'hunt', sense: 13, dmg: 24, loot: { raw_meat: 12, leather: 35 }, hits: 7, w: 1 },
   wolf: { n: 'Kurt', hp: 75, walk: 1.8, run: 7.4, r: 0.55, h: 0.95, behave: 'hunt', sense: 22, dmg: 11, loot: { raw_meat: 3, leather: 12 }, hits: 4, w: 2 },
 };
 
@@ -70,6 +71,15 @@ function buildModel(type) {
     for (const s of [-1, 1]) box(body, 0.08, 0.14, 0.05, d, s * 0.1, 1.2, 0.58);
     box(body, 0.1, 0.1, 0.5, d, 0, 0.85, -0.68, 0.6);
     for (const [x, z] of [[-0.14, 0.38], [0.14, 0.38], [-0.14, -0.38], [0.14, -0.38]]) legs.push(leg(g, x, 0.6, z, 0.1, 0.6, d));
+  } else if (type === 'bear') {
+    const c = '#4a3424', d = '#3a281b';
+    box(body, 0.85, 0.85, 1.6, c, 0, 1.05, 0);
+    box(body, 0.9, 0.5, 0.6, d, 0, 1.4, 0.35);
+    box(body, 0.55, 0.5, 0.5, c, 0, 1.25, 0.95);
+    box(body, 0.3, 0.25, 0.25, '#6b5040', 0, 1.15, 1.25);
+    box(body, 0.1, 0.08, 0.05, '#111', 0, 1.22, 1.38);
+    for (const s of [-1, 1]) { box(body, 0.14, 0.14, 0.1, d, s * 0.2, 1.55, 0.95); box(body, 0.06, 0.06, 0.04, '#111', s * 0.13, 1.35, 1.2); }
+    for (const [x, z] of [[-0.28, 0.55], [0.28, 0.55], [-0.28, -0.55], [0.28, -0.55]]) legs.push(leg(g, x, 0.72, z, 0.26, 0.72, d));
   } else if (type === 'bandit') {
     const cl = '#3d4034', sk = '#b98a68';
     box(body, 0.5, 0.65, 0.28, cl, 0, 1.28, 0);
@@ -102,7 +112,7 @@ export class Animals {
 
   spawn(game, near) {
     const night = game.isNight();
-    const w = { chicken: 3, deer: 3, boar: 3, wolf: night ? 4 : 2 };
+    const w = { chicken: 3, deer: 3, boar: 3, wolf: night ? 4 : 2, bear: 0.8 };
     let tot = 0; for (const k in w) tot += w[k];
     let r = Math.random() * tot, type = 'chicken';
     for (const k in w) { r -= w[k]; if (r <= 0) { type = k; break; } }
@@ -297,7 +307,7 @@ export class Animals {
         const sense = D.sense * (night ? 1.6 : 1) * (game.crouch ? 0.6 : 1);
         if (pAlive && (dist < sense || a.aggro > 0)) want = a.hp < D.hp * 0.3 ? 'flee' : 'chase';
       }
-      if (want === 'chase' && a.state !== 'chase' && a.type === 'wolf') sfx('growl');
+      if (want === 'chase' && a.state !== 'chase' && (a.type === 'wolf' || a.type === 'bear')) sfx('growl');
       a.state = want;
 
       let speed = 0;
