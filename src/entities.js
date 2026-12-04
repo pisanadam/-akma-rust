@@ -18,6 +18,9 @@ export const ENT = {
   crate: { n: 'Erzak Sandığı', slots: 8, r: 0.7 },
   recycler: { n: 'Geri Dönüştürücü', slots: 12, r: 1.1 },
   airdrop: { n: 'Yardım Kargosu', slots: 12, r: 0.9 },
+  planter: { n: 'Saksı Kutusu', slots: 0, r: 0.9 },
+  watercatch: { n: 'Yağmur Toplayıcı', slots: 3, r: 0.9 },
+  cupboard: { n: 'Alet Dolabı', slots: 12, r: 0.7 },
 };
 
 export class Entities {
@@ -42,6 +45,11 @@ export class Entities {
       recy: new THREE.MeshLambertMaterial({ color: '#5f7a3a', flatShading: true }),
       drop2: new THREE.MeshLambertMaterial({ color: '#3d5a8a' }),
       cross: new THREE.MeshBasicMaterial({ color: '#e8e8e8' }),
+      soil: new THREE.MeshLambertMaterial({ color: '#3a2a1a' }),
+      plant: { seed_hemp: new THREE.MeshLambertMaterial({ color: '#5f8f3a', flatShading: true }), seed_corn: new THREE.MeshLambertMaterial({ color: '#8fae3a', flatShading: true }), seed_pumpkin: new THREE.MeshLambertMaterial({ color: '#4f7a2e', flatShading: true }) },
+      fruit: { seed_hemp: new THREE.MeshLambertMaterial({ color: '#9fcf5a' }), seed_corn: new THREE.MeshLambertMaterial({ color: '#e8c840' }), seed_pumpkin: new THREE.MeshLambertMaterial({ color: '#e07a20', flatShading: true }) },
+      tarp: new THREE.MeshLambertMaterial({ color: '#4a6a8a', side: THREE.DoubleSide }),
+      water: new THREE.MeshLambertMaterial({ color: '#3a7ab0', transparent: true, opacity: 0.8 }),
     };
   }
 
@@ -104,6 +112,25 @@ export class Entities {
       const cr = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 1.25), M.cross); cr.position.y = 0.5;
       const cr2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 1.25), M.cross); cr2.position.y = 0.5;
       g.add(b, s1, s2, cr, cr2);
+    } else if (e.type === 'planter') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 1.0), M.log); b.position.y = 0.2; b.castShadow = true;
+      const s = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.85), M.soil); s.position.y = 0.4;
+      g.add(b, s);
+      e.plantG = new THREE.Group(); e.plantG.position.y = 0.42; g.add(e.plantG);
+      e.plantKey = '';
+    } else if (e.type === 'watercatch') {
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.9, 10), M.metal); barrel.position.y = 0.45; barrel.castShadow = true;
+      const fun = new THREE.Mesh(new THREE.ConeGeometry(0.9, 0.5, 4, 1, true), M.tarp); fun.position.y = 1.15; fun.rotation.x = Math.PI; fun.rotation.y = Math.PI / 4;
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.02, 10), M.water); w.position.y = 0.6;
+      g.add(barrel, fun, w); e.wMesh = w;
+      for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.4, 0.06), M.log); l.position.set(x, 0.7, z); g.add(l); }
+    } else if (e.type === 'cupboard') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.5), M.box); b.position.y = 0.8; b.castShadow = true;
+      const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.4, 0.02), M.ash); d1.position.set(0, 0.8, 0.26);
+      const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.15, 0.05), M.metal); h1.position.set(-0.08, 0.9, 0.27);
+      const h2 = h1.clone(); h2.position.x = 0.08;
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), M.fire2); lamp.position.set(0.35, 1.5, 0.26);
+      g.add(b, d1, h1, h2, lamp); e.fire = lamp;
     } else if (e.type === 'box_large') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 0.8), M.box); b.position.y = 0.4; b.castShadow = true;
       const lid = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.08, 0.84), M.metal); lid.position.y = 0.8;
@@ -132,6 +159,23 @@ export class Entities {
     g.rotation.y = e.rot || 0;
     e.mesh = g;
     this.group.add(g);
+  }
+
+  buildPlant(e, k) {
+    const G = e.plantG;
+    while (G.children.length) G.remove(G.children[0]);
+    if (!e.crop) return;
+    const pm = this.mats.plant[e.crop], fm = this.mats.fruit[e.crop];
+    const s = 0.15 + k * 0.85;
+    for (const [x, z] of [[-0.45, -0.2], [0, 0.2], [0.45, -0.15], [-0.25, 0.25], [0.3, 0.25]]) {
+      const h = (e.crop === 'seed_pumpkin' ? 0.4 : e.crop === 'seed_corn' ? 1.4 : 1.1) * s;
+      const st = new THREE.Mesh(new THREE.ConeGeometry(0.12 * s + 0.03, h, 5), pm); st.position.set(x, h / 2, z);
+      G.add(st);
+      if (k >= 1) {
+        const f = e.crop === 'seed_pumpkin' ? new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), fm) : new THREE.Mesh(new THREE.BoxGeometry(0.08, e.crop === 'seed_corn' ? 0.25 : 0.12, 0.08), fm);
+        f.position.set(x + 0.08, e.crop === 'seed_pumpkin' ? 0.12 : h * 0.6, z); G.add(f);
+      }
+    }
   }
 
   add(e) {
@@ -171,7 +215,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
+    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
     for (const e of this.list) {
       const s = S[e.type];
       if (!s) continue;
@@ -182,6 +226,23 @@ export class Entities {
 
   update(dt, t, game) {
     for (const e of this.list.slice()) {
+      if (e.type === 'planter') {
+        if (e.crop) {
+          const S = ITEMS[e.crop].seed;
+          e.grow = Math.min(S.t, (e.grow || 0) + dt * (game && game.weather ? 1 + game.weather.k : 1));
+        }
+        const k = e.crop ? Math.min(1, (e.grow || 0) / ITEMS[e.crop].seed.t) : 0;
+        const key = e.crop ? e.crop + Math.floor(k * 10) : '';
+        if (key !== e.plantKey) { e.plantKey = key; this.buildPlant(e, k); }
+        continue;
+      }
+      if (e.type === 'watercatch') {
+        const rain = game && game.weather ? game.weather.k : 0;
+        e.acc = (e.acc || 0) + dt * (1 + rain * 5);
+        if (e.acc >= 120) { e.acc = 0; if (e.inv.add('water_bottle', 1) === 0 && game) game.onContainerChanged(e); }
+        e.wMesh.position.y = 0.12 + Math.min(1, e.inv.count('water_bottle') / 10 + e.acc / 1200) * 0.75;
+        continue;
+      }
       if (e.type === 'recycler') {
         if (e.on) {
           e.burn = (e.burn || 0) + dt;
@@ -257,7 +318,7 @@ export class Entities {
 
   serialize() {
     return this.list.filter((e) => !e.mon).map((e) => ({
-      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }
 

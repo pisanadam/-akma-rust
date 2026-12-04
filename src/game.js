@@ -432,8 +432,13 @@ export class Game {
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
         else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
         else if (e.type === 'workbench') c = { type: 'info', label: null, hint: '🛠️ Çalışma Tezgâhı · yanında gelişmiş üretim yapabilirsin' };
+        else if (e.type === 'planter') {
+          const hd = this.held(), sd = hd && ITEMS[hd.id].seed;
+          if (!e.crop) c = sd ? { type: 'plant', e, label: 'Ek', icon: '🌱', hint: `Saksı · ${ITEMS[hd.id].n} ek` } : { type: 'info', label: null, hint: 'Boş saksı · elinde tohum tutarak ek' };
+          else { const k = (e.grow || 0) / ITEMS[e.crop].seed.t; c = k >= 1 ? { type: 'harvest', e, label: 'Hasat', icon: '🧺', hint: ITEMS[e.crop].n.replace(' Tohumu', '') + ' · olgun!' } : { type: 'info', label: null, hint: `${ITEMS[e.crop].n.replace(' Tohumu', '')} · büyüyor %${Math.floor(k * 100)}` }; }
+        }
         else if (e.type === 'airdrop' && e.falling) c = { type: 'info', label: null, hint: 'Yardım Kargosu düşüyor…' };
-        else c = { type: 'open', e, label: 'Aç', icon: { airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
+        else c = { type: 'open', e, label: 'Aç', icon: { cupboard: '🗄️', watercatch: '🛢️', airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
       } else if (h.kind === 'piece') {
         const p = h.piece;
         if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: 'Ahşap Kapı' };
@@ -455,6 +460,7 @@ export class Game {
     if (c.type === 'res') {
       const r = c.r, T = RT[r.type];
       this.give(T.give[0], T.give[1] + (r.kind === 'hemp' ? Math.floor(Math.random() * 5) - 2 : 0));
+      if (r.kind === 'hemp' && Math.random() < 0.5) this.give('seed_hemp', 1);
       this.world.deplete(r, this.time.total);
       sfx('pick');
     } else if (c.type === 'pick') {
@@ -479,6 +485,19 @@ export class Game {
       this.controls.exitLock();
       this.hud.open('cont', c.e);
       sfx('ui');
+    } else if (c.type === 'plant') {
+      const hd = this.held();
+      if (!hd || !ITEMS[hd.id].seed) return;
+      c.e.crop = hd.id; c.e.grow = 0;
+      hd.n -= 1; if (hd.n <= 0) this.inv.s[this.active] = null;
+      sfx('pick'); this.hud.notify(`🌱 ${ITEMS[c.e.crop].n} ekildi`);
+      this.onInvChanged();
+    } else if (c.type === 'harvest') {
+      const S = ITEMS[c.e.crop].seed;
+      this.give(S.give, S.n);
+      this.give(c.e.crop, 1 + (Math.random() < 0.5 ? 1 : 0));
+      c.e.crop = null; c.e.grow = 0;
+      sfx('pick');
     } else if (c.type === 'door') {
       this.building.toggleDoor(c.p);
       sfx('door');
@@ -590,7 +609,7 @@ export class Game {
     const h = this.aim(4.5, { noRes: true });
     if (!h || (h.kind !== 'terrain' && h.kind !== 'piece')) { this.dGhost.visible = false; this.hud.setHint('Yere nişan al'); return; }
     const pt = h.point;
-    const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8] }[type] || [0.8, 0.15, 1.9];
+    const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8], planter: [1.6, 0.45, 1.0], watercatch: [1.2, 1.4, 1.2], cupboard: [0.9, 1.6, 0.5] }[type] || [0.8, 0.15, 1.9];
     let reason = '';
     if (h.n.y < 0.75) reason = 'Zemin çok eğimli';
     else if (pt.y < -0.2) reason = 'Su içine konamaz';
@@ -676,6 +695,48 @@ export class Game {
     extra.forEach(refund);
     sfx('break');
     if (extra.length) this.hud.notify(`Desteksiz kalan ${extra.length} parça yıkıldı`, 'warn');
+  }
+
+  // Bina çürümesi ve alet dolabı bakımı (30 sn'de bir)
+  upkeepOf(tc) {
+    const cost = {};
+    for (const p of this.building.pieces) {
+      if (p.t === 'door' || Math.hypot(p.x - tc.x, p.z - tc.z) > 30) continue;
+      const k = { wood: 'wood', stone: 'stone', metal: 'metal_frag' }[p.g];
+      if (k) cost[k] = (cost[k] || 0) + (p.g === 'metal' ? 0.5 : 1);
+    }
+    return cost;
+  }
+  updateDecay() {
+    const tcs = this.ents.list.filter((e) => e.type === 'cupboard');
+    const ok = new Set();
+    for (const tc of tcs) {
+      const cost = this.upkeepOf(tc);
+      tc.upk = (tc.upk || 0) + 1;
+      let paid = true;
+      if (tc.upk >= 10) { // ~5 dakikada bir bakım
+        tc.upk = 0;
+        for (const k in cost) { const n = Math.ceil(cost[k] / 2); if (tc.inv.count(k) < n) paid = false; }
+        if (paid) for (const k in cost) tc.inv.remove(k, Math.ceil(cost[k] / 2));
+        tc.unpaid = !paid;
+        this.onContainerChanged(tc);
+      }
+      tc.fire.visible = !tc.unpaid;
+      if (!tc.unpaid) ok.add(tc);
+    }
+    const broken = [];
+    for (const p of this.building.pieces) {
+      if (p.t === 'door') continue;
+      if ([...ok].some((tc) => Math.hypot(p.x - tc.x, p.z - tc.z) <= 30)) continue;
+      const mx = GRADES[p.g].hp;
+      p.hp -= p.g === 'twig' ? 1 : mx * 0.004;
+      if (p.hp <= 0) broken.push(p);
+    }
+    if (broken.length) {
+      for (const p of broken) this.building.remove(p);
+      this.building.collapseUnsupported();
+      this.hud.notify(`🏚️ ${broken.length} yapı parçası çürüyüp yıkıldı. Alet dolabı kur!`, 'warn');
+    }
   }
 
   toggleFire(e) {
@@ -963,6 +1024,8 @@ export class Game {
 
     this.world.update(dt, this.time.total, this.pos.x, this.pos.z);
     this.ents.update(dt, this.time.total, this);
+    this.decayT = (this.decayT || 0) + dt;
+    if (this.decayT >= 30) { this.decayT = 0; this.updateDecay(); }
     this.animals.update(dt, this);
     this.monuments.update(dt);
     this.weather.update(dt, this);
