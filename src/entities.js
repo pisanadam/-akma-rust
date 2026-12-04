@@ -19,6 +19,7 @@ export const ENT = {
   recycler: { n: 'Geri Dönüştürücü', slots: 12, r: 1.1 },
   airdrop: { n: 'Yardım Kargosu', slots: 12, r: 0.9 },
   planter: { n: 'Saksı Kutusu', slots: 0, r: 0.9 },
+  boat: { n: 'Kayık', slots: 6, r: 1.3 },
   watercatch: { n: 'Yağmur Toplayıcı', slots: 3, r: 0.9 },
   cupboard: { n: 'Alet Dolabı', slots: 12, r: 0.7 },
 };
@@ -112,6 +113,15 @@ export class Entities {
       const cr = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 1.25), M.cross); cr.position.y = 0.5;
       const cr2 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.5, 1.25), M.cross); cr2.position.y = 0.5;
       g.add(b, s1, s2, cr, cr2);
+    } else if (e.type === 'boat') {
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 3.6), M.log); hull.position.y = 0.05; hull.castShadow = true;
+      const bow = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.0, 4), M.log); bow.rotation.x = -Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, 0.5); bow.position.set(0, 0.05, -2.3);
+      const in1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 3.4), M.ash); in1.position.y = 0.21;
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.35), M.box); seat.position.set(0, 0.3, 0.6);
+      const oarL = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 0.1), M.log); oarL.position.set(-0.9, 0.35, 0.3); oarL.rotation.z = 0.3;
+      const oarR = oarL.clone(); oarR.position.x = 0.9; oarR.rotation.z = -0.3;
+      g.add(hull, bow, in1, seat, oarL, oarR);
+      e.oars = [oarL, oarR];
     } else if (e.type === 'planter') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 1.0), M.log); b.position.y = 0.2; b.castShadow = true;
       const s = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.05, 0.85), M.soil); s.position.y = 0.4;

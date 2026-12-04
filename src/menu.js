@@ -63,7 +63,7 @@ export class Menu {
           <button data-go="howto">❓ Nasıl Oynanır</button>
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.4</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.5</div>
       </div>`;
     this.bind({ cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
   }
@@ -201,6 +201,7 @@ export class Menu {
       <p><b>🗄️ Alet Dolabı:</b> Dolap olmayan yapılar yavaş yavaş çürür. Dolabın içine odun/taş/metal koy; 30m içindeki yapıları korur.</p>
       <p><b>💣 Patlayıcılar & Baskınlar:</b> Teneke bomba, patlayıcı torba ve plastik patlayıcı yapıları yıkar. Üssün büyüdükçe haydutlar baskın yapar ve duvarlarına patlayıcı koyar — taş/metal duvar ve metal kapı kullan!</p>
       <p><b>✈️ Yardım Kargosu:</b> Ara sıra gökten paraşütlü sandık düşer, haritada 📦 olarak görünür.</p>
+      <p><b>🛶 Kayık:</b> Kayığı suya yerleştir, Etkileşim ile bin. Joystick ile kürek çek ve dön. Eğilip Etkileşim ile kayığın deposunu aç.</p>
       <p><b>🐻 Ayı:</b> Çok güçlüdür, uzak dur ya da ok/silahla avla.</p>
       <p><b>🥶 Soğuk:</b> Geceleri, dağlarda ve suda üşürsün. Giysi giy veya ateşin yanında dur, yoksa canın azalır.</p>
       <p><b>🌙 Gece:</b> Geceler karanlıktır — <b>Meşale</b> tut veya <b>Kamp Ateşi</b> yak.</p>

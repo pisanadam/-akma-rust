@@ -437,6 +437,7 @@ export class Game {
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
         else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
         else if (e.type === 'workbench') c = { type: 'info', label: null, hint: '🛠️ Çalışma Tezgâhı · yanında gelişmiş üretim yapabilirsin' };
+        else if (e.type === 'boat') c = { type: 'board', e, label: 'Bin', icon: '🛶', hint: 'Kayık · depo için eğilip etkileşim' };
         else if (e.type === 'planter') {
           const hd = this.held(), sd = hd && ITEMS[hd.id].seed;
           if (!e.crop) c = sd ? { type: 'plant', e, label: 'Ek', icon: '🌱', hint: `Saksı · ${ITEMS[hd.id].n} ek` } : { type: 'info', label: null, hint: 'Boş saksı · elinde tohum tutarak ek' };
@@ -450,7 +451,8 @@ export class Game {
         else c = { type: 'info', label: null, hint: `${PIECES[p.t].n} · ${GRADES[p.g].n}` };
       }
     }
-    if ((!c || !c.label) && this.pos.y < 0.05 && this.world.heightAt(this.pos.x, this.pos.z) < 0.05) {
+    if (this.boat) c = { type: 'unboard', label: 'İn', icon: '⬆️', hint: 'Kayık · ileri/geri kürek, sağ/sol dön' };
+    if (!this.boat && (!c || !c.label) && this.pos.y < 0.05 && this.world.heightAt(this.pos.x, this.pos.z) < 0.05) {
       c = Object.assign(c || {}, { type: 'water', label: 'Su İç', icon: '💧' });
     }
     this.ctx = c;
@@ -490,6 +492,12 @@ export class Game {
       this.controls.exitLock();
       this.hud.open('cont', c.e);
       sfx('ui');
+    } else if (c.type === 'board') {
+      if (this.crouch) { this.controls.exitLock(); this.hud.open('cont', c.e); sfx('ui'); this.ctxT = 0; return; }
+      this.boat = c.e; this.boatV = 0; this.vel.set(0, 0, 0); this.crouch = false; this.hud.setCrouch(false);
+      sfx('door'); this.hud.notify('🛶 Kayığa bindin. İnmek için Etkileşim.');
+    } else if (c.type === 'unboard') {
+      this.leaveBoat();
     } else if (c.type === 'plant') {
       const hd = this.held();
       if (!hd || !ITEMS[hd.id].seed) return;
@@ -611,7 +619,19 @@ export class Game {
       return;
     }
     this.building.hideGhost();
-    const h = this.aim(4.5, { noRes: true });
+    const h = this.aim(type === 'boat' ? 9 : 4.5, { noRes: true });
+    if (type === 'boat') {
+      let pt = null;
+      const d = this.lookDir, o = this.camera.position;
+      if (d.y < -0.05) { const t = -o.y / d.y; if (t > 0 && t < 9) pt = o.clone().addScaledVector(d, t); }
+      if (!pt) { this.dGhost.visible = false; this.hud.setHint('Suya nişan al'); return; }
+      const reason = this.world.heightAt(pt.x, pt.z) > -0.6 ? 'Burası çok sığ' : '';
+      this.dGhost.scale.set(1.3, 0.5, 3.6); this.dGhost.position.set(pt.x, 0.1, pt.z); this.dGhost.rotation.set(0, this.yaw, 0);
+      this.dGhost.material = reason ? this.ghostMat.bad : this.ghostMat.ok; this.dGhost.visible = true;
+      this.placement = { kind: 'ent', type, x: pt.x, y: 0, z: pt.z, rot: this.yaw, ok: !reason, reason };
+      this.hud.setHint(reason || 'Kayık');
+      return;
+    }
     if (!h || (h.kind !== 'terrain' && h.kind !== 'piece')) { this.dGhost.visible = false; this.hud.setHint('Yere nişan al'); return; }
     const pt = h.point;
     const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8], planter: [1.6, 0.45, 1.0], watercatch: [1.2, 1.4, 1.2], cupboard: [0.9, 1.6, 0.5] }[type] || [0.8, 0.15, 1.9];
@@ -768,6 +788,7 @@ export class Game {
   }
 
   die() {
+    this.boat = null;
     this.hp = 0;
     this.dead = true;
     this.controls.exitLock();
@@ -854,7 +875,47 @@ export class Game {
     }
   }
 
+  leaveBoat() {
+    const b = this.boat; if (!b) return;
+    this.boat = null;
+    // en yakın karaya ya da yanına in
+    let best = null;
+    for (let a = 0; a < 16; a++) for (const r of [2.2, 3.5, 5]) {
+      const x = b.x + Math.cos(a * 0.39) * r, z = b.z + Math.sin(a * 0.39) * r, h = this.world.heightAt(x, z);
+      if (h > 0.05 && (!best || r < best.r)) best = { x, z, h, r };
+    }
+    if (best) this.pos.set(best.x, best.h + 0.2, best.z);
+    else this.pos.set(b.x + Math.cos(b.rot) * 1.6, 0.2, b.z - Math.sin(b.rot) * 1.6);
+    this.vel.set(0, 0, 0);
+    sfx('door');
+  }
+
+  boatPhysics(dt, mv) {
+    const b = this.boat;
+    if (!this.ents.list.includes(b)) { this.boat = null; return; }
+    const fwd = -mv.y, turn = mv.x;
+    const max = mv.sprint ? 11 : 7.5;
+    this.boatV += (fwd * max - this.boatV) * Math.min(1, dt * (fwd ? 0.8 : 0.5));
+    b.rot -= turn * dt * (0.6 + Math.min(1, Math.abs(this.boatV) / 4)) * (this.boatV < -0.1 ? -1 : 1);
+    const hx = -Math.sin(b.rot), hz = -Math.cos(b.rot);
+    const nx = b.x + hx * this.boatV * dt, nz = b.z + hz * this.boatV * dt;
+    const ahead = this.world.heightAt(nx + hx * 1.8 * Math.sign(this.boatV || 1), nz + hz * 1.8 * Math.sign(this.boatV || 1));
+    if (ahead < -0.35) { b.x = nx; b.z = nz; } else { this.boatV *= -0.2; sfx('thud', 0.3); }
+    const lim = this.world.ext / 2 - 6;
+    b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
+    const bob = Math.sin(this.time.total * 1.4 + b.x * 0.1) * 0.06;
+    b.y = bob;
+    b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.set(Math.sin(this.time.total * 1.1) * 0.03, b.rot, Math.sin(this.time.total * 0.9) * 0.04);
+    const ph = this.time.total * 4 * Math.min(1, Math.abs(this.boatV) / 3);
+    if (b.oars) { b.oars[0].rotation.y = Math.sin(ph) * 0.5; b.oars[1].rotation.y = -Math.sin(ph) * 0.5; }
+    this.pos.set(b.x - hx * 0.1, b.y + 0.05, b.z - hz * 0.1);
+    this.vel.set(hx * this.boatV, 0, hz * this.boatV);
+    this.onGround = true; this.inWater = false; this.sprinting = false;
+    if (Math.abs(this.boatV) > 2 && Math.random() < dt * 4) this.particles.burst(new THREE.Vector3(b.x + hx * 1.8, 0.1, b.z + hz * 1.8), '#d8e8f0', 2);
+  }
+
   physics(dt, mv) {
+    if (this.boat) return this.boatPhysics(dt, mv);
     const P = this.pos, V = this.vel;
     const H = this.crouch ? 1.15 : 1.75, R = 0.3, STEP = 0.55;
     const terrainH = this.world.heightAt(P.x, P.z);
