@@ -50,6 +50,12 @@ export function sfx(name) {
     case 'drink': tone('sine', 300, 600, 0.12, 0.25); tone('sine', 350, 700, 0.12, 0.2, 0.12); break;
     case 'break': noise(0.3, 'highpass', 1200, 0.8); break;
     case 'door': tone('triangle', 200, 120, 0.25, 0.3); noise(0.1, 'lowpass', 400, 0.5); break;
+    case 'bow': tone('triangle', 180, 90, 0.18, 0.35); noise(0.12, 'bandpass', 2200, 0.3, 1.5); break;
+    case 'draw': noise(0.25, 'bandpass', 600, 0.12, 3); break;
+    case 'flesh': noise(0.1, 'lowpass', 900, 0.8); tone('sine', 160, 90, 0.08, 0.3); break;
+    case 'squeal': tone('sawtooth', 700, 1100, 0.18, 0.12); tone('sawtooth', 1000, 600, 0.15, 0.1, 0.15); break;
+    case 'growl': tone('sawtooth', 90, 70, 0.6, 0.25); noise(0.5, 'lowpass', 250, 0.3); break;
+    case 'bite': noise(0.08, 'highpass', 1500, 0.6); tone('square', 220, 120, 0.1, 0.2); break;
     case 'ui': tone('sine', 700, 700, 0.04, 0.15); break;
     default: break;
   }

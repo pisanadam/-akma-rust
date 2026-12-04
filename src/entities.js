@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Inventory, ITEMS } from './items.js';
 import { boxTexture } from './textures.js';
+import { arrowMesh } from './animals.js';
 
 export const ENT = {
   campfire: { n: 'Kamp Ateşi', slots: 6, r: 0.75 },
@@ -9,6 +10,7 @@ export const ENT = {
   sleepbag: { n: 'Uyku Tulumu', slots: 0, r: 0.9 },
   bag: { n: 'Çanta', slots: 30, r: 0.5 },
   drop: { n: 'Eşya', slots: 1, r: 0.45 },
+  arrow: { n: 'Ok', slots: 1, r: 0.4 },
 };
 
 export class Entities {
@@ -42,7 +44,7 @@ export class Entities {
         s.position.set(Math.cos(a) * 0.42, 0.07, Math.sin(a) * 0.42);
         g.add(s);
       }
-      g.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.35, 0.04, 8), M.ash), { position: new THREE.Vector3(0, 0.02, 0) }));
+      const ash = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.35, 0.04, 8), M.ash); ash.position.y = 0.02; g.add(ash);
       for (let i = 0; i < 3; i++) {
         const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.7, 5), M.log);
         l.rotation.z = Math.PI / 2 - 0.5; l.rotation.y = (i / 3) * Math.PI * 2; l.position.y = 0.18;
@@ -70,6 +72,15 @@ export class Entities {
     } else if (e.type === 'bag') {
       const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), M.sack); b.scale.set(1, 0.7, 1); b.position.y = 0.22;
       g.add(b);
+    } else if (e.type === 'arrow') {
+      const a = arrowMesh();
+      a.position.z = -0.22;
+      const piv = new THREE.Group(); piv.rotation.x = e.pit || 0; piv.add(a);
+      g.add(piv);
+      g.position.set(e.x, e.y, e.z);
+      g.rotation.set(0, e.rot || 0, 0);
+      e.mesh = g; this.group.add(g);
+      return;
     } else if (e.type === 'drop') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.35), M.drop); b.position.y = 0.11;
       g.add(b);
@@ -137,13 +148,24 @@ export class Entities {
               if (game) game.onContainerChanged(e);
             } else { e.on = false; if (game) game.onContainerChanged(e); }
           }
+          e.cookT = (e.cookT || 0) + dt;
+          if (e.cookT >= 7) {
+            e.cookT = 0;
+            const i = e.inv.s.findIndex((x) => x && ITEMS[x.id].cook);
+            if (i >= 0) {
+              const it = e.inv.s[i], to = ITEMS[it.id].cook;
+              it.n -= 1; if (it.n <= 0) e.inv.s[i] = null;
+              if (e.inv.add(to, 1) > 0) { e.inv.add(it.id, 1); }
+              if (game) game.onContainerChanged(e);
+            }
+          }
           const s = 0.9 + Math.sin(t * 17 + e.id) * 0.08 + Math.sin(t * 29) * 0.05;
           e.fire.scale.set(s, 0.85 + Math.sin(t * 13 + e.id * 3) * 0.15, s);
         }
         e.fire.visible = !!e.on;
-      } else if ((e.type === 'bag' || e.type === 'drop') && e.inv && e.inv.isEmpty()) {
+      } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') && e.inv && e.inv.isEmpty()) {
         this.remove(e);
-      } else if ((e.type === 'bag' || e.type === 'drop') && e.expire && game && game.time.total > e.expire) {
+      } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') && e.expire && game && game.time.total > e.expire) {
         this.remove(e);
       }
     }
@@ -151,14 +173,14 @@ export class Entities {
 
   serialize() {
     return this.list.map((e) => ({
-      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, on: e.on, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }
 
   load(arr) { for (const e of arr || []) this.add(Object.assign({}, e)); }
 
   label(e) {
-    if (e.type === 'drop' && e.inv && e.inv.s[0]) { const it = e.inv.s[0]; return `${ITEMS[it.id].n} x${it.n}`; }
+    if ((e.type === 'drop' || e.type === 'arrow') && e.inv && e.inv.s[0]) { const it = e.inv.s[0]; return `${ITEMS[it.id].n} x${it.n}`; }
     return ENT[e.type].n;
   }
 }

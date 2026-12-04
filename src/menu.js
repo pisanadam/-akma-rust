@@ -192,6 +192,7 @@ export class Menu {
       <p><b>🛠️ İlk adımlar:</b> 1) Kaya ile ağaçlardan odun, kayalardan taş topla. 2) Üretim menüsünden <b>Taş Balta</b> ve <b>Taş Kazma</b> yap — çok daha hızlı toplarlar. 3) Kenevirden kumaş topla, <b>Uyku Tulumu</b> yap. 4) <b>İnşa Planı</b> ve <b>Çekiç</b> üret.</p>
       <p><b>🏗️ İnşa:</b> İnşa Planını eline al, <b>Yapı</b> tuşundan parça seç. Önce <b>Temel</b> koy, temelin üstüne nişan alarak <b>Duvar</b> / <b>Kapı Çerçevesi</b>, duvarların üstüne <b>Tavan</b>, temel üstüne <b>Merdiven</b> koy. Kapı çerçevesine <b>Ahşap Kapı</b> tak. Parçalar <b>Dal</b> olarak kurulur; <b>Çekiç</b> ile vurup Ahşap ve Taşa yükselt.</p>
       <p><b>❤ Hayatta kalma:</b> Açlık ve susuzluk zamanla düşer. Mantar ye, denizde/kıyıda su iç. Bandaj sağlık verir. Ölürsen eşyaların bir çantada kalır; uyku tulumunda veya sahilde yeniden doğarsın.</p>
+      <p><b>🦌 Avcılık:</b> Adada tavuk, geyik, yaban domuzu ve kurt yaşar. Tavuk ve geyik kaçar (eğilirsen fark etmeleri zorlaşır), domuz saldırırsan karşılık verir, kurtlar seni avlar (geceleri daha tehlikeli). <b>Av Yayı</b>: Vur tuşuna basılı tutarak ger, bırakınca at. <b>Tahta Mızrak</b> güçlü yakın dövüş silahıdır. Ölen hayvanın leşine vurarak <b>Çiğ Et</b> ve <b>Deri</b> topla, eti kamp ateşine koyup pişir.</p>
       <p><b>🌙 Gece:</b> Geceler karanlıktır — <b>Meşale</b> tut veya <b>Kamp Ateşi</b> yak.</p>
       <p><b>💾 Kayıt:</b> Oyun her 45 saniyede ve menüye dönerken otomatik kaydedilir.</p>
       </div></div>`;

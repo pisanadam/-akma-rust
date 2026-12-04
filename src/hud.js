@@ -8,6 +8,7 @@ import { sfx } from './audio.js';
 export const HUD_HTML = `
 <div id="look"></div>
 <div id="crosshair"></div>
+<div class="bowbar" id="bowbar"><b></b></div>
 <div id="hint"></div>
 <div id="dmg"></div>
 <div class="mv" data-id="stats" id="stats">
@@ -143,6 +144,11 @@ export class HUD {
     setTimeout(() => n.remove(), 2800);
   }
 
+  hitMarker() {
+    const c = this.$('#crosshair');
+    c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
+  }
+
   flashDamage() {
     const d = this.$('#dmg');
     d.classList.remove('on'); void d.offsetWidth; d.classList.add('on');
@@ -208,6 +214,7 @@ export class HUD {
         const d = ITEMS[it.id];
         const btns = [];
         if (d.food) btns.push(`<button data-a="use">${it.id === 'bandage' ? 'Kullan' : 'Ye'}</button>`);
+        if (this.sel.k === 'p' && this.sel.i >= 6 && (d.tool || d.bow || d.plan || d.hammer || d.deploy || d.food)) btns.push('<button data-a="tohot">Hızlı Çubuğa</button>');
         if (it.n > 1) btns.push('<button data-a="split">Böl</button>');
         if (this.container) btns.push('<button data-a="move">Aktar ⇄</button>');
         btns.push('<button data-a="drop" class="red">At</button>');
@@ -222,7 +229,7 @@ export class HUD {
       let cs = '';
       c.inv.s.forEach((it, i) => { cs += slotHTML(it, selOf('c', i)).replace('class="slot', `data-k="c" data-i="${i}" class="slot`); });
       let extra = '';
-      if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır. Her 3 odun → 1 kömür. (Pişirme ileriki aşamada hayvanlarla gelecek.)</div></div>`;
+      if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır (her 3 odun → 1 kömür). İçine koyduğun 🥩 Çiğ Et, ateş yanarken 🍖 Pişmiş Ete dönüşür.</div></div>`;
       right = `${tabs}<div class="grid c6">${cs}</div>${extra}<div class="ibtns"><button data-a="takeall">Hepsini Al</button></div>`;
     } else {
       const cats = [...new Set(RECIPES.map((r) => r.cat))];
@@ -241,7 +248,7 @@ export class HUD {
         <div class="iname">${ITEMS[r.id].i} ${ITEMS[r.id].n}</div>
         <div class="idesc">${ITEMS[r.id].d || ''}</div>
         <div class="cost">${costText(mulCost, inv)}</div>
-        <div class="muted">Süre: ${r.t * this.craftQty} sn</div>
+        <div class="muted">Süre: ${r.t * this.craftQty} sn${r.out ? ` · ${r.out * this.craftQty} adet` : ''}</div>
         <div class="qty"><button data-a="q-">−</button><b>${this.craftQty}</b><button data-a="q+">+</button></div>
         <button class="craftbtn ${can ? 'green' : 'off'}" data-a="craft">ÜRET</button>
       </div></div>`;
@@ -282,7 +289,11 @@ export class HUD {
     const inv = this.invOf(this.sel.k), it = inv.s[this.sel.i];
     if (!it) return;
     if (a === 'use') { g.consume(inv, this.sel.i); if (!inv.s[this.sel.i]) this.sel = null; }
-    else if (a === 'split') {
+    else if (a === 'tohot' && inv === g.inv) {
+      const e = inv.s.findIndex((x, i) => i < 6 && !x);
+      moveSlot(inv, this.sel.i, inv, e >= 0 ? e : g.active);
+      this.sel = null;
+    } else if (a === 'split') {
       const empty = inv.s.findIndex((x, i) => !x && (inv !== g.inv || i >= 6));
       const e2 = empty >= 0 ? empty : inv.s.findIndex((x) => !x);
       if (e2 >= 0) { const h = Math.floor(it.n / 2); it.n -= h; inv.s[e2] = { id: it.id, n: h }; }

@@ -190,3 +190,6 @@ body.ingame #hud{display:block}
  .mbtns button{padding:10px 14px;font-size:15px}
 }
 @media (max-width:700px){.scols{grid-template-columns:1fr}}
+#crosshair.hit{animation:hitm .35s}
+@keyframes hitm{0%{transform:scale(3.5);background:#ff5a3a}100%{transform:scale(1)}}
+.bowbar{position:absolute;left:50%;top:calc(50% + 40px);width:90px;height:5px;margin-left:-45px;background:rgba(0,0,0,.4);border-radius:3px;overflow:hidden;pointer-events:none!important;display:none}.bowbar b{display:block;height:100%;background:#e8c070}

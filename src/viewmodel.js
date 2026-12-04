@@ -81,6 +81,35 @@ export class ViewModel {
         const p = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.19), M.plan); p.rotation.x = -1.0; p.position.set(-0.08, 0.06, -0.05); g.add(p);
         break;
       }
+      case 'spear': {
+        const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 1.5, 6), M.handle); h.position.y = 0.45; g.add(h);
+        const t = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.18, 5), M.handle); t.position.y = 1.29; g.add(t);
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.08, 6), M.rope); r.position.y = 1.12; g.add(r);
+        g.rotation.x = -1.35; g.position.set(-0.02, 0.05, 0.25);
+        this.cache[id] = g; return g;
+      }
+      case 'bow': {
+        const R = 0.28, A = 0.85;
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(R, 0.014, 5, 14, A * 2).rotateZ(-A).rotateY(Math.PI / 2), M.handle);
+        arc.position.z = R * Math.cos(A);
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.1, 6), M.rope); grip.position.z = arc.position.z - R;
+        const L = R * Math.sin(A);
+        const sm = new THREE.MeshBasicMaterial({ color: '#e8e0c8' });
+        const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1, 3), sm);
+        const s2 = s1.clone();
+        const arrow = new THREE.Group();
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.62, 5).rotateX(Math.PI / 2), M.handle);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.05, 4).rotateX(-Math.PI / 2), M.stone); tip.position.z = -0.33;
+        arrow.add(sh, tip);
+        g.add(arc, grip, s1, s2, arrow);
+        g.userData.bow = { s1, s2, arrow, L, gripZ: grip.position.z };
+        g.rotation.set(0, 0, 0.25); g.position.set(-0.1, 0.12, 0);
+        this.cache[id] = g; return g;
+      }
+      case 'raw_meat': case 'cooked_meat': {
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07, 0), new THREE.MeshLambertMaterial({ color: id === 'raw_meat' ? '#b8403a' : '#7a4524', flatShading: true }));
+        m.scale.set(1.3, 0.8, 1); m.position.set(0, 0.06, 0); g.add(m); break;
+      }
       case 'mushroom': case 'bandage': case 'campfire': case 'box': case 'door': case 'sleepbag': {
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), id === 'mushroom' ? new THREE.MeshLambertMaterial({ color: '#a8432c' }) : id === 'bandage' ? new THREE.MeshLambertMaterial({ color: '#eee' }) : M.handle);
         m.position.set(0, 0.06, 0); g.add(m); break;
@@ -98,6 +127,7 @@ export class ViewModel {
     while (this.holder.children.length) this.holder.remove(this.holder.children[0]);
     const m = id ? this.model(id) : null;
     this.flame = m ? m.userData.flame || null : null;
+    this.bow = m ? m.userData.bow || null : null;
     if (m) this.holder.add(m);
     this.swingT = -1;
     this.equipT = 0;
@@ -125,6 +155,17 @@ export class ViewModel {
     }
     this.hand.rotation.set(rx, ry, 0);
     this.hand.position.set(bx, by + py - eq * 0.3, pz);
+    if (this.bow) {
+      const k = this.drawK || 0;
+      const B = this.bow, pull = 0.06 + k * 0.22;
+      this.root.position.set(0.34 - k * 0.2, -0.36 + k * 0.1, -0.62 + k * 0.05);
+      const len = Math.hypot(B.L, pull);
+      B.s1.scale.y = B.s2.scale.y = len;
+      B.s1.position.set(0, B.L / 2, pull / 2); B.s1.rotation.x = Math.atan2(-pull, B.L);
+      B.s2.position.set(0, -B.L / 2, pull / 2); B.s2.rotation.x = Math.atan2(pull, B.L);
+      B.arrow.visible = k > 0;
+      B.arrow.position.z = pull - 0.31;
+    } else this.root.position.set(0.34, -0.36, -0.62);
     if (this.flame) {
       const s = 0.85 + Math.sin(t * 23) * 0.12 + Math.sin(t * 37) * 0.06;
       this.flame.scale.set(s, 0.8 + Math.sin(t * 19) * 0.2, s);

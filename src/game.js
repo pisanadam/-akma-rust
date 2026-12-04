@@ -6,6 +6,7 @@ import { Entities, ENT } from './entities.js';
 import { ViewModel } from './viewmodel.js';
 import { Inventory, ITEMS, RECIPES } from './items.js';
 import { HUD } from './hud.js';
+import { Animals, Arrows } from './animals.js';
 import { sfx } from './audio.js';
 import { saveWorldData, upsertMeta } from './saves.js';
 
@@ -92,6 +93,9 @@ export class Game {
     this.ents = new Entities(scene);
     this.particles = new Particles(scene);
     this.vm = new ViewModel();
+    this.animals = new Animals(scene, this.world, this.building);
+    this.arrows = new Arrows(scene);
+    this.drawing = false; this.drawT = 0;
 
     this.inv = new Inventory(30, 6);
     this.active = 0;
@@ -203,6 +207,8 @@ export class Game {
   }
 
   // ---------- Yardımcılar ----------
+  isNight() { const h = this.time.day * 24; return h < 5.5 || h >= 20; }
+
   held() { return this.inv.s[this.active]; }
 
   selectSlot(i) {
@@ -217,6 +223,7 @@ export class Game {
       else if (d.hammer) { icon = '🔨'; label = 'Çekiç'; }
       else if (d.deploy) { icon = '📍'; label = 'Yerleştir'; }
       else if (d.food) { icon = '🍴'; label = it.id === 'bandage' ? 'Kullan' : 'Ye'; }
+      else if (d.bow) { icon = '🏹'; label = 'Ger / At'; }
       else if (d.tool) { icon = d.i; label = 'Vur'; }
     }
     this.hud.setAttackIcon(icon, label);
@@ -271,7 +278,8 @@ export class Game {
     if (this.hp >= 100 && it.id === 'bandage') { this.hud.notify('Sağlığın zaten dolu'); return; }
     this.food = Math.min(100, this.food + f.f);
     this.water = Math.min(100, this.water + f.w);
-    this.hp = Math.min(100, this.hp + f.h);
+    this.hp = Math.max(1, Math.min(100, this.hp + f.h));
+    if (f.h < 0) { this.hud.flashDamage(); this.hud.notify('🤢 Çiğ et midene dokundu. Pişirerek ye!', 'warn'); }
     it.n -= 1;
     if (it.n <= 0) inv.s[i] = null;
     sfx('eat');
@@ -298,7 +306,7 @@ export class Game {
     if (!r) return;
     if (!this.inv.has(r.cost, n)) { this.hud.notify('Yetersiz malzeme', 'warn'); sfx('hurt'); return; }
     this.inv.take(r.cost, n);
-    this.craftQueue.push({ id, n, t: r.t, left: r.t });
+    this.craftQueue.push({ id, n, t: r.t, left: r.t, out: r.out || 1 });
     sfx('ui');
     this.onInvChanged();
     this.hud.renderQueue();
@@ -318,7 +326,7 @@ export class Game {
     if (!q) return;
     q.left -= dt;
     if (q.left <= 0) {
-      this.give(q.id, 1);
+      this.give(q.id, q.out || 1);
       sfx('craft');
       q.n -= 1;
       if (q.n <= 0) this.craftQueue.shift(); else q.left = q.t;
@@ -333,6 +341,7 @@ export class Game {
     let best = null;
     const consider = (c) => { if (c && c.t <= maxD && (!best || c.t < best.t)) best = c; };
     if (!opts.noRes) { const r = this.world.rayRes(o, d, maxD); if (r) consider({ kind: 'res', res: r.res, t: r.t }); }
+    if (!opts.noRes) { const an = this.animals.rayCast(o, d, maxD); if (an) consider({ kind: 'animal', a: an.a, t: an.t }); }
     const p = this.building.rayCast(o, d, maxD); if (p) consider({ kind: 'piece', piece: p.piece, t: p.t, n: p.n, point: p.point });
     if (!opts.noEnt) { const e = this.ents.rayCast(o, d, maxD); if (e) consider({ kind: 'ent', ent: e.ent, t: e.t }); }
     const t = this.world.rayTerrain(o, d, maxD);
@@ -353,9 +362,12 @@ export class Game {
         else if (r.kind === 'pile') c = { type: 'res', r, label: 'Topla', icon: '✋' };
         else c = { type: 'info', label: null };
         c.hint = RES_NAMES[r.type] + (r.max > 1 ? ` · ${Math.ceil((r.amt / r.max) * 100)}%` : '');
+      } else if (h.kind === 'animal') {
+        const a = h.a;
+        c = { type: 'info', label: null, hint: a.dead ? `${a.D.n} leşi · vurarak parçala` : `${a.D.n} · ${Math.max(0, Math.ceil((a.hp / a.D.hp) * 100))}%` };
       } else if (h.kind === 'ent') {
         const e = h.ent;
-        if (e.type === 'drop') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
+        if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
         else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
         else c = { type: 'open', e, label: 'Aç', icon: e.type === 'campfire' ? '🔥' : e.type === 'box' ? '📦' : '🎒', hint: ENT[e.type].n };
       } else if (h.kind === 'piece') {
@@ -408,9 +420,16 @@ export class Game {
 
   doHit() {
     const it = this.held();
-    const tool = it && ITEMS[it.id].tool ? ITEMS[it.id].tool : { gather: { tree: 2, ore: 1 } };
-    const h = this.aim(2.8);
+    const tool = it && ITEMS[it.id].tool ? ITEMS[it.id].tool : { gather: { tree: 2, ore: 1, flesh: 0.5 }, dmg: 4 };
+    const h = this.aim(tool.reach || 2.8);
     if (!h) return;
+    if (h.kind === 'animal') {
+      const a = h.a;
+      if (a.dead) { this.animals.harvest(a, tool.gather.flesh || 1, this); this.particles.burst(h.point, '#7a1a12', 8); sfx('flesh'); }
+      else { this.animals.damage(a, tool.dmg || 5, this); this.particles.burst(h.point, '#8a1a12', 10); sfx('flesh'); this.hud.hitMarker(); }
+      this.wearTool();
+      return;
+    }
     if (h.kind === 'res') {
       const r = h.res;
       if (r.kind === 'tree') {
@@ -537,7 +556,7 @@ export class Game {
       this.hud.hammerMenu(h.piece);
     } else if (h.kind === 'ent') {
       const e = h.ent;
-      if (e.type === 'bag' || e.type === 'drop') return;
+      if (e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') return;
       if (e.inv && !e.inv.isEmpty()) { this.hud.notify('Önce içini boşalt', 'warn'); return; }
       this.ents.remove(e);
       this.give(e.type, 1);
@@ -608,6 +627,18 @@ export class Game {
     this.dead = false;
     this.onInvChanged();
     this.controls.reset();
+  }
+
+  // ---------- Yay ----------
+  fireArrow(power) {
+    if (!this.inv.remove('arrow', 1)) return;
+    const o = this.camera.position.clone().addScaledVector(this.lookDir, 0.5);
+    const spread = (1 - power) * 0.03;
+    const dir = this.lookDir.clone().add(new THREE.Vector3((Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread, (Math.random() - 0.5) * spread)).normalize();
+    this.arrows.fire(o, dir.multiplyScalar(18 + 40 * power));
+    sfx('bow');
+    this.wearTool();
+    this.onInvChanged();
   }
 
   // ---------- Fizik ----------
@@ -698,6 +729,7 @@ export class Game {
         if (d && (d.plan || d.deploy)) this.placeAction();
         else if (d && d.hammer) this.hammerAction();
         else if (d && d.food) this.consume(this.inv, this.active);
+        else if (d && d.bow && this.inv.count('arrow') <= 0) this.hud.notify('Okun yok! Üretim → Silahlar → Tahta Ok', 'warn');
         break;
       default:
         if (t.startsWith('slot')) this.selectSlot(Number(t.slice(4)));
@@ -741,6 +773,25 @@ export class Game {
     }
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.doHit(); }
 
+    // Yay: basılı tut = ger, bırak = at
+    const isBow = d && d.bow;
+    if (isBow && !block) {
+      if (c.held.attack) {
+        if (!this.drawing && this.inv.count('arrow') > 0 && this.cool <= 0) { this.drawing = true; this.drawT = 0; sfx('draw'); }
+        else if (this.drawing) this.drawT += dt;
+      } else if (this.drawing) {
+        this.drawing = false;
+        if (this.drawT > 0.12) { this.fireArrow(Math.min(1, this.drawT / 0.8)); this.cool = 0.35; }
+      }
+    } else this.drawing = false;
+    const drawK = this.drawing ? Math.min(1, this.drawT / 0.8) : 0;
+    this.vm.drawK = drawK;
+    const bb = this.hud.$('#bowbar');
+    bb.style.display = this.drawing ? 'block' : 'none';
+    if (this.drawing) bb.firstChild.style.width = drawK * 100 + '%';
+    const fov = this.s.fov - drawK * 14;
+    if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 10); this.camera.updateProjectionMatrix(); }
+
     this.ctxT -= dt;
     if (this.ctxT <= 0 && !this.dead) {
       this.ctxT = 0.12;
@@ -765,6 +816,8 @@ export class Game {
 
     this.world.update(dt, this.time.total, this.pos.x, this.pos.z);
     this.ents.update(dt, this.time.total, this);
+    this.animals.update(dt, this);
+    this.arrows.update(dt, this);
     this.particles.update(dt);
     this.updateCraft(dt);
 

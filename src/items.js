@@ -8,12 +8,18 @@ export const ITEMS = {
   cloth: { n: 'Kumaş', i: '🧶', s: 1000, d: 'Kenevir bitkilerinden toplanır.' },
   charcoal: { n: 'Kömür', i: '⚫', s: 1000, d: 'Kamp ateşinde odun yanınca oluşur.' },
   mushroom: { n: 'Mantar', i: '🍄', s: 10, d: 'Ormanlık alanlarda yetişir. Açlığı biraz giderir.', food: { f: 14, w: 3, h: 3 } },
+  raw_meat: { n: 'Çiğ Et', i: '🥩', s: 20, d: 'Hayvanlardan çıkar. Çiğ yemek midene dokunur — kamp ateşinde pişir.', food: { f: 6, w: 0, h: -5 }, cook: 'cooked_meat' },
+  cooked_meat: { n: 'Pişmiş Et', i: '🍖', s: 20, d: 'Doyurucu ve sağlıklı.', food: { f: 32, w: 2, h: 8 } },
+  leather: { n: 'Deri', i: '🟤', s: 1000, d: 'Hayvan derisi. (Kıyafetler ileriki aşamada)' },
+  arrow: { n: 'Tahta Ok', i: '➶', s: 64, d: 'Av Yayı ile atılır. Yere saplanan oklar geri toplanabilir.' },
   bandage: { n: 'Bandaj', i: '🩹', s: 5, d: 'Sağlığı yeniler.', food: { f: 0, w: 0, h: 18 } },
 
-  rock: { n: 'Kaya', i: '✊', s: 1, d: 'Başlangıç aleti. Ağaç ve kayalara vurabilirsin.', tool: { gather: { tree: 10, ore: 8 }, cd: 0.85 } },
-  torch: { n: 'Meşale', i: '🔥', s: 1, d: 'Karanlıkta etrafı aydınlatır.', tool: { gather: { tree: 3, ore: 2 }, cd: 0.8, light: true } },
-  hatchet: { n: 'Taş Balta', i: '🪓', s: 1, dur: 150, d: 'Ağaç kesmek için.', tool: { gather: { tree: 28, ore: 4 }, cd: 0.75 } },
-  pickaxe: { n: 'Taş Kazma', i: '⛏️', s: 1, dur: 150, d: 'Kayalardan taş ve cevher çıkarmak için.', tool: { gather: { tree: 4, ore: 22 }, cd: 0.9 } },
+  rock: { n: 'Kaya', i: '✊', s: 1, d: 'Başlangıç aleti. Ağaç ve kayalara vurabilirsin.', tool: { gather: { tree: 10, ore: 8, flesh: 1 }, cd: 0.85, dmg: 10 } },
+  torch: { n: 'Meşale', i: '🔥', s: 1, d: 'Karanlıkta etrafı aydınlatır.', tool: { gather: { tree: 3, ore: 2, flesh: 0.7 }, cd: 0.8, dmg: 8, light: true } },
+  hatchet: { n: 'Taş Balta', i: '🪓', s: 1, dur: 150, d: 'Ağaç kesmek için.', tool: { gather: { tree: 28, ore: 4, flesh: 1.5 }, cd: 0.75, dmg: 16 } },
+  pickaxe: { n: 'Taş Kazma', i: '⛏️', s: 1, dur: 150, d: 'Kayalardan taş ve cevher çıkarmak için.', tool: { gather: { tree: 4, ore: 22, flesh: 1 }, cd: 0.9, dmg: 15 } },
+  spear: { n: 'Tahta Mızrak', i: '🔱', s: 1, dur: 120, d: 'Güçlü yakın dövüş silahı. Uzun menzilli.', tool: { gather: { tree: 4, ore: 1, flesh: 1.2 }, cd: 0.95, dmg: 34, reach: 3.4 } },
+  bow: { n: 'Av Yayı', i: '🏹', s: 1, dur: 200, d: 'Vur tuşuna basılı tutarak ger, bırakınca ok fırlat. Tahta Ok gerekir.', bow: true },
   hammer: { n: 'Çekiç', i: '🔨', s: 1, d: 'Yapılara vurarak yükseltme / yıkma menüsünü açar. Eşyaları geri toplar.', hammer: true },
   plan: { n: 'İnşa Planı', i: '📜', s: 1, d: 'Temel, duvar, kapı çerçevesi, tavan ve merdiven inşa eder.', plan: true },
 
@@ -28,6 +34,9 @@ export const RECIPES = [
   { id: 'torch', cost: { wood: 30, cloth: 5 }, t: 2, cat: 'Aletler' },
   { id: 'hatchet', cost: { wood: 200, stone: 100 }, t: 6, cat: 'Aletler' },
   { id: 'pickaxe', cost: { wood: 200, stone: 100 }, t: 6, cat: 'Aletler' },
+  { id: 'spear', cost: { wood: 300 }, t: 5, cat: 'Silahlar' },
+  { id: 'bow', cost: { wood: 200, cloth: 50 }, t: 8, cat: 'Silahlar' },
+  { id: 'arrow', cost: { wood: 25, stone: 10 }, t: 1.5, cat: 'Silahlar', out: 2 },
   { id: 'hammer', cost: { wood: 100 }, t: 3, cat: 'İnşa' },
   { id: 'plan', cost: { wood: 20 }, t: 2, cat: 'İnşa' },
   { id: 'door', cost: { wood: 300 }, t: 6, cat: 'İnşa' },
@@ -62,7 +71,7 @@ export class Inventory {
     const all = [...Array(this.size).keys()];
     if (!this.hotbar) return all;
     const hot = all.slice(0, this.hotbar), main = all.slice(this.hotbar);
-    const toolish = d.tool || d.plan || d.hammer || d.deploy || d.food;
+    const toolish = d.tool || d.bow || d.plan || d.hammer || d.deploy || (d.food && !d.cook);
     return toolish ? hot.concat(main) : main.concat(hot);
   }
   // kalan miktarı döndürür
