@@ -63,7 +63,7 @@ export class Menu {
           <button data-go="howto">❓ Nasıl Oynanır</button>
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.3</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.4</div>
       </div>`;
     this.bind({ cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
   }
@@ -196,6 +196,12 @@ export class Menu {
       <p><b>⚙️ Metal ve ganimet:</b> Yollardaki <b>varilleri</b> kır, <b>erzak sandıklarını</b> aç: hurda ve bileşen (halat, dişli, boru, yay...) çıkar. <b>Fırın</b>da metal cevherini <b>Metal Parçası</b>na erit. <b>Çalışma Tezgâhı</b> kur — yanındayken metal aletler, silahlar, mermi, zırh üretebilirsin.</p>
       <p><b>🔫 Silahlar:</b> Tabanca, pompalı ve tüfek mermi kullanır; Vur'a basılı tut = ateş, <b>Doldur</b> tuşu (veya R) şarjörü doldurur.</p>
       <p><b>🏚️ Yapı bölgeleri:</b> Haritada (🗺️ / M) görünen <b>Terk Edilmiş Kamp</b> ve <b>Eski Radar İstasyonu</b>nda değerli sandıklar ve <b>Geri Dönüştürücü</b> var ama silahlı <b>haydutlar</b> korur. Eğilerek gizlen, siper al, zırh giy.</p>
+      <p><b>🌱 Tarım:</b> Saksı Kutusu kur, elinde tohum tutarak Etkileşim ile ek. Olgunlaşınca hasat et. Kenevir toplarken tohum düşer; mısır ve kabak tohumu varillerden çıkar. Yağmur büyümeyi hızlandırır.</p>
+      <p><b>🛢️ Su:</b> Yağmur Toplayıcı zamanla su şişesi doldurur.</p>
+      <p><b>🗄️ Alet Dolabı:</b> Dolap olmayan yapılar yavaş yavaş çürür. Dolabın içine odun/taş/metal koy; 30m içindeki yapıları korur.</p>
+      <p><b>💣 Patlayıcılar & Baskınlar:</b> Teneke bomba, patlayıcı torba ve plastik patlayıcı yapıları yıkar. Üssün büyüdükçe haydutlar baskın yapar ve duvarlarına patlayıcı koyar — taş/metal duvar ve metal kapı kullan!</p>
+      <p><b>✈️ Yardım Kargosu:</b> Ara sıra gökten paraşütlü sandık düşer, haritada 📦 olarak görünür.</p>
+      <p><b>🐻 Ayı:</b> Çok güçlüdür, uzak dur ya da ok/silahla avla.</p>
       <p><b>🥶 Soğuk:</b> Geceleri, dağlarda ve suda üşürsün. Giysi giy veya ateşin yanında dur, yoksa canın azalır.</p>
       <p><b>🌙 Gece:</b> Geceler karanlıktır — <b>Meşale</b> tut veya <b>Kamp Ateşi</b> yak.</p>
       <p><b>💾 Kayıt:</b> Oyun her 45 saniyede ve menüye dönerken otomatik kaydedilir.</p>

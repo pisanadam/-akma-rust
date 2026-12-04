@@ -12,6 +12,7 @@ import { saveWorldData, upsertMeta } from './saves.js';
 import { rollLoot } from './loot.js';
 import { Monuments, pickMonuments } from './monuments.js';
 import { Weather, Airdrops } from './events.js';
+import { Explosives, Raids } from './explosives.js';
 
 const DAY_LEN = 1500; // saniye (25 dk tam gün)
 const SWIM_Y = -1.35;
@@ -133,6 +134,9 @@ export class Game {
     if (data) this.load(data);
     else this.newPlayer();
     this.airdrops = new Airdrops(this);
+    this.explosives = new Explosives(this);
+    this.raids = new Raids(this);
+    if (data && data.nextRaid) this.raids.next = data.nextRaid;
     if (data && data.weather) { this.weather.set(data.weather); this.airdrops.next = data.nextDrop || this.airdrops.next; }
     for (const m of this.monuments.list) {
       const x = m.x + m.recycler[0], z = m.z + m.recycler[1];
@@ -171,7 +175,7 @@ export class Game {
       ents: this.ents.serialize(),
       queue: this.craftQueue,
       buildType: this.buildType,
-      weather: this.weather.state, nextDrop: this.airdrops.next,
+      weather: this.weather.state, nextDrop: this.airdrops.next, nextRaid: this.raids.next,
     };
   }
 
@@ -276,6 +280,7 @@ export class Game {
       else if (d.food) { icon = '🍴'; label = it.id === 'bandage' ? 'Kullan' : 'Ye'; }
       else if (d.bow) { icon = '🏹'; label = 'Ger / At'; }
       else if (d.gun) { icon = '🔫'; label = 'Ateş'; }
+      else if (d.throw) { icon = d.i; label = 'At'; }
       else if (d.tool) { icon = d.i; label = 'Vur'; }
     }
     this.hud.setAttackIcon(icon, label);
@@ -739,6 +744,14 @@ export class Game {
     }
   }
 
+  breakBarrel(r) {
+    if (!r.alive) return;
+    this.world.deplete(r, this.time.total);
+    this.particles.burst(new THREE.Vector3(r.x, r.y + 0.5, r.z), '#2f5a7a', 18);
+    const e = this.ents.add({ type: 'bag', x: r.x, y: r.y, z: r.z, rot: 0, expire: this.time.total + 600 });
+    for (const [id, n] of rollLoot('barrel')) e.inv.add(id, n);
+  }
+
   toggleFire(e) {
     if (!e.on && e.inv.count('wood') <= 0) { this.hud.notify('Yakmak için içine odun koy', 'warn'); return; }
     e.on = !e.on;
@@ -974,6 +987,14 @@ export class Game {
         if (this.drawT > 0.12) { this.fireArrow(Math.min(1, this.drawT / 0.8)); this.cool = 0.35; }
       }
     } else this.drawing = false;
+    if (d && d.throw && !block && c.held.attack && this.cool <= 0) {
+      this.cool = 1.0;
+      const v = this.lookDir.clone().multiplyScalar(13).add(new THREE.Vector3(0, 3, 0));
+      this.explosives.throw(this.camera.position.clone().addScaledVector(this.lookDir, 0.6), v, it.id);
+      it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
+      this.vm.swing(0.5);
+      this.onInvChanged();
+    }
     const isGun = d && d.gun;
     if (isGun) {
       if (it.ammo == null) it.ammo = 0;
@@ -1030,6 +1051,8 @@ export class Game {
     this.monuments.update(dt);
     this.weather.update(dt, this);
     this.airdrops.update(dt);
+    this.explosives.update(dt);
+    this.raids.update(dt);
     for (const tr of this.tracers.slice()) { tr.t -= dt; if (tr.t <= 0) { this.scene.remove(tr.l); tr.l.geometry.dispose(); this.tracers.splice(this.tracers.indexOf(tr), 1); } }
     if (!this._monNote) { const m = this.monuments.list.find((mm) => Math.hypot(mm.x - this.pos.x, mm.z - this.pos.z) < mm.R + 25); if (m) { this._monNote = 30; this.hud.notify(`⚠️ ${m.n} — haydutlara dikkat!`, 'warn'); } } else this._monNote = Math.max(0, this._monNote - dt) || 0;
     this.arrows.update(dt, this);

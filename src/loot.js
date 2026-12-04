@@ -11,7 +11,7 @@ const CRATE = [
   [2, 'water_bottle', 1, 1], [1.5, 'gears', 1, 2], [1.5, 'pipe', 1, 2], [1.2, 'spring', 1, 1], [1.2, 'sewing', 1, 2],
   [1, 'blade', 1, 1], [1, 'rope', 1, 2], [0.8, 'seed_corn', 3, 6], [0.6, 'seed_pumpkin', 2, 4], [1, 'tarp', 1, 1], [0.8, 'gunpowder', 10, 30], [0.6, 'medkit', 1, 1],
   [0.5, 'hatchet_metal', 1, 1], [0.5, 'pickaxe_metal', 1, 1], [0.6, 'bow', 1, 1], [0.5, 'machete', 1, 1],
-  [0.5, 'hide_vest', 1, 1], [0.4, 'metal_mask', 1, 1], [0.35, 'pistol', 1, 1], [0.8, 'ammo_pistol', 6, 16], [0.2, 'shotgun', 1, 1], [0.5, 'ammo_shell', 4, 8], [0.12, 'rifle', 1, 1], [0.4, 'ammo_rifle', 3, 8],
+  [0.5, 'hide_vest', 1, 1], [0.4, 'metal_mask', 1, 1], [0.35, 'pistol', 1, 1], [0.8, 'ammo_pistol', 6, 16], [0.2, 'shotgun', 1, 1], [0.5, 'ammo_shell', 4, 8], [0.12, 'rifle', 1, 1], [0.3, 'bomb_can', 1, 2], [0.1, 'satchel', 1, 1], [0.03, 'c4', 1, 1], [0.4, 'ammo_rifle', 3, 8],
 ];
 const BANDIT = [
   [3, 'ammo_pistol', 4, 10], [3, 'scrap', 5, 10], [2, 'metal_frag', 15, 30], [2, 'can_beans', 1, 1], [2, 'bandage', 1, 2],

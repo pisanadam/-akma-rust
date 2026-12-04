@@ -142,6 +142,16 @@ export class Animals {
     spot.alive = an;
   }
 
+  spawnRaider(x, z, home) {
+    const D = ANIMALS.bandit, m = buildModel('bandit');
+    const h = this.world.heightAt(x, z);
+    const an = { type: 'bandit', D, x, y: h, z, yaw: 0, hp: D.hp, state: 'wander', t: 0, tx: home.x, tz: home.z, speed: 0, phase: 0, atk: 1, hurt: 0, aggro: 0, dead: false, deadT: 0, home, raider: true, ...m };
+    an.g.position.set(x, h, z);
+    this.scene.add(an.g);
+    this.list.push(an);
+    return an;
+  }
+
   los(game, ax, ay, az, bx, by, bz) {
     const d = new THREE.Vector3(bx - ax, by - ay, bz - az), L = d.length();
     d.divideScalar(L);
@@ -183,14 +193,14 @@ export class Animals {
       if (a.lastSeen > 0 && !game.dead) { tx = P.x; tz = P.z; speed = a.D.walk * 1.5; }
       else {
         a.state = 'wander';
-        if (a.t <= 0) {
-          a.t = 4 + Math.random() * 6;
-          const ang = Math.random() * 6.28, r = Math.random() * home.R * 0.6;
+        if (a.t <= 0 || (home.raid && hd > 24 && a.state !== 'wander')) {
+          a.t = home.raid ? 2 + Math.random() * 3 : 4 + Math.random() * 6;
+          const ang = Math.random() * 6.28, r = Math.random() * home.R * (home.raid ? 0.35 : 0.6);
           a.tx = home.x + Math.cos(ang) * r; a.tz = home.z + Math.sin(ang) * r;
           if (Math.random() < 0.4) { a.tx = a.x; a.tz = a.z; }
         }
         tx = a.tx; tz = a.tz;
-        speed = Math.hypot(tx - a.x, tz - a.z) > 0.6 ? a.D.walk : 0;
+        speed = Math.hypot(tx - a.x, tz - a.z) > 0.6 ? (home.raid && hd > 20 ? a.D.run * 0.8 : a.D.walk) : 0;
       }
     }
     return { tx, tz, speed, faceFixed: a.see };
@@ -292,7 +302,7 @@ export class Animals {
         continue;
       }
       const dx = P.x - a.x, dz = P.z - a.z, dist = Math.hypot(dx, dz);
-      if (dist > 140) continue;
+      if (dist > 140 && !a.raider) continue;
       a.t -= dt; a.hurt -= dt; a.aggro -= dt; a.atk -= dt;
       const pAlive = !game.dead;
       let want = 'wander';
