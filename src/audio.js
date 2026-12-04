@@ -1,6 +1,7 @@
 // Basit sentez ses efektleri (dosya gerektirmez)
 let ctx = null;
 let vol = 0.7;
+let mul = 1;
 let noiseBuf = null;
 
 export function initAudio() {
@@ -21,7 +22,7 @@ function noise(dur, type, freq, gain, q = 1) {
   const t = ctx.currentTime;
   const src = ctx.createBufferSource(); src.buffer = noiseBuf;
   const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-  const g = ctx.createGain(); g.gain.setValueAtTime(gain * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(gain * vol * mul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   src.connect(f); f.connect(g); g.connect(ctx.destination);
   src.start(t); src.stop(t + dur);
 }
@@ -30,13 +31,14 @@ function tone(type, f0, f1, dur, gain, delay = 0) {
   const t = ctx.currentTime + delay;
   const o = ctx.createOscillator(); o.type = type;
   o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  const g = ctx.createGain(); g.gain.setValueAtTime(gain * vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  const g = ctx.createGain(); g.gain.setValueAtTime(gain * vol * mul, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g); g.connect(ctx.destination);
   o.start(t); o.stop(t + dur + 0.02);
 }
 
-export function sfx(name) {
-  if (!ctx || vol <= 0) return;
+export function sfx(name, m = 1) {
+  if (!ctx || vol <= 0 || m < 0.02) return;
+  mul = m;
   switch (name) {
     case 'wood': noise(0.14, 'lowpass', 700, 0.9); tone('sine', 140, 70, 0.12, 0.6); break;
     case 'stone': noise(0.1, 'highpass', 1800, 0.7); tone('triangle', 900, 500, 0.06, 0.25); break;

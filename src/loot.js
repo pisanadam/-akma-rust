@@ -13,7 +13,18 @@ const CRATE = [
   [0.5, 'hatchet_metal', 1, 1], [0.5, 'pickaxe_metal', 1, 1], [0.6, 'bow', 1, 1], [0.5, 'machete', 1, 1],
   [0.5, 'hide_vest', 1, 1], [0.4, 'metal_mask', 1, 1], [0.35, 'pistol', 1, 1], [0.8, 'ammo_pistol', 6, 16], [0.2, 'shotgun', 1, 1], [0.5, 'ammo_shell', 4, 8], [0.12, 'rifle', 1, 1], [0.4, 'ammo_rifle', 3, 8],
 ];
-export const LOOT = { barrel: [BARREL, 2, 3], crate: [CRATE, 2, 4], elite: [CRATE, 4, 6] };
+const BANDIT = [
+  [3, 'ammo_pistol', 4, 10], [3, 'scrap', 5, 10], [2, 'metal_frag', 15, 30], [2, 'can_beans', 1, 1], [2, 'bandage', 1, 2],
+  [1.5, 'cloth', 10, 20], [0.5, 'medkit', 1, 1], [0.3, 'pistol', 1, 1], [0.6, 'ammo_shell', 2, 6], [0.5, 'water_bottle', 1, 1],
+];
+export const RECYCLE = {
+  rope: { cloth: 15 }, tarp: { cloth: 50 }, gears: { scrap: 10, metal_frag: 13 }, blade: { scrap: 2, metal_frag: 15 },
+  pipe: { scrap: 5, metal_frag: 5 }, spring: { scrap: 10, metal_frag: 10 }, sewing: { cloth: 10, rope: 1 },
+  hatchet_metal: { metal_frag: 35 }, pickaxe_metal: { metal_frag: 60 }, machete: { metal_frag: 25, scrap: 2 },
+  pistol: { metal_frag: 35, pipe: 1 }, shotgun: { metal_frag: 50, pipe: 1 }, rifle: { metal_frag: 75, gears: 1 },
+  metal_mask: { metal_frag: 30 }, metal_plate: { metal_frag: 75 }, door_metal: { metal_frag: 75 },
+};
+export const LOOT = { bandit: [BANDIT, 2, 3], barrel: [BARREL, 2, 3], crate: [CRATE, 2, 4], elite: [CRATE, 4, 6] };
 
 export function rollLoot(kind) {
   const [table, a, b] = LOOT[kind];

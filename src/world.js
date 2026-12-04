@@ -250,7 +250,7 @@ export class World {
   }
 
   // ---- Kaynaklar ----
-  genResources() {
+  genResources(extra) {
     const rng = mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
     const A = this.size * this.size, dens = this.cfg.density || 1;
     const forest = (x, z) => this.n3.fbm(x * 0.012, z * 0.012, 3);
@@ -276,6 +276,7 @@ export class World {
     place('sulfurpile', (A / 7000) * dens, (x, z, y, sl) => (y > 1 && sl < 0.8 ? 1 : 0));
     place('barrel', (A / 2200) * dens, (x, z, y, sl) => (y > 1 && y < 30 && sl < 0.4 ? 1 : 0));
     place('crate', (A / 5500) * dens, (x, z, y, sl) => (y > 1 && y < 30 && sl < 0.3 ? 1 : 0));
+    if (extra) extra(this);
     this.buildInstances();
   }
 
@@ -450,14 +451,14 @@ export class World {
   // ---- Kayıt ----
   serialize() {
     const out = [];
-    for (const r of this.res) if (!r.alive || r.amt < r.max) out.push([r.id, r.amt, Math.round(r.respawn)]);
+    for (const r of this.res) if (!r.gone && (!r.alive || r.amt < r.max)) out.push([r.id, r.amt, Math.round(r.respawn)]);
     return out;
   }
 
   load(arr) {
     for (const [id, amt, resp] of arr || []) {
       const r = this.res[id];
-      if (!r) continue;
+      if (!r || r.gone) continue;
       r.amt = amt; r.respawn = resp;
       if (amt <= 0) { r.alive = false; this.dead.add(r); r.im.setMatrixAt(r.ii, ZERO); r.im.instanceMatrix.needsUpdate = true; }
     }

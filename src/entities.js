@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Inventory, ITEMS } from './items.js';
 import { boxTexture } from './textures.js';
 import { arrowMesh } from './animals.js';
+import { RECYCLE } from './loot.js';
 
 export const ENT = {
   campfire: { n: 'Kamp Ateşi', slots: 6, r: 0.75 },
@@ -15,6 +16,7 @@ export const ENT = {
   workbench: { n: 'Çalışma Tezgâhı', slots: 0, r: 1.0 },
   box_large: { n: 'Büyük Sandık', slots: 30, r: 0.8 },
   crate: { n: 'Erzak Sandığı', slots: 8, r: 0.7 },
+  recycler: { n: 'Geri Dönüştürücü', slots: 12, r: 1.1 },
 };
 
 export class Entities {
@@ -36,6 +38,7 @@ export class Entities {
       sack: new THREE.MeshLambertMaterial({ color: '#5b4632', flatShading: true }),
       drop: new THREE.MeshLambertMaterial({ color: '#a08050' }),
       metal: new THREE.MeshLambertMaterial({ color: '#6d6a66', flatShading: true }),
+      recy: new THREE.MeshLambertMaterial({ color: '#5f7a3a', flatShading: true }),
     };
   }
 
@@ -77,6 +80,13 @@ export class Entities {
       const glow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.05), M.fire); glow.position.set(0, 0.35, 0.6);
       g.add(body, top, mouth, glow);
       e.fire = glow;
+    } else if (e.type === 'recycler') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 1.1), M.recy); b.position.y = 0.65; b.castShadow = true;
+      const hop = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.4, 0.8), M.metal); hop.position.y = 1.5;
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), M.fire); lamp.position.set(0.6, 1.4, 0.4);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.9), M.ash); belt.position.set(-0.6, 0.5, 0.6);
+      g.add(b, hop, lamp, belt);
+      e.fire = lamp;
     } else if (e.type === 'workbench') {
       const t = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.8), M.log); t.position.y = 0.85; t.castShadow = true;
       g.add(t);
@@ -151,7 +161,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
+    const S = { recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
     for (const e of this.list) {
       const s = S[e.type];
       if (!s) continue;
@@ -162,6 +172,24 @@ export class Entities {
 
   update(dt, t, game) {
     for (const e of this.list.slice()) {
+      if (e.type === 'recycler') {
+        if (e.on) {
+          e.burn = (e.burn || 0) + dt;
+          if (e.burn >= 2) {
+            e.burn = 0;
+            const i = e.inv.s.findIndex((x) => x && RECYCLE[x.id]);
+            if (i < 0) e.on = false;
+            else {
+              const it = e.inv.s[i];
+              it.n -= 1; if (it.n <= 0) e.inv.s[i] = null;
+              for (const k in RECYCLE[it.id]) e.inv.add(k, RECYCLE[it.id][k]);
+            }
+            if (game) game.onContainerChanged(e);
+          }
+        }
+        e.fire.visible = !!e.on;
+        continue;
+      }
       if (e.type === 'furnace') {
         if (e.on) {
           e.burn = (e.burn || 0) + dt;
@@ -218,7 +246,7 @@ export class Entities {
   }
 
   serialize() {
-    return this.list.map((e) => ({
+    return this.list.filter((e) => !e.mon).map((e) => ({
       id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }

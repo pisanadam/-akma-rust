@@ -10,6 +10,7 @@ import { Animals, Arrows } from './animals.js';
 import { sfx } from './audio.js';
 import { saveWorldData, upsertMeta } from './saves.js';
 import { rollLoot } from './loot.js';
+import { Monuments, pickMonuments } from './monuments.js';
 
 const DAY_LEN = 1500; // saniye (25 dk tam gün)
 const SWIM_Y = -1.35;
@@ -90,12 +91,15 @@ export class Game {
 
     this.world = new World(scene, { seed: meta.seed, size: meta.size, density: meta.density });
     this.world.buildTerrain();
-    this.world.genResources();
+    this.monuments = new Monuments(scene, this.world, pickMonuments(this.world));
+    this.world.genResources((w) => this.monuments.addLoot(w));
+    this.monuments.build(this);
     this.building = new Building(scene);
     this.ents = new Entities(scene);
     this.particles = new Particles(scene);
     this.vm = new ViewModel();
     this.animals = new Animals(scene, this.world, this.building);
+    this.tracers = [];
     this.arrows = new Arrows(scene);
     this.drawing = false; this.drawT = 0;
 
@@ -126,6 +130,10 @@ export class Game {
 
     if (data) this.load(data);
     else this.newPlayer();
+    for (const m of this.monuments.list) {
+      const x = m.x + m.recycler[0], z = m.z + m.recycler[1];
+      this.ents.add({ type: 'recycler', x, y: m.type === 'radar' ? m.y : this.world.heightAt(x, z), z, rot: 0, mon: true });
+    }
 
     this.hud = new HUD(this, document.getElementById('hud'), this.s);
     this.controls.attach(document.getElementById('hud'), this.renderer.domElement);
@@ -235,6 +243,15 @@ export class Game {
   nearWorkbench() { return this.ents.list.some((e) => e.type === 'workbench' && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 4 && Math.abs(e.y - this.pos.y) < 3); }
 
   armor() { let p = 0, w = 0; for (const it of this.wear.s) if (it) { p += ITEMS[it.id].wear.prot; w += ITEMS[it.id].wear.warm; } return { prot: Math.min(0.7, p), warm: w }; }
+
+  inMonument(x, z) { return this.monuments.list.some((m) => Math.hypot(m.x - x, m.z - z) < m.R + 6); }
+
+  tracer(a, b) {
+    const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+    const l = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.9 }));
+    this.scene.add(l);
+    this.tracers.push({ l, t: 0.08 });
+  }
 
   isNight() { const h = this.time.day * 24; return h < 5.5 || h >= 20; }
 
@@ -382,6 +399,7 @@ export class Game {
     if (!opts.noRes) { const an = this.animals.rayCast(o, d, maxD); if (an) consider({ kind: 'animal', a: an.a, t: an.t }); }
     const p = this.building.rayCast(o, d, maxD); if (p) consider({ kind: 'piece', piece: p.piece, t: p.t, n: p.n, point: p.point });
     if (!opts.noEnt) { const e = this.ents.rayCast(o, d, maxD); if (e) consider({ kind: 'ent', ent: e.ent, t: e.t }); }
+    const mh = this.monuments.rayCast(o, d, maxD); if (mh) consider({ kind: 'mon', t: mh.t, n: mh.n, point: mh.point });
     const t = this.world.rayTerrain(o, d, maxD);
     if (t) consider({ kind: 'terrain', t: t.t });
     if (best && !best.point) best.point = new THREE.Vector3(o.x + d.x * best.t, o.y + d.y * best.t, o.z + d.z * best.t);
@@ -403,7 +421,7 @@ export class Game {
         c.hint = RES_NAMES[r.type] + (r.max > 1 ? ` · ${Math.ceil((r.amt / r.max) * 100)}%` : '');
       } else if (h.kind === 'animal') {
         const a = h.a;
-        c = { type: 'info', label: null, hint: a.dead ? `${a.D.n} leşi · vurarak parçala` : `${a.D.n} · ${Math.max(0, Math.ceil((a.hp / a.D.hp) * 100))}%` };
+        c = { type: 'info', label: null, hint: a.dead ? (a.type === 'bandit' ? 'Haydut' : `${a.D.n} leşi · vurarak parçala`) : `${a.D.n} · ${Math.max(0, Math.ceil((a.hp / a.D.hp) * 100))}%` };
       } else if (h.kind === 'ent') {
         const e = h.ent;
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
@@ -446,7 +464,7 @@ export class Game {
       const r = c.r;
       if (!r.cont) {
         r.cont = { type: 'crate', inv: new Inventory(8), x: r.x, y: r.y, z: r.z, ephemeral: true, res: r };
-        for (const [id, n] of rollLoot(Math.random() < 0.1 ? 'elite' : 'crate')) r.cont.inv.add(id, n);
+        for (const [id, n] of rollLoot(r.elite || Math.random() < 0.08 ? 'elite' : 'crate')) r.cont.inv.add(id, n);
       }
       this.controls.exitLock();
       this.hud.open('cont', r.cont);
@@ -474,6 +492,7 @@ export class Game {
     if (!h) return;
     if (h.kind === 'animal') {
       const a = h.a;
+      if (a.dead && a.type === 'bandit') return;
       if (a.dead) { this.animals.harvest(a, tool.gather.flesh || 1, this); this.particles.burst(h.point, '#7a1a12', 8); sfx('flesh'); }
       else { this.animals.damage(a, tool.dmg || 5, this); this.particles.burst(h.point, '#8a1a12', 10); sfx('flesh'); this.hud.hitMarker(); }
       this.wearTool();
@@ -524,7 +543,7 @@ export class Game {
         this.ctx = { type: 'res', r, label: 'x' };
         this.doUse();
       }
-    } else if (h.kind === 'piece' || h.kind === 'ent') {
+    } else if (h.kind === 'piece' || h.kind === 'ent' || h.kind === 'mon') {
       sfx('thud');
       this.particles.burst(h.point, '#9a8a70', 4);
     } else if (h.kind === 'terrain') {
@@ -553,6 +572,7 @@ export class Game {
       const h = this.aim(type === 'door' ? 4 : 7, { noRes: false, noEnt: true });
       const hit = h && (h.kind === 'piece' || h.kind === 'terrain') ? { piece: h.piece, n: h.n, point: h.point } : null;
       const pl = hit ? this.building.computePlacement(type, hit, this.lookDir, this.pos, this.world, (x, z, r) => this.resBlock(x, z, r)) : null;
+      if (pl && pl.ok && type !== 'door' && this.inMonument(pl.p.x, pl.p.z)) { pl.ok = false; pl.reason = 'Yapı bölgesine inşa edilemez'; }
       this.placement = pl ? { kind: 'piece', pl } : null;
       this.building.showGhost(pl);
       if (pl && !pl.ok) this.hud.setHint(pl.reason);
@@ -570,6 +590,7 @@ export class Game {
     else if (pt.y < -0.2) reason = 'Su içine konamaz';
     else if (this.ents.list.some((e) => Math.hypot(e.x - pt.x, e.z - pt.z) < 0.9 && Math.abs(e.y - pt.y) < 1)) reason = 'Çok yakın';
     else if (this.resBlock(pt.x, pt.z, 0.4)) reason = 'Engel var';
+    else if (this.inMonument(pt.x, pt.z)) reason = 'Yapı bölgesine konamaz';
     const rot = this.yaw;
     this.dGhost.scale.set(size[0], size[1], size[2]);
     this.dGhost.position.set(pt.x, pt.y + size[1] / 2, pt.z);
@@ -774,6 +795,7 @@ export class Game {
     const boxes = [];
     this.building.boxesNear(P.x, P.z, 3, (b) => boxes.push(b));
     this.ents.boxesNear(P.x, P.z, (b) => boxes.push(b));
+    this.monuments.boxesNear(P.x, P.z, 3, (b) => boxes.push(b));
 
     P.x += V.x * dt; this.resolve(boxes, 'x', R, H, STEP);
     P.z += V.z * dt; this.resolve(boxes, 'z', R, H, STEP);
@@ -936,6 +958,9 @@ export class Game {
     this.world.update(dt, this.time.total, this.pos.x, this.pos.z);
     this.ents.update(dt, this.time.total, this);
     this.animals.update(dt, this);
+    this.monuments.update(dt);
+    for (const tr of this.tracers.slice()) { tr.t -= dt; if (tr.t <= 0) { this.scene.remove(tr.l); tr.l.geometry.dispose(); this.tracers.splice(this.tracers.indexOf(tr), 1); } }
+    if (!this._monNote) { const m = this.monuments.list.find((mm) => Math.hypot(mm.x - this.pos.x, mm.z - this.pos.z) < mm.R + 25); if (m) { this._monNote = 30; this.hud.notify(`⚠️ ${m.n} — haydutlara dikkat!`, 'warn'); } } else this._monNote = Math.max(0, this._monNote - dt) || 0;
     this.arrows.update(dt, this);
     this.particles.update(dt);
     this.updateCraft(dt);

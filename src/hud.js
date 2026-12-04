@@ -191,7 +191,7 @@ export class HUD {
       if (e.type === 'sleepbag') c.fillText('🛏️', X(e.x), Z(e.z));
       if (e.type === 'bag') c.fillText('🎒', X(e.x), Z(e.z));
     }
-    for (const m of g.monuments || []) { c.fillText('🏚️', X(m.x), Z(m.z)); c.fillStyle = '#fff'; c.fillText(m.n, X(m.x), Z(m.z) + 16 * devicePixelRatio); }
+    for (const m of g.monuments ? g.monuments.list : []) { c.fillText('🏚️', X(m.x), Z(m.z)); c.fillStyle = '#fff'; c.fillText(m.n, X(m.x), Z(m.z) + 16 * devicePixelRatio); }
     c.save(); c.translate(X(g.pos.x), Z(g.pos.z)); c.rotate(-g.yaw);
     const s = 9 * devicePixelRatio;
     c.fillStyle = '#ff5a3a'; c.strokeStyle = '#000'; c.lineWidth = 2;
@@ -270,6 +270,7 @@ export class HUD {
       let cs = '';
       c.inv.s.forEach((it, i) => { cs += slotHTML(it, selOf('c', i)).replace('class="slot', `data-k="c" data-i="${i}" class="slot`); });
       let extra = '';
+      if (c.type === 'recycler') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Durdur' : '▶ Çalıştır'}</button><div class="muted">Bileşenleri (halat, branda, dişli, bıçak, boru, yay, dikiş seti) ve metal eşyaları hurda, metal ve kumaşa dönüştürür.</div></div>`;
       if (c.type === 'furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🟫 Metal Cevheri → 🔩 Metal Parçası, 🟨 Sülfür Cevheri → 🧂 Sülfür olarak erir. Odun kömüre dönüşür.</div></div>`;
       if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır (her 3 odun → 1 kömür). İçine koyduğun 🥩 Çiğ Et, ateş yanarken 🍖 Pişmiş Ete dönüşür.</div></div>`;
       right = `${tabs}<div class="grid c6">${cs}</div>${extra}<div class="ibtns"><button data-a="takeall">Hepsini Al</button></div>`;
