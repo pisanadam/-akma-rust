@@ -13,6 +13,7 @@ import { rollLoot } from './loot.js';
 import { Monuments, pickMonuments } from './monuments.js';
 import { Weather, Airdrops } from './events.js';
 import { Explosives, Raids } from './explosives.js';
+import { Fishing } from './fishing.js';
 
 const DAY_LEN = 1500; // saniye (25 dk tam gün)
 const SWIM_Y = -1.35;
@@ -136,11 +137,12 @@ export class Game {
     this.airdrops = new Airdrops(this);
     this.explosives = new Explosives(this);
     this.raids = new Raids(this);
+    this.fishing = new Fishing(this);
     if (data && data.nextRaid) this.raids.next = data.nextRaid;
     if (data && data.weather) { this.weather.set(data.weather); this.airdrops.next = data.nextDrop || this.airdrops.next; }
     for (const m of this.monuments.list) {
       const x = m.x + m.recycler[0], z = m.z + m.recycler[1];
-      this.ents.add({ type: 'recycler', x, y: m.type === 'radar' ? m.y : this.world.heightAt(x, z), z, rot: 0, mon: true });
+      this.ents.add({ type: 'recycler', x, y: m.type !== 'camp' ? Math.max(m.y, this.world.heightAt(x, z)) : this.world.heightAt(x, z), z, rot: 0, mon: true });
     }
 
     this.hud = new HUD(this, document.getElementById('hud'), this.s);
@@ -281,6 +283,7 @@ export class Game {
       else if (d.bow) { icon = '🏹'; label = 'Ger / At'; }
       else if (d.gun) { icon = '🔫'; label = 'Ateş'; }
       else if (d.throw) { icon = d.i; label = 'At'; }
+      else if (d.rod) { icon = '🎣'; label = 'At / Çek'; }
       else if (d.tool) { icon = d.i; label = 'Vur'; }
     }
     this.hud.setAttackIcon(icon, label);
@@ -1005,6 +1008,7 @@ export class Game {
       case 'attack':
         if (d && (d.plan || d.deploy)) this.placeAction();
         else if (d && d.hammer) this.hammerAction();
+        else if (d && d.rod) this.fishing.action();
         else if (d && d.food) this.consume(this.inv, this.active);
         else if (d && d.bow && this.inv.count('arrow') <= 0) this.hud.notify('Okun yok! Üretim → Silahlar → Tahta Ok', 'warn');
         break;
@@ -1127,6 +1131,7 @@ export class Game {
     this.airdrops.update(dt);
     this.explosives.update(dt);
     this.raids.update(dt);
+    this.fishing.update(dt);
     for (const tr of this.tracers.slice()) { tr.t -= dt; if (tr.t <= 0) { this.scene.remove(tr.l); tr.l.geometry.dispose(); this.tracers.splice(this.tracers.indexOf(tr), 1); } }
     if (!this._monNote) { const m = this.monuments.list.find((mm) => Math.hypot(mm.x - this.pos.x, mm.z - this.pos.z) < mm.R + 25); if (m) { this._monNote = 30; this.hud.notify(`⚠️ ${m.n} — haydutlara dikkat!`, 'warn'); } } else this._monNote = Math.max(0, this._monNote - dt) || 0;
     this.arrows.update(dt, this);

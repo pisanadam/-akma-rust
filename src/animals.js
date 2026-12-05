@@ -134,7 +134,7 @@ export class Animals {
 
   spawnBandit(mon, spot) {
     const D = ANIMALS.bandit, m = buildModel('bandit');
-    const x = mon.x + spot.x, z = mon.z + spot.z, h = Math.max(this.world.heightAt(x, z), mon.type === 'radar' ? mon.y : -99);
+    const x = mon.x + spot.x, z = mon.z + spot.z, h = Math.max(this.world.heightAt(x, z), mon.type !== 'camp' ? mon.y : -99);
     const an = { type: 'bandit', D, x, y: h, z, yaw: Math.random() * 6.28, hp: D.hp, state: 'wander', t: 0, tx: x, tz: z, speed: 0, phase: 0, atk: 1, hurt: 0, aggro: 0, dead: false, deadT: 0, home: mon, spot, ...m };
     an.g.position.set(x, h, z);
     this.scene.add(an.g);

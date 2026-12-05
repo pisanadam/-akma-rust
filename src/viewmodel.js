@@ -81,6 +81,11 @@ export class ViewModel {
         const p = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.19), M.plan); p.rotation.x = -1.0; p.position.set(-0.08, 0.06, -0.05); g.add(p);
         break;
       }
+      case 'fishing_rod': {
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.016, 0.75, 5), M.handle); r.position.set(0.04, 0.3, 0); r.rotation.z = -0.35; r.rotation.x = -0.2; g.add(r);
+        const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 8), M.metal || M.handle); reel.rotation.z = Math.PI / 2; reel.position.set(0.03, 0.05, 0); g.add(reel);
+        break;
+      }
       case 'spear': {
         const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 1.5, 6), M.handle); h.position.y = 0.45; g.add(h);
         const t = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.18, 5), M.handle); t.position.y = 1.29; g.add(t);
