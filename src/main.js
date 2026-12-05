@@ -33,7 +33,7 @@ class App {
   }
 
   resize() {
-    const pr = Math.max(0.35, Math.min(2.5, Math.min(window.devicePixelRatio || 1, 2) * this.settings.renderScale));
+    const pr = Math.max(0.3, Math.min(2.5, Math.min(window.devicePixelRatio || 1, 2) * this.settings.renderScale * (this.dyn || 1)));
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     if (this.game) { this.game.camera.aspect = innerWidth / innerHeight; this.game.camera.updateProjectionMatrix(); }
@@ -120,8 +120,22 @@ class App {
 
   loop(t) {
     requestAnimationFrame((tt) => this.loop(tt));
+    const cap = this.settings.fpsCap;
+    if (cap && t - this.last < 1000 / cap - 2) return;
     const dt = Math.min(0.05, Math.max(0.001, (t - this.last) / 1000));
     this.last = t;
+    // Otomatik çözünürlük: FPS düşükse çözünürlüğü azalt, yüksekse geri artır
+    if (this.game && this.settings.autoRes && !this.game.paused) {
+      this.fpsAcc = (this.fpsAcc || 0) + dt; this.fpsN = (this.fpsN || 0) + 1;
+      if (this.fpsAcc >= 2.5) {
+        const fps = this.fpsN / this.fpsAcc, target = cap ? cap * 0.85 : 27;
+        const d0 = this.dyn || 1;
+        if (fps < target && d0 > 0.6) this.dyn = Math.max(0.6, d0 - 0.1);
+        else if (fps > (cap ? cap * 0.97 : 50) && d0 < 1) this.dyn = Math.min(1, d0 + 0.05);
+        if (this.dyn !== d0) this.resize();
+        this.fpsAcc = 0; this.fpsN = 0;
+      }
+    }
     if (this.game) {
       this.game.update(dt);
       this.game.render();

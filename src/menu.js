@@ -63,7 +63,7 @@ export class Menu {
           <button data-go="howto">❓ Nasıl Oynanır</button>
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.5</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.6</div>
       </div>`;
     this.bind({ cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
   }
@@ -145,6 +145,9 @@ export class Menu {
       ${slider('s-vd', 'Görüş Mesafesi', 60, 320, 10, s.viewDist, (v) => v + ' m')}
       ${slider('s-fov', 'Görüş Açısı (FOV)', 55, 100, 1, s.fov, (v) => v + '°')}
       ${tog('s-sh', 'Gölgeler', s.shadows)}
+      ${tog('s-lite', 'Hafif Mod (az parçacık/hayvan)', s.lite)}
+      ${tog('s-ar', 'Otomatik Çözünürlük', s.autoRes)}
+      <div class="lbl">FPS Sınırı (pil tasarrufu)</div><div class="seg" id="s-cap">${[[0, 'Sınırsız'], [30, '30'], [45, '45'], [60, '60']].map(([v, n]) => `<button data-c="${v}" class="${(s.fpsCap || 0) === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${tog('s-fps', 'FPS Göster', s.showFps)}
       <div class="sh">🔊 Ses</div>
       ${slider('s-vol', 'Ses Seviyesi', 0, 1, 0.05, s.volume, pct)}
@@ -174,7 +177,8 @@ export class Menu {
       const b = this.el.querySelector('#' + id);
       b.onclick = () => { s[key] = !s[key]; b.classList.toggle('on', s[key]); b.textContent = s[key] ? 'Açık' : 'Kapalı'; if (key === 'shadows') s.quality = 'custom'; changed(); sfx('ui'); };
     };
-    tg('s-sh', 'shadows'); tg('s-fps', 'showFps'); tg('s-inv', 'invertY');
+    tg('s-sh', 'shadows'); tg('s-lite', 'lite'); tg('s-ar', 'autoRes'); tg('s-fps', 'showFps');
+    this.el.querySelectorAll('#s-cap button').forEach((b) => { b.onclick = () => { s.fpsCap = Number(b.dataset.c); changed(); this.settings(); sfx('ui'); }; }); tg('s-inv', 'invertY');
     const rb = this.el.querySelector('#s-reset');
     rb.onclick = () => {
       if (!rb.dataset.sure) { rb.dataset.sure = 1; rb.textContent = 'Emin misin? Tekrar dokun'; return; }
@@ -202,6 +206,10 @@ export class Menu {
       <p><b>💣 Patlayıcılar & Baskınlar:</b> Teneke bomba, patlayıcı torba ve plastik patlayıcı yapıları yıkar. Üssün büyüdükçe haydutlar baskın yapar ve duvarlarına patlayıcı koyar — taş/metal duvar ve metal kapı kullan!</p>
       <p><b>✈️ Yardım Kargosu:</b> Ara sıra gökten paraşütlü sandık düşer, haritada 📦 olarak görünür.</p>
       <p><b>🛶 Kayık:</b> Kayığı suya yerleştir, Etkileşim ile bin. Joystick ile kürek çek ve dön. Eğilip Etkileşim ile kayığın deposunu aç.</p>
+      <p><b>🎣 Balık:</b> Olta yap, suya nişan alıp at. Şamandıra batıp "VUR!" yazınca hemen Vur'a bas. Derin suda büyük balık çıkar. Kamp ateşinde pişir.</p>
+      <p><b>🔐 Şifreli Kilit:</b> Elinde kilit varken kapıya nişan al, Etkileşim ile tak ve 4 haneli şifre belirle. Baskıncılar kilitsiz kapıları açar, kilitliyi patlatmak zorundadır. Çekiçle kilidi sökebilirsin.</p>
+      <p><b>🏠 Yeni Yapılar:</b> Pencereli duvar, yarım duvar (korkuluk) ve çatı. Yapı menüsünden seç.</p>
+      <p><b>⚙️ Performans:</b> Telefon zorlanıyorsa Ayarlar → "Çok Düşük" kalite, Hafif Mod ve FPS Sınırı 30 kullan. Otomatik Çözünürlük FPS düşünce görüntüyü kendiliğinden hafifletir.</p>
       <p><b>🐻 Ayı:</b> Çok güçlüdür, uzak dur ya da ok/silahla avla.</p>
       <p><b>🥶 Soğuk:</b> Geceleri, dağlarda ve suda üşürsün. Giysi giy veya ateşin yanında dur, yoksa canın azalır.</p>
       <p><b>🌙 Gece:</b> Geceler karanlıktır — <b>Meşale</b> tut veya <b>Kamp Ateşi</b> yak.</p>

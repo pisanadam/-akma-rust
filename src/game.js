@@ -223,6 +223,8 @@ export class Game {
     this.app.resize();
     if (this.hud) this.hud.applyLayout();
     this.world.updateVisibility(this.pos.x, this.pos.z, s.viewDist);
+    if (this.weather) this.weather.rain.geometry.setDrawRange(0, this.weather.N * (s.lite ? 0.7 : 2));
+    if (this.animals) { this.animals.baseMax = this.animals.baseMax || this.animals.max; this.animals.max = Math.round(this.animals.baseMax * (s.lite ? 0.6 : 1)); }
   }
 
   dispose() {

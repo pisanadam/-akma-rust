@@ -24,18 +24,14 @@ Telefonda (Android APK) ve herhangi bir tarayıcıda (tek dosya HTML) oynanır, 
   tuş boyutu / opaklığı ve **tuş düzeni editörü** (tuşları sürükle, tek tek boyutlandır)
 - Bilgisayar kontrolleri: WASD, fare, E, Boşluk, C, Tab, Q, R, 1-6, Esc
 
-## Sonraki aşamalar (plan)
+## Eklenen özellikler (v0.6)
 
-- **Aşama 2:** Hayvanlar (domuz, geyik, kurt), yay/ok ve mızrak, çiğ/pişmiş et, fırın ile metal parçası, kıyafetler ve soğuk
-- **Aşama 3:** Varil/sandık yağmalama, bileşenler, çalışma tezgâhı, metal aletler, metal yapı sınıfı, kilitler
-- **Aşama 4:** Silahlar, düşman NPC'ler, terk edilmiş yapı bölgeleri, harita ve pusula
-
-## Geliştirme
-
-```bash
-npm install
-npm run build        # dist/index.html ve android/app/src/main/assets/index.html üretir
-gradle -p android assembleRelease   # Android SDK gerekir (CI'da otomatik)
-```
-
-Kaynak kodu `src/` altındadır (three.js ile yazılmıştır).
+- Hayvanlar (tavuk, geyik, domuz, kurt, ayı), yay/ok, mızrak, et pişirme
+- Fırın, çalışma tezgâhı, metal aletler, ateşli silahlar, giysiler ve soğuk, harita
+- Yapı bölgeleri (kamp, radar, benzinlik, depo), haydutlar, geri dönüştürücü, ganimet
+- Hava durumu (yağmur, fırtına, sis), yardım kargosu
+- Tarım (saksı, tohumlar), yağmur toplayıcı, alet dolabı ve bina çürümesi
+- Patlayıcılar ve haydut baskınları, şifreli kilit
+- Pencereli duvar, yarım duvar, çatı
+- Kayık ve balık tutma
+- Performans: Çok Düşük kalite, Hafif Mod, FPS sınırı, otomatik çözünürlük

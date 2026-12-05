@@ -2,6 +2,7 @@
 const KEY = 'yaban_settings_v1';
 
 export const QUALITY = {
+  potato: { n: 'Çok Düşük', renderScale: 0.42, viewDist: 70, shadows: false, lite: true },
   low: { n: 'Düşük', renderScale: 0.55, viewDist: 90, shadows: false },
   medium: { n: 'Orta', renderScale: 0.75, viewDist: 140, shadows: false },
   high: { n: 'Yüksek', renderScale: 1, viewDist: 200, shadows: true },
@@ -42,12 +43,23 @@ export const DEFAULTS = {
   volume: 0.7,
   showFps: true,
   layout: {},
+  lite: false,
+  fpsCap: 0,
+  autoRes: true,
 };
 
 export function loadSettings() {
-  let s = {};
-  try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { s = {}; }
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
+  const first = !s;
+  s = s || {};
   const out = Object.assign({}, DEFAULTS, s);
+  if (first) {
+    // İlk açılış: zayıf cihazları tahmin et
+    const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+    const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    if (touch && (mem <= 2 || cores <= 4)) applyQuality(out, mem <= 2 ? 'potato' : 'low');
+  }
   out.layout = Object.assign({}, s.layout || {});
   return out;
 }
@@ -59,7 +71,7 @@ export function saveSettings(s) {
 export function applyQuality(s, q) {
   const p = QUALITY[q];
   if (!p) return;
-  s.quality = q; s.renderScale = p.renderScale; s.viewDist = p.viewDist; s.shadows = p.shadows;
+  s.quality = q; s.renderScale = p.renderScale; s.viewDist = p.viewDist; s.shadows = p.shadows; s.lite = !!p.lite;
 }
 
 export function layoutOf(s, id) {
