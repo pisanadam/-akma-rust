@@ -66,7 +66,7 @@ export class Menu {
           ${canFullscreen() ? `<button data-go="full">${ui(isFullscreen() ? 'unfull' : 'full')} ${isFullscreen() ? 'Tam Ekrandan Çık' : 'Tam Ekran'}</button>` : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.7.1</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.8</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
   }
@@ -145,8 +145,11 @@ export class Menu {
       <div class="sh">🎨 Grafik</div>
       <div class="lbl">Kalite Ön Ayarı</div><div class="seg" id="s-q">${q}</div>
       ${slider('s-rs', 'Çözünürlük', 0.35, 1.5, 0.05, s.renderScale, pct)}
-      ${slider('s-vd', 'Görüş Mesafesi', 60, 320, 10, s.viewDist, (v) => v + ' m')}
+      ${slider('s-vd', 'Görüş Mesafesi', 60, 420, 10, s.viewDist, (v) => v + ' m')}
       ${slider('s-fov', 'Görüş Açısı (FOV)', 55, 100, 1, s.fov, (v) => v + '°')}
+      <div class="lbl">Doku ve Ağaç Ayrıntısı</div><div class="seg" id="s-tex">${[['low', 'Basit'], ['hd', 'HD'], ['uhd', 'Ultra HD']].map(([v, n]) => `<button data-t="${v}" class="${(s.tex || 'low') === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="muted">HD: gerçekçi yapraklar, kabuk/taş dokuları, kabartmalı yüzeyler. Dünyayı yeniden açınca uygulanır.</div>
+      <div class="lbl">Çimen</div><div class="seg" id="s-gr">${[[0, 'Kapalı'], [1, 'Normal'], [2, 'Yoğun']].map(([v, n]) => `<button data-g="${v}" class="${(s.grass || 0) === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${tog('s-sh', 'Gölgeler', s.shadows)}
       ${tog('s-lite', 'Hafif Mod (az parçacık/hayvan)', s.lite)}
       ${tog('s-ar', 'Otomatik Çözünürlük', s.autoRes)}
@@ -181,6 +184,8 @@ export class Menu {
       b.onclick = () => { s[key] = !s[key]; b.classList.toggle('on', s[key]); b.textContent = s[key] ? 'Açık' : 'Kapalı'; if (key === 'shadows') s.quality = 'custom'; changed(); sfx('ui'); };
     };
     tg('s-sh', 'shadows'); tg('s-lite', 'lite'); tg('s-ar', 'autoRes'); tg('s-fps', 'showFps');
+    this.el.querySelectorAll('#s-tex button').forEach((b) => { b.onclick = () => { s.tex = b.dataset.t; s.quality = 'custom'; changed(); this.settings(); sfx('ui'); }; });
+    this.el.querySelectorAll('#s-gr button').forEach((b) => { b.onclick = () => { s.grass = Number(b.dataset.g); s.quality = 'custom'; changed(); this.settings(); sfx('ui'); }; });
     this.el.querySelectorAll('#s-cap button').forEach((b) => { b.onclick = () => { s.fpsCap = Number(b.dataset.c); changed(); this.settings(); sfx('ui'); }; }); tg('s-inv', 'invertY');
     const rb = this.el.querySelector('#s-reset');
     rb.onclick = () => {

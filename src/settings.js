@@ -2,11 +2,11 @@
 const KEY = 'yaban_settings_v1';
 
 export const QUALITY = {
-  potato: { n: 'Çok Düşük', renderScale: 0.42, viewDist: 70, shadows: false, lite: true },
-  low: { n: 'Düşük', renderScale: 0.55, viewDist: 90, shadows: false },
-  medium: { n: 'Orta', renderScale: 0.75, viewDist: 140, shadows: false },
-  high: { n: 'Yüksek', renderScale: 1, viewDist: 200, shadows: true },
-  ultra: { n: 'Ultra', renderScale: 1.25, viewDist: 280, shadows: true },
+  potato: { n: 'Çok Düşük', renderScale: 0.42, viewDist: 70, shadows: false, lite: true, tex: 'low', grass: 0 },
+  low: { n: 'Düşük', renderScale: 0.6, viewDist: 110, shadows: false, tex: 'low', grass: 0 },
+  medium: { n: 'Orta', renderScale: 1.25, viewDist: 280, shadows: true, tex: 'low', grass: 0 },
+  high: { n: 'Yüksek', renderScale: 1.25, viewDist: 320, shadows: true, tex: 'hd', grass: 1 },
+  ultra: { n: 'Ultra', renderScale: 1.5, viewDist: 400, shadows: true, tex: 'uhd', grass: 2 },
 };
 
 // x,y: ekran oranı (merkez), k: öğe ölçeği
@@ -32,9 +32,9 @@ export const LAYOUT_NAMES = {
 };
 
 export const DEFAULTS = {
-  quality: 'medium',
-  renderScale: 0.75,
-  viewDist: 140,
+  quality: 'low',
+  renderScale: 0.6,
+  viewDist: 110,
   shadows: false,
   fov: 72,
   sens: 1,
@@ -45,6 +45,8 @@ export const DEFAULTS = {
   showFps: true,
   layout: {},
   lite: false,
+  tex: 'low',
+  grass: 0,
   fpsCap: 0,
   autoRes: true,
 };
@@ -72,7 +74,7 @@ export function saveSettings(s) {
 export function applyQuality(s, q) {
   const p = QUALITY[q];
   if (!p) return;
-  s.quality = q; s.renderScale = p.renderScale; s.viewDist = p.viewDist; s.shadows = p.shadows; s.lite = !!p.lite;
+  s.quality = q; s.renderScale = p.renderScale; s.viewDist = p.viewDist; s.shadows = p.shadows; s.lite = !!p.lite; s.tex = p.tex || 'low'; s.grass = p.grass || 0;
 }
 
 export function layoutOf(s, id) {

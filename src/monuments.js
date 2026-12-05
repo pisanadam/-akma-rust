@@ -1,7 +1,7 @@
 // Yapı bölgeleri (monümanlar): terk edilmiş kamp, eski radar istasyonu. Ganimet, geri dönüştürücü ve haydutlar içerir.
 import * as THREE from 'three';
 import { mulberry32 } from './noise.js';
-import { stoneTexture, metalTexture } from './textures.js';
+import { stoneTexture, metalTexture, hdMaterial } from './textures.js';
 
 export const MON_TYPES = {
   camp: { n: 'Terk Edilmiş Kamp', r: 18 },
@@ -56,12 +56,12 @@ export class Monuments {
     scene.add(this.group);
     const conc = stoneTexture(); conc.repeat.set(2, 1);
     this.mats = {
-      concrete: new THREE.MeshLambertMaterial({ map: conc, color: '#b8b4ac' }),
+      concrete: hdMaterial({ map: conc, color: '#b8b4ac' }, 2),
       floor: new THREE.MeshLambertMaterial({ color: '#77736c' }),
-      metal: new THREE.MeshLambertMaterial({ map: metalTexture(), color: '#9a9890' }),
-      red: new THREE.MeshLambertMaterial({ map: metalTexture(), color: '#b0503a' }),
-      blue: new THREE.MeshLambertMaterial({ map: metalTexture(), color: '#4a72a0' }),
-      green: new THREE.MeshLambertMaterial({ map: metalTexture(), color: '#5d7a4a' }),
+      metal: hdMaterial({ map: metalTexture(), color: '#9a9890' }),
+      red: hdMaterial({ map: metalTexture(), color: '#b0503a' }),
+      blue: hdMaterial({ map: metalTexture(), color: '#4a72a0' }),
+      green: hdMaterial({ map: metalTexture(), color: '#5d7a4a' }),
       wood: new THREE.MeshLambertMaterial({ color: '#6b4a2b', flatShading: true }),
       tent: new THREE.MeshLambertMaterial({ color: '#8f8460', flatShading: true, side: THREE.DoubleSide }),
       dish: new THREE.MeshLambertMaterial({ color: '#d8d8d0', side: THREE.DoubleSide }),

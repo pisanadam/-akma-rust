@@ -1,7 +1,7 @@
 // Yerleştirilebilir eşyalar ve yerdeki çantalar: kamp ateşi, sandık, uyku tulumu, ölüm çantası, düşen eşya
 import * as THREE from 'three';
 import { Inventory, ITEMS } from './items.js';
-import { boxTexture } from './textures.js';
+import { boxTexture, hdMaterial } from './textures.js';
 import { arrowMesh } from './animals.js';
 import { RECYCLE } from './loot.js';
 
@@ -37,7 +37,7 @@ export class Entities {
       ash: new THREE.MeshLambertMaterial({ color: '#2a2622' }),
       fire: new THREE.MeshBasicMaterial({ color: '#ffa23a', transparent: true, opacity: 0.9 }),
       fire2: new THREE.MeshBasicMaterial({ color: '#ffe07a', transparent: true, opacity: 0.85 }),
-      box: new THREE.MeshLambertMaterial({ map: boxTexture() }),
+      box: hdMaterial({ map: boxTexture() }, 1.5),
       bag: new THREE.MeshLambertMaterial({ color: '#4e6b3a', flatShading: true }),
       pillow: new THREE.MeshLambertMaterial({ color: '#c9c2a8' }),
       sack: new THREE.MeshLambertMaterial({ color: '#5b4632', flatShading: true }),

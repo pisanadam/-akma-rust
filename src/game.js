@@ -16,6 +16,8 @@ import { Explosives, Raids } from './explosives.js';
 import { Fishing } from './fishing.js';
 import { toggleFullscreen, canFullscreen, isFullscreen } from './fullscreen.js';
 import { ui } from './icons.js';
+import { setTexQuality } from './textures.js';
+import { Grass } from './foliage.js';
 
 const DAY_LEN = 1500; // saniye (25 dk tam gün)
 const SWIM_Y = -1.35;
@@ -80,7 +82,8 @@ export class Game {
     scene.fog = new THREE.Fog('#9cc4dd', 30, 150);
     this.hemi = new THREE.HemisphereLight('#cfe3ff', '#4a4232', 0.9);
     this.sun = new THREE.DirectionalLight('#fff4e0', 1.6);
-    this.sun.shadow.mapSize.set(1024, 1024);
+    const smap = this.s.tex === 'uhd' ? 4096 : this.s.tex === 'hd' ? 2048 : 1024;
+    this.sun.shadow.mapSize.set(smap, smap);
     const sc = this.sun.shadow.camera;
     sc.left = sc.bottom = -40; sc.right = sc.top = 40; sc.near = 1; sc.far = 200;
     this.sun.shadow.bias = -0.0008;
@@ -94,7 +97,11 @@ export class Game {
     this.skyDusk = new THREE.Color('#d98c5f');
     this.skyCol = new THREE.Color();
 
-    this.world = new World(scene, { seed: meta.seed, size: meta.size, density: meta.density });
+    // Doku/yaprak kalitesi dünya açılırken uygulanır
+    const tq = this.s.tex || 'low';
+    setTexQuality(tq, app.renderer.capabilities.getMaxAnisotropy());
+    this.gfx = { hd: tq !== 'low', dense: tq === 'uhd', grass: this.s.grass || 0 };
+    this.world = new World(scene, { seed: meta.seed, size: meta.size, density: meta.density, gfx: this.gfx });
     this.world.buildTerrain();
     this.monuments = new Monuments(scene, this.world, pickMonuments(this.world));
     this.world.genResources((w) => this.monuments.addLoot(w));
@@ -226,6 +233,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.renderer.shadowMap.enabled = s.shadows;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.setGrass(s.grass || 0);
     this.sun.castShadow = s.shadows;
     this.world.setShadows(s.shadows);
     this.scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); });
@@ -236,7 +244,18 @@ export class Game {
     if (this.animals) { this.animals.baseMax = this.animals.baseMax || this.animals.max; this.animals.max = Math.round(this.animals.baseMax * (s.lite ? 0.6 : 1)); }
   }
 
+  // Çimen: 0 kapalı, 1 normal, 2 yoğun (anında açılıp kapanabilir)
+  setGrass(level) {
+    if (this.grass && this.grass.level === level) return;
+    if (this.grass) { this.grass.dispose(); this.grass = null; }
+    if (!level) return;
+    this.world.isBlockedForGrass = (x, z) => this.inMonument(x, z) || this.building.pieces.some((p) => p.t === 'foundation' && Math.abs(p.x - x) < 1.8 && Math.abs(p.z - z) < 1.8);
+    this.grass = new Grass(this.scene, this.world, level);
+    this.grass.level = level;
+  }
+
   dispose() {
+    if (this.grass) this.grass.dispose();
     if (this._fsUpd) { document.removeEventListener("fullscreenchange", this._fsUpd); document.removeEventListener("webkitfullscreenchange", this._fsUpd); }
     this.controls.detach();
     this.world.dispose();
@@ -710,6 +729,7 @@ export class Game {
         if (!this.inv.has(cost)) { this.hud.notify(`Yetersiz malzeme (${cost.wood} Odun gerekli)`, 'warn'); sfx('hurt'); return; }
         this.inv.take(cost);
         this.building.add(Object.assign({}, P.pl.p, { g: 'twig' }));
+        if (this.grass && P.pl.p.t === 'foundation') this.grass.cx = 1e9;
       } else {
         this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_metal' ? 'metal' : 'wood' }));
         it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
@@ -1163,6 +1183,7 @@ export class Game {
     this.airdrops.update(dt);
     this.explosives.update(dt);
     this.raids.update(dt);
+    if (this.grass) this.grass.update(dt, this.pos.x, this.pos.z);
     this.fishing.update(dt);
     for (const tr of this.tracers.slice()) { tr.t -= dt; if (tr.t <= 0) { this.scene.remove(tr.l); tr.l.geometry.dispose(); this.tracers.splice(this.tracers.indexOf(tr), 1); } }
     if (!this._monNote) { const m = this.monuments.list.find((mm) => Math.hypot(mm.x - this.pos.x, mm.z - this.pos.z) < mm.R + 25); if (m) { this._monNote = 30; this.hud.notify(`⚠️ ${m.n} — haydutlara dikkat!`, 'warn'); } } else this._monNote = Math.max(0, this._monNote - dt) || 0;

@@ -1,7 +1,7 @@
 // İnşa sistemi: temel, duvar, kapı çerçevesi, kapı, tavan/zemin, merdiven
 import * as THREE from 'three';
 import { ui } from './icons.js';
-import { twigTexture, woodTexture, stoneTexture, metalTexture } from './textures.js';
+import { twigTexture, woodTexture, stoneTexture, metalTexture, hdMaterial } from './textures.js';
 
 export const C = 3;
 export const WALL_H = 3;
@@ -96,12 +96,12 @@ export class Building {
     this.nextId = 1;
     const tw = twigTexture(), wd = woodTexture(), st = stoneTexture();
     this.mats = {
-      twig: new THREE.MeshLambertMaterial({ map: tw, color: '#c9b597' }),
-      wood: new THREE.MeshLambertMaterial({ map: wd }),
-      stone: new THREE.MeshLambertMaterial({ map: st }),
-      metal: new THREE.MeshLambertMaterial({ map: metalTexture() }),
-      doorMetal: new THREE.MeshLambertMaterial({ map: metalTexture(), color: '#a8a8a8' }),
-      door: new THREE.MeshLambertMaterial({ map: wd, color: '#b08860' }),
+      twig: hdMaterial({ map: tw, color: '#c9b597' }, 2.5),
+      wood: hdMaterial({ map: wd }, 1.6),
+      stone: hdMaterial({ map: st }, 2.4),
+      metal: hdMaterial({ map: metalTexture() }, 1.0),
+      doorMetal: hdMaterial({ map: metalTexture(), color: '#a8a8a8' }, 1.0),
+      door: hdMaterial({ map: wd, color: '#b08860' }, 1.6),
       handle: new THREE.MeshLambertMaterial({ color: '#333' }),
       lock: new THREE.MeshLambertMaterial({ color: '#2a6a3a' }),
     };

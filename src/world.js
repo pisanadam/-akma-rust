@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Noise2D, mulberry32 } from './noise.js';
+import { pineGeoHD, oakGeoHD, rockGeoHD, treeMaterials, rockDetailTexture, groundDetailTexture } from './foliage.js';
 
 const CHUNK = 64;
 const GRID = 8;
@@ -154,6 +155,8 @@ export class World {
     this.dead = new Set();
     this.falling = [];
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    // Grafik ayrıntısı: { hd: gerçekçi ağaç/kaya/zemin, dense: yoğun yaprak }
+    this.gfx = cfg.gfx || { hd: false, dense: false };
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3();
     this._e = new THREE.Euler();
     this.respawnCheck = 0;
@@ -213,7 +216,16 @@ export class World {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setIndex(new THREE.BufferAttribute(idx, 1));
     geo.computeVertexNormals();
-    this.terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    let tmat;
+    if (this.gfx.hd) {
+      // HD: dünya koordinatından dokuyu döşe, yumuşak gölgelendirme
+      const uv = new Float32Array(N1 * N1 * 2);
+      for (let k = 0; k < N1 * N1; k++) { uv[k * 2] = pos[k * 3] / 3.2; uv[k * 2 + 1] = pos[k * 3 + 2] / 3.2; col[k * 3] *= 1.14; col[k * 3 + 1] *= 1.14; col[k * 3 + 2] *= 1.14; }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const det = groundDetailTexture();
+      tmat = new THREE.MeshLambertMaterial({ vertexColors: true, map: det, bumpMap: det, bumpScale: 1.2 });
+    } else tmat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.terrain = new THREE.Mesh(geo, tmat);
     this.terrain.receiveShadow = true;
     this.scene.add(this.terrain);
 
@@ -314,12 +326,26 @@ export class World {
       (byType[r.type][ck] = byType[r.type][ck] || []).push(r);
     }
     const col = new THREE.Color();
+    const hd = this.gfx.hd;
+    let treeM = null, rockM = null;
+    if (hd) {
+      treeM = treeMaterials();
+      const rt = rockDetailTexture();
+      rockM = new THREE.MeshLambertMaterial({ vertexColors: true, map: rt, bumpMap: rt, bumpScale: 2.2 });
+    }
+    const HDGEO = {
+      pine: () => pineGeoHD(this.gfx.dense), oak: () => oakGeoHD(this.gfx.dense),
+      stone: () => rockGeoHD(3, '#8a8580', '#6d6964', 0.25), metal: () => rockGeoHD(4, '#7a7570', '#8c5734', 0.35), sulfur: () => rockGeoHD(5, '#88826f', '#d1b53a', 0.35),
+    };
     for (const type in byType) {
       const T = RT[type];
-      const geo = T.geo();
+      const useHD = hd && HDGEO[type];
+      const geo = useHD ? HDGEO[type]() : T.geo();
+      const mat = useHD ? (T.kind === 'tree' ? treeM.mat : rockM) : this.mat;
       for (const ck in byType[type]) {
         const list = byType[type][ck];
-        const mesh = new THREE.InstancedMesh(geo, this.mat, list.length);
+        const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+        if (useHD && T.kind === 'tree') mesh.customDepthMaterial = treeM.depth;
         list.forEach((r, i) => {
           r.im = mesh; r.ii = i;
           mesh.setMatrixAt(i, this.composeMatrix(r));
