@@ -10,14 +10,28 @@ android {
         applicationId "com.yaban.game"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "0.1-asama1"
+        // CI derleme numarası = sürüm kodu (güncelleme denetimi bununla karşılaştırır)
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
+        versionName "0.7." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    // Sabit imza anahtarı GitHub secret'tan gelir (YABAN_KEYSTORE). Yoksa hata ayıklama anahtarı kullanılır.
+    def ks = System.getenv("YABAN_KEYSTORE_FILE")
+    signingConfigs {
+        yaban {
+            if (ks && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("YABAN_KEYSTORE_PASS")
+                keyAlias 'yaban'
+                keyPassword System.getenv("YABAN_KEYSTORE_PASS")
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig = (ks && file(ks).exists()) ? signingConfigs.yaban : signingConfigs.debug
         }
     }
 

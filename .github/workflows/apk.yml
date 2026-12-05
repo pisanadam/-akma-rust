@@ -31,7 +31,21 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: İmza anahtarını hazırla (varsa)
+        env:
+          KS_B64: ${{ secrets.YABAN_KEYSTORE }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/yaban.keystore"
+            echo "YABAN_KEYSTORE_FILE=$RUNNER_TEMP/yaban.keystore" >> "$GITHUB_ENV"
+            echo "Sabit imza anahtarı kullanılıyor"
+          else
+            echo "::warning::YABAN_KEYSTORE secret yok — APK geçici anahtarla imzalanıyor, güncellemeler üstüne kurulamaz"
+          fi
+
       - name: APK derle
+        env:
+          YABAN_KEYSTORE_PASS: ${{ secrets.YABAN_KEYSTORE_PASS }}
         run: gradle -p android assembleRelease --no-daemon
 
       - name: Dosyaları hazırla
@@ -49,7 +63,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: surum-${{ github.run_number }}
-          name: YABAN Aşama 1 (derleme ${{ github.run_number }})
+          name: YABAN (derleme ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |

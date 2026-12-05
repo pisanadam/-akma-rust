@@ -14,6 +14,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView web;
+    private Updater updater;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,6 +43,8 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideSystemUi();
         web.loadUrl("file:///android_asset/index.html");
+        updater = new Updater(this);
+        web.postDelayed(() -> updater.check(), 2500);
     }
 
     private void hideSystemUi() {
@@ -73,6 +76,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        if (updater != null) updater.onResume();
         hideSystemUi();
     }
 

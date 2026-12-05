@@ -4,3 +4,7 @@ android/build/
 android/app/build/
 android/local.properties
 *.apk
+
+# imza anahtarı asla repoya girmez
+*.keystore
+*.jks
