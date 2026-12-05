@@ -447,7 +447,9 @@ export class Game {
         else c = { type: 'open', e, label: 'Aç', icon: { cupboard: '🗄️', watercatch: '🛢️', airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
       } else if (h.kind === 'piece') {
         const p = h.piece;
-        if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: 'Ahşap Kapı' };
+        const hd = this.held();
+        if (p.t === 'door' && !p.lock && hd && hd.id === 'codelock') c = { type: 'lock', p, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
+        else if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: (p.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') + (p.lock ? ' · 🔒 Kilitli' : '') };
         else c = { type: 'info', label: null, hint: `${PIECES[p.t].n} · ${GRADES[p.g].n}` };
       }
     }
@@ -511,6 +513,17 @@ export class Game {
       this.give(c.e.crop, 1 + (Math.random() < 0.5 ? 1 : 0));
       c.e.crop = null; c.e.grow = 0;
       sfx('pick');
+    } else if (c.type === 'lock') {
+      this.controls.exitLock();
+      this.hud.keypad('Yeni 4 haneli şifre belirle', (code) => {
+        const hd = this.held();
+        if (!hd || hd.id !== 'codelock' || c.p.lock) return;
+        c.p.lock = code;
+        hd.n -= 1; if (hd.n <= 0) this.inv.s[this.active] = null;
+        this.building.makeMesh(c.p);
+        sfx('build'); this.hud.notify(`🔐 Kilit takıldı · şifre ${code}`);
+        this.onInvChanged();
+      });
     } else if (c.type === 'door') {
       this.building.toggleDoor(c.p);
       sfx('door');
@@ -710,7 +723,7 @@ export class Game {
 
   demolish(p) {
     const refund = (piece) => {
-      if (piece.t === 'door') { this.give(piece.g === 'metal' ? 'door_metal' : 'door', 1); return; }
+      if (piece.t === 'door') { this.give(piece.g === 'metal' ? 'door_metal' : 'door', 1); if (piece.lock) this.give('codelock', 1); return; }
       const c = GRADES[piece.g].cost;
       for (const k in c) this.give(k, Math.floor(c[k] / 2));
     };

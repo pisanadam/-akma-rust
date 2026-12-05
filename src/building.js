@@ -21,11 +21,17 @@ export const PIECES = {
   doorway: { n: 'Kapı Çerçevesi', i: '🚪' },
   floor: { n: 'Tavan / Zemin', i: '▭' },
   stairs: { n: 'Merdiven', i: '🪜' },
+  window: { n: 'Pencereli Duvar', i: '🪟' },
+  halfwall: { n: 'Yarım Duvar', i: '▬' },
+  roof: { n: 'Çatı', i: '🔺' },
 };
+export const WALLISH = ['wall', 'doorway', 'window', 'halfwall'];
+const FULLWALL = ['wall', 'doorway', 'window'];
 
 export function pieceTop(p) {
   if (p.t === 'foundation') return p.y;
-  if (p.t === 'floor') return p.y + FLOOR_T;
+  if (p.t === 'floor' || p.t === 'roof') return p.y + FLOOR_T;
+  if (p.t === 'halfwall') return p.y + WALL_H / 2;
   if (p.t === 'stairs') return p.y + WALL_H;
   return p.y + WALL_H;
 }
@@ -40,7 +46,9 @@ const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 export function boxesOf(p) {
   switch (p.t) {
     case 'foundation': return [[p.x - HC, p.yb, p.z - HC, p.x + HC, p.y, p.z + HC]];
-    case 'floor': return [[p.x - HC, p.y, p.z - HC, p.x + HC, p.y + FLOOR_T, p.z + HC]];
+    case 'floor': case 'roof': return [[p.x - HC, p.y, p.z - HC, p.x + HC, p.y + FLOOR_T, p.z + HC]];
+    case 'window': return [wallBox(p, -HC, -0.6, 0, WALL_H), wallBox(p, 0.6, HC, 0, WALL_H), wallBox(p, -0.6, 0.6, 0, 1.1), wallBox(p, -0.6, 0.6, 2.0, WALL_H)];
+    case 'halfwall': return [wallBox(p, -HC, HC, 0, WALL_H / 2)];
     case 'wall': return [wallBox(p, -HC, HC, 0, WALL_H)];
     case 'doorway': return [wallBox(p, -HC, -0.6, 0, WALL_H), wallBox(p, 0.6, HC, 0, WALL_H), wallBox(p, -0.6, 0.6, 2.2, WALL_H)];
     case 'door': return p.open ? [] : [wallBox(p, -0.6, 0.6, 0, 2.2, 0.05)];
@@ -86,6 +94,7 @@ export class Building {
       doorMetal: new THREE.MeshLambertMaterial({ map: metalTexture(), color: '#a8a8a8' }),
       door: new THREE.MeshLambertMaterial({ map: wd, color: '#b08860' }),
       handle: new THREE.MeshLambertMaterial({ color: '#333' }),
+      lock: new THREE.MeshLambertMaterial({ color: '#2a6a3a' }),
     };
     this.ghostOk = new THREE.MeshBasicMaterial({ color: '#4cff70', transparent: true, opacity: 0.35, depthWrite: false });
     this.ghostBad = new THREE.MeshBasicMaterial({ color: '#ff4040', transparent: true, opacity: 0.35, depthWrite: false });
@@ -124,6 +133,17 @@ export class Building {
         m.castShadow = true; m.receiveShadow = true;
         g.add(m);
       }
+      if (p.t === 'roof') {
+        const r = new THREE.Mesh(new THREE.ConeGeometry(HC * 1.414, 1.3, 4, 1), mat);
+        r.rotation.y = Math.PI / 4; r.position.set(p.x, p.y + FLOOR_T + 0.65, p.z); r.castShadow = true;
+        g.add(r);
+      }
+    }
+    if (p.t === 'door' && p.lock) {
+      const lk = new THREE.Mesh(this.boxGeo, this.mats.lock);
+      lk.scale.set(p.o === 0 ? 0.14 : 0.24, 0.2, p.o === 0 ? 0.24 : 0.14);
+      lk.position.set(p.x + (p.o === 0 ? 0.35 : 0), p.y + 1.25, p.z + (p.o === 1 ? 0.35 : 0));
+      if (!p.open) g.add(lk);
     }
     p.mesh = g;
     this.group.add(g);
@@ -197,7 +217,7 @@ export class Building {
   wallsAround(x, z, top) {
     let n = 0;
     for (const p of this.pieces) {
-      if ((p.t === 'wall' || p.t === 'doorway') && near(p.y + WALL_H, top, 0.1)) {
+      if (FULLWALL.includes(p.t) && near(p.y + WALL_H, top, 0.1)) {
         if ((p.o === 0 && near(p.x, x) && (near(p.z, z - HC) || near(p.z, z + HC))) ||
           (p.o === 1 && near(p.z, z) && (near(p.x, x - HC) || near(p.x, x + HC)))) n++;
       }
@@ -215,16 +235,16 @@ export class Building {
 
   supported(p) {
     if (p.t === 'foundation') return true;
-    if (p.t === 'wall' || p.t === 'doorway') {
+    if (WALLISH.includes(p.t)) {
       const cells = p.o === 0 ? [[p.x, p.z - HC], [p.x, p.z + HC]] : [[p.x - HC, p.z], [p.x + HC, p.z]];
       for (const [cx, cz] of cells) {
         if (this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor') && near(q.x, cx) && near(q.z, cz) && near(pieceTop(q), p.y, 0.1))) return true;
       }
-      return this.pieces.some((q) => (q.t === 'wall' || q.t === 'doorway') && q.o === p.o && near(q.x, p.x) && near(q.z, p.z) && near(q.y + WALL_H, p.y, 0.1));
+      return this.pieces.some((q) => FULLWALL.includes(q.t) && q.o === p.o && near(q.x, p.x) && near(q.z, p.z) && near(q.y + WALL_H, p.y, 0.1));
     }
-    if (p.t === 'floor') {
+    if (p.t === 'floor' || p.t === 'roof') {
       if (this.wallsAround(p.x, p.z, p.y) > 0) return true;
-      return this.pieces.some((q) => q.t === 'floor' && near(q.y, p.y, 0.1) && Math.abs(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) - C) < 0.1);
+      return this.pieces.some((q) => (q.t === 'floor' || q.t === 'roof') && near(q.y, p.y, 0.1) && Math.abs(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) - C) < 0.1);
     }
     if (p.t === 'stairs') {
       return this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor') && near(q.x, p.x) && near(q.z, p.z) && near(pieceTop(q), p.y, 0.1));
@@ -263,30 +283,30 @@ export class Building {
       else if (top - minH > 4) reason = 'Çok yüksek';
       else if (minH < -0.8) reason = 'Su içine kurulamaz';
       else if (resBlock(cx, cz, HC)) reason = 'Ağaç / kaya engelliyor';
-    } else if (type === 'wall' || type === 'doorway') {
+    } else if (WALLISH.includes(type)) {
       if (hp && (hp.t === 'foundation' || hp.t === 'floor') && hit.n.y > 0.5) {
         const top = pieceTop(hp), lx = hit.point.x - hp.x, lz = hit.point.z - hp.z;
         if (Math.abs(lx) > Math.abs(lz)) p = { t: type, x: hp.x + Math.sign(lx) * HC, z: hp.z, y: top, o: 1 };
         else p = { t: type, x: hp.x, z: hp.z + Math.sign(lz) * HC, y: top, o: 0 };
-      } else if (hp && (hp.t === 'wall' || hp.t === 'doorway')) {
+      } else if (hp && FULLWALL.includes(hp.t)) {
         p = { t: type, x: hp.x, z: hp.z, y: hp.y + WALL_H, o: hp.o };
       } else return null;
-    } else if (type === 'floor') {
-      if (hp && (hp.t === 'wall' || hp.t === 'doorway')) {
+    } else if (type === 'floor' || type === 'roof') {
+      if (hp && FULLWALL.includes(hp.t)) {
         const top = hp.y + WALL_H;
         const cells = hp.o === 0 ? [[hp.x, hp.z - HC], [hp.x, hp.z + HC]] : [[hp.x - HC, hp.z], [hp.x + HC, hp.z]];
         let bestC = null, bs = -1;
         for (const [cx, cz] of cells) {
-          if (this.cellPieces(cx, cz, ['floor']).some((q) => near(q.y, top, 0.1))) continue;
+          if (this.cellPieces(cx, cz, ['floor', 'roof']).some((q) => near(q.y, top, 0.1))) continue;
           const s = this.wallsAround(cx, cz, top) * 10 - Math.hypot(cx - player.x, cz - player.z) * 0.1;
           if (s > bs) { bs = s; bestC = [cx, cz]; }
         }
         if (!bestC) bestC = cells[0];
-        p = { t: 'floor', x: bestC[0], z: bestC[1], y: top, o: 0 };
-      } else if (hp && hp.t === 'floor') {
+        p = { t: type, x: bestC[0], z: bestC[1], y: top, o: 0 };
+      } else if (hp && (hp.t === 'floor' || hp.t === 'roof')) {
         let dx, dz;
         if (Math.abs(hit.n.y) < 0.5) { dx = Math.round(hit.n.x); dz = Math.round(hit.n.z); } else [dx, dz] = domDir();
-        p = { t: 'floor', x: hp.x + dx * C, z: hp.z + dz * C, y: hp.y, o: 0 };
+        p = { t: type, x: hp.x + dx * C, z: hp.z + dz * C, y: hp.y, o: 0 };
       } else return null;
     } else if (type === 'stairs') {
       if (hp && (hp.t === 'foundation' || hp.t === 'floor') && hit.n.y > 0.5) {
@@ -350,7 +370,7 @@ export class Building {
   }
 
   serialize() {
-    return this.pieces.map((p) => ({ id: p.id, t: p.t, g: p.g, x: p.x, y: p.y, z: p.z, yb: p.yb, o: p.o, open: p.open, hp: p.hp }));
+    return this.pieces.map((p) => ({ id: p.id, t: p.t, g: p.g, x: p.x, y: p.y, z: p.z, yb: p.yb, o: p.o, open: p.open, hp: p.hp, lock: p.lock }));
   }
 
   load(arr) {

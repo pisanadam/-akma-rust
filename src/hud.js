@@ -380,21 +380,38 @@ export class HUD {
     this.showPopup(html, (p) => { if (p !== 'x') { g.buildType = p; sfx('ui'); } this.hidePopup(); });
   }
 
+  keypad(title, done) {
+    let code = '';
+    const render = () => {
+      const html = `<div class="ptitle">🔐 ${title} <button class="x" data-p="x">✖</button></div><div class="kpd"><div class="kcode">${(code + '____').slice(0, 4).split('').join(' ')}</div><div class="kgrid">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'OK'].map((k) => `<button data-p="k${k}" class="${k === 'OK' ? (code.length === 4 ? 'green' : 'off') : ''}">${k}</button>`).join('')}</div></div>`;
+      this.showPopup(html, (p) => {
+        if (p === 'x') { this.hidePopup(); return; }
+        const k = p.slice(1);
+        if (k === 'C') code = '';
+        else if (k === 'OK') { if (code.length === 4) { this.hidePopup(); done(code); } return; }
+        else if (code.length < 4) code += k;
+        sfx('ui'); render();
+      });
+    };
+    render();
+  }
+
   hammerMenu(piece) {
     const g = this.g;
     const idx = GRADE_ORDER.indexOf(piece.g);
     let opts = '';
-    if (piece.t === 'door') opts = '<div class="muted">Kapılar yükseltilemez.</div>';
+    if (piece.t === 'door') opts = '<div class="muted">Kapılar yükseltilemez.</div>' + (piece.lock ? '<button data-p="unlock">🔓 Kilidi Sök</button>' : '');
     else for (let i = idx + 1; i < GRADE_ORDER.length; i++) {
       const gr = GRADES[GRADE_ORDER[i]];
       const can = g.inv.has(gr.cost);
       opts += `<button data-p="up:${GRADE_ORDER[i]}" class="${can ? 'green' : 'off'}">⬆ ${gr.n} <small>${costText(gr.cost, g.inv)}</small></button>`;
     }
-    const name = piece.t === 'door' ? 'Ahşap Kapı' : `${PIECES[piece.t].n} (${GRADES[piece.g].n})`;
+    const name = piece.t === 'door' ? (piece.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') : `${PIECES[piece.t].n} (${GRADES[piece.g].n})`;
     const html = `<div class="ptitle">🔨 ${name} <button class="x" data-p="x">✖</button></div><div class="hopts">${opts}<button data-p="rm" class="red">🗑 Yık (yarı malzeme iade)</button></div>`;
     this.showPopup(html, (p) => {
       if (p.startsWith('up:')) g.upgradePiece(piece, p.slice(3));
       else if (p === 'rm') g.demolish(piece);
+      else if (p === 'unlock') { piece.lock = null; g.building.makeMesh(piece); g.give('codelock', 1); }
       this.hidePopup();
     });
   }

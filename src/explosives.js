@@ -170,6 +170,8 @@ export class Raids {
         // en yakın yapı parçasına patlayıcı yerleştir
         let best = null, bd = 1e9;
         for (const p of g.building.pieces) { if (p.t === 'foundation' || p.t === 'floor') continue; const d = Math.hypot(p.x - a.x, p.z - a.z); if (d < bd) { bd = d; best = p; } }
+        const door = g.building.pieces.find((q) => q.t === 'door' && !q.open && !q.lock && Math.hypot(q.x - a.x, q.z - a.z) < 3);
+        if (door) { g.building.toggleDoor(door); sfx('door', 0.6); a.bombT = 4; if (!R.doorMsg) { R.doorMsg = 1; g.hud.notify('🚪 Baskıncılar kilitsiz kapını açtı!', 'warn'); } continue; }
         if (best && bd >= 3.5) { a.tx = best.x + (a.x - best.x) / bd * 1.5; a.tz = best.z + (a.z - best.z) / bd * 1.5; a.t = 1.5; a.bombT = 0.5; }
         else if (best) {
           a.bombT = 22 + Math.random() * 10;
