@@ -199,6 +199,8 @@ const UI = {
   roof: P('M2 22 L16 6 L30 22 Z', '#9a5a3a') + P('M8 22 L16 13 L24 22', 'none', 'stroke-opacity=".4"') + R(4, 22, 24, 4, '#8a6a3e', 0.5),
   doorway: R(4, 4, 24, 24, '#b0583a', 1) + R(11, 11, 10, 17, '#3a2a20', 0.5),
   hammerIcon: ITEM_ICONS.hammer,
+  full: P('M4 11 L4 4 L11 4 M21 4 L28 4 L28 11 M28 21 L28 28 L21 28 M11 28 L4 28 L4 21', 'none', 'stroke="#e8e0d0" stroke-width="3"'),
+  unfull: P('M11 4 L11 11 L4 11 M21 4 L21 11 L28 11 M28 21 L21 21 L21 28 M11 28 L11 21 L4 21', 'none', 'stroke="#e8e0d0" stroke-width="3"'),
 };
 
 export function ui(name) { return svg(UI[name] || UI.dot); }

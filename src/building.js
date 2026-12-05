@@ -45,6 +45,13 @@ function wallBox(p, a0, a1, y0, y1, th = 0.12) {
 
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
+// Açık kapının kanadı: çarpışma yok ama nişan alınabilsin (kapatmak için)
+export function rayBoxesOf(p) {
+  if (p.t !== 'door' || !p.open) return null;
+  if (p.o === 0) return [[p.x - 0.65, p.y, p.z, p.x - 0.55, p.y + 2.2, p.z + 1.18]];
+  return [[p.x, p.y, p.z - 0.65, p.x + 1.18, p.y + 2.2, p.z - 0.55]];
+}
+
 export function boxesOf(p) {
   switch (p.t) {
     case 'foundation': return [[p.x - HC, p.yb, p.z - HC, p.x + HC, p.y, p.z + HC]];
@@ -157,6 +164,7 @@ export class Building {
     if (!p.g) p.g = p.t === 'door' ? 'wood' : 'twig';
     p.hp = p.hp || (p.t !== 'door' && GRADES[p.g] ? GRADES[p.g].hp : 200);
     p.boxes = boxesOf(p);
+    p.rayBoxes = rayBoxesOf(p);
     this.makeMesh(p);
     this.pieces.push(p);
     return p;
@@ -175,6 +183,7 @@ export class Building {
   toggleDoor(p) {
     p.open = !p.open;
     p.boxes = boxesOf(p);
+    p.rayBoxes = rayBoxesOf(p);
     this.makeMesh(p);
   }
 
@@ -189,7 +198,7 @@ export class Building {
     let best = null;
     for (const p of this.pieces) {
       if (Math.abs(p.x - o.x) > maxD + 4 || Math.abs(p.z - o.z) > maxD + 4) continue;
-      for (const b of p.boxes) {
+      for (const b of p.rayBoxes ? p.boxes.concat(p.rayBoxes) : p.boxes) {
         let tmin = 0, tmax = maxD, axis = -1, sign = 0;
         let ok = true;
         for (let a = 0; a < 3; a++) {

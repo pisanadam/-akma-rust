@@ -21,13 +21,14 @@ export const DEFAULT_LAYOUT = {
   craft: { x: 0.81, y: 0.09, k: 1 },
   pause: { x: 0.955, y: 0.09, k: 1 },
   map: { x: 0.735, y: 0.09, k: 1 },
+  full: { x: 0.66, y: 0.09, k: 1 },
   hotbar: { x: 0.5, y: 0.915, k: 1 },
   stats: { x: 0.12, y: 0.12, k: 1 },
 };
 
 export const LAYOUT_NAMES = {
   joy: 'Hareket Çubuğu', attack: 'Vur / Kullan', use: 'Etkileşim', jump: 'Zıpla', crouch: 'Eğil',
-  piece: 'Yapı Seçimi', inv: 'Envanter', craft: 'Üretim', map: 'Harita', pause: 'Duraklat', hotbar: 'Hızlı Çubuk', stats: 'Durum Barları',
+  piece: 'Yapı Seçimi', inv: 'Envanter', craft: 'Üretim', map: 'Harita', full: 'Tam Ekran', pause: 'Duraklat', hotbar: 'Hızlı Çubuk', stats: 'Durum Barları',
 };
 
 export const DEFAULTS = {

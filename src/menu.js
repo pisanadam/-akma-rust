@@ -1,5 +1,7 @@
 // Ana menü, dünya kayıtları, yeni dünya, ayarlar, tuş düzeni editörü, duraklatma menüsü
 import { listWorlds, deleteWorld, loadWorldData, upsertMeta } from './saves.js';
+import { toggleFullscreen, canFullscreen, isFullscreen } from './fullscreen.js';
+import { ui } from './icons.js';
 import { QUALITY, applyQuality, saveSettings, DEFAULT_LAYOUT, LAYOUT_NAMES, layoutOf } from './settings.js';
 import { HUD_HTML, applyLayout } from './hud.js';
 import { hashStr } from './noise.js';
@@ -61,11 +63,12 @@ export class Menu {
           <button data-go="newWorld">➕ Yeni Dünya</button>
           <button data-go="settings">⚙️ Ayarlar</button>
           <button data-go="howto">❓ Nasıl Oynanır</button>
+          ${canFullscreen() ? `<button data-go="full">${ui(isFullscreen() ? 'unfull' : 'full')} ${isFullscreen() ? 'Tam Ekrandan Çık' : 'Tam Ekran'}</button>` : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.7</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.7.1</div>
       </div>`;
-    this.bind({ cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
+    this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
   }
 
   play(meta) {
@@ -281,6 +284,7 @@ export class Menu {
       <button data-p="save">💾 Kaydet</button>
       <button data-p="settings">⚙️ Ayarlar</button>
       <button data-p="howto">❓ Nasıl Oynanır</button>
+      ${canFullscreen() ? `<button data-p="full">${ui('full')} Tam Ekran Aç / Kapat</button>` : ''}
       <button data-p="quit" class="red">🏠 Kaydet ve Ana Menüye Dön</button></div>`;
     p.classList.add('show');
     p.querySelectorAll('[data-p]').forEach((b) => {
@@ -292,6 +296,7 @@ export class Menu {
         else if (a === 'settings') { p.classList.remove('show'); this.show('settings'); }
         else if (a === 'howto') { p.classList.remove('show'); this.show('howto'); }
         else if (a === 'quit') this.app.exitToMenu();
+        else if (a === 'full') toggleFullscreen();
       };
     });
   }

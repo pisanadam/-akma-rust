@@ -32,6 +32,7 @@ export const HUD_HTML = `
 <div class="mv btn sm" data-id="craft" data-btn="craft"><i>${ui('craft')}</i></div>
 <div class="mv btn sm" data-id="pause" data-btn="pause"><i>${ui('pause')}</i></div>
 <div class="mv btn sm" data-id="map" data-btn="map"><i>${ui('map')}</i></div>
+<div class="mv btn sm" data-id="full" data-btn="full" id="btn-full"><i>${ui('full')}</i></div>
 <div id="mapov"><canvas></canvas><div class="maplg">🗺️ Harita · ▲ Sen · 🛏️ Tulum · ■ Yapı · 🎒 Çanta — kapatmak için dokun</div></div>
 `;
 
@@ -304,6 +305,9 @@ export class HUD {
       </div></div>`;
     }
 
+    // Yeniden çizerken kaydırma konumlarını koru (liste en üste atlamasın)
+    const keep = {};
+    for (const cls of ['rlist', 'pleft', 'pright']) { const el = this.panel.querySelector('.' + cls); if (el) keep[cls] = el.scrollTop; }
     this.panel.innerHTML = `
       <div class="pwrap">
         <div class="pleft">
@@ -317,6 +321,7 @@ export class HUD {
         </div>
         <div class="pright">${right}</div>
       </div>`;
+    for (const cls in keep) { const el = this.panel.querySelector('.' + cls); if (el) el.scrollTop = keep[cls]; }
     this.panel.querySelectorAll('.slot[data-k]').forEach((el) => {
       el.onpointerdown = (e) => { e.stopPropagation(); this.slotClick(el.dataset.k, Number(el.dataset.i)); };
     });

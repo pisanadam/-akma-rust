@@ -14,6 +14,8 @@ import { Monuments, pickMonuments } from './monuments.js';
 import { Weather, Airdrops } from './events.js';
 import { Explosives, Raids } from './explosives.js';
 import { Fishing } from './fishing.js';
+import { toggleFullscreen, canFullscreen, isFullscreen } from './fullscreen.js';
+import { ui } from './icons.js';
 
 const DAY_LEN = 1500; // saniye (25 dk tam gün)
 const SWIM_Y = -1.35;
@@ -146,6 +148,12 @@ export class Game {
     }
 
     this.hud = new HUD(this, document.getElementById('hud'), this.s);
+    { const fb = document.getElementById('btn-full');
+      if (fb) {
+        if (!canFullscreen()) fb.style.display = 'none';
+        this._fsUpd = () => { fb.querySelector('i').innerHTML = ui(isFullscreen() ? 'unfull' : 'full'); };
+        document.addEventListener('fullscreenchange', this._fsUpd); document.addEventListener('webkitfullscreenchange', this._fsUpd); this._fsUpd();
+      } }
     this.controls.attach(document.getElementById('hud'), this.renderer.domElement);
     this.controls.reset();
     this.applySettings();
@@ -229,6 +237,7 @@ export class Game {
   }
 
   dispose() {
+    if (this._fsUpd) { document.removeEventListener("fullscreenchange", this._fsUpd); document.removeEventListener("webkitfullscreenchange", this._fsUpd); }
     this.controls.detach();
     this.world.dispose();
   }
@@ -457,6 +466,24 @@ export class Game {
         if (p.t === 'door' && !p.lock && hd && hd.id === 'codelock') c = { type: 'lock', p, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
         else if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: (p.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') + (p.lock ? ' · 🔒 Kilitli' : '') };
         else c = { type: 'info', label: null, hint: `${PIECES[p.t].n} · ${GRADES[p.g].n}` };
+      }
+    }
+    // Kapı çerçevesine (açık kapının boşluğuna) bakınca da kapı aç/kapat
+    if (!c || !c.label) {
+      const o = this.camera.position, d = this.lookDir;
+      let best = null, bt = 1e9;
+      for (const p of this.building.pieces) {
+        if (p.t !== 'door') continue;
+        const vx = p.x - o.x, vy = p.y + 1.1 - o.y, vz = p.z - o.z;
+        const t = vx * d.x + vy * d.y + vz * d.z;
+        if (t < 0 || t > 3.6) continue;
+        const px = vx - d.x * t, py = vy - d.y * t, pz = vz - d.z * t;
+        if (Math.hypot(px, pz) < 0.75 && Math.abs(py) < 1.2 && t < bt) { bt = t; best = p; }
+      }
+      if (best) {
+        const hd = this.held();
+        if (!best.lock && hd && hd.id === 'codelock') c = { type: 'lock', p: best, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
+        else c = { type: 'door', p: best, label: best.open ? 'Kapat' : 'Aç', icon: '🚪', hint: (best.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') + (best.lock ? ' · 🔒 Kilitli' : '') };
       }
     }
     if (this.boat) c = { type: 'unboard', label: 'İn', icon: '⬆️', hint: 'Kayık · ileri/geri kürek, sağ/sol dön' };
@@ -1007,6 +1034,7 @@ export class Game {
       case 'piece': if (d && d.plan) { this.controls.exitLock(); hud.pieceMenu(); } else if (d && d.gun) this.startReload(it, d.gun); break;
       case 'pause': this.app.pause(); break;
       case 'map': hud.toggleMap(); sfx('ui'); break;
+      case 'full': toggleFullscreen(); sfx('ui'); break;
       case 'next': this.selectSlot((this.active + 1) % 6); break;
       case 'prev': this.selectSlot((this.active + 5) % 6); break;
       case 'attack':
