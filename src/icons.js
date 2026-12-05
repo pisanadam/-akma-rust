@@ -1,0 +1,275 @@
+// YABAN'a özel çizilmiş SVG ikonlar (emoji yerine). 32x32 ızgara, koyu dış çizgi.
+const O = '#1b130c';
+const sw = 'stroke="' + O + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+// varsayılan çizgi özniteliklerini, ek özniteliklerle birleştir (aynı öznitelik iki kez yazılmasın)
+const attrs = (extra) => {
+  const m = {};
+  for (const src of [sw, extra || '']) for (const [, k, v] of src.matchAll(/([\w-]+)="([^"]*)"/g)) m[k] = v;
+  return Object.entries(m).map(([k, v]) => `${k}="${v}"`).join(' ');
+};
+const P = (d, f = 'none', extra = '') => `<path d="${d}" fill="${f}" ${attrs(extra)}/>`;
+const Pn = (d, f) => `<path d="${d}" fill="${f}"/>`; // çizgisiz
+const R = (x, y, w, h, f, rx = 1.5, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" ${attrs(extra)}/>`;
+const Ci = (cx, cy, r, f, extra = '') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}" ${attrs(extra)}/>`;
+const Cn = (cx, cy, r, f) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${f}"/>`;
+const L = (x1, y1, x2, y2, c = O, w = 1.6) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const svg = (body, px = '') => `<svg class="svgi" viewBox="0 0 32 32" ${px ? `width="${px}" height="${px}"` : ''} xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+
+// --- yapı taşları ---
+const rockShape = (f, fl = []) => P('M5 22 L7 12 L14 7 L23 8 L28 15 L26 24 L16 27 Z', f) + P('M14 7 L16 15 L28 15 M16 15 L16 27', 'none', 'stroke-opacity=".35"') + fl.map(([x, y, c]) => Pn(`M${x} ${y} l2 -1 l1 2 l-2 1 z`, c)).join('');
+const handle = (x1, y1, x2, y2, c = '#8a5a32') => L(x1, y1, x2, y2, O, 5) + L(x1, y1, x2, y2, c, 3);
+const flame = (x, y, s = 1) => P(`M${x} ${y} c${-5 * s} ${-3 * s} ${-3 * s} ${-9 * s} ${0} ${-13 * s} c${0} ${4 * s} ${5 * s} ${5 * s} ${3 * s} ${9 * s} c${1 * s} ${-1 * s} ${2 * s} ${-2 * s} ${2 * s} ${-4 * s} c${2 * s} ${4 * s} ${0} ${8 * s} ${-5 * s} ${8 * s} z`, '#f08a2a') + Pn(`M${x} ${y - 1 * s} c${-2 * s} ${-2 * s} ${-1 * s} ${-5 * s} ${1 * s} ${-7 * s} c${0} ${3 * s} ${3 * s} ${3 * s} ${1 * s} ${7 * s} z`, '#ffd65a');
+const shirt = (f, d = '#0003') => P('M10 6 L6 8 L3 14 L7 16 L9 13 L9 27 L23 27 L23 13 L25 16 L29 14 L26 8 L22 6 C20 9 12 9 10 6 Z', f) + Pn('M12 13 h8 v2 h-8z', d);
+const pants = (f) => P('M8 5 L24 5 L26 27 L19 27 L16 13 L13 27 L6 27 Z', f) + L(8, 9, 24, 9, O, 1.2);
+const boots = (f, s = '#3a2a1a') => P('M7 6 L14 6 L14 19 L24 21 C27 22 28 24 27 27 L5 27 L6 19 Z', f) + P('M5 27 L27 27 L27 24', 'none') + Pn('M6 25 h21 v2 h-21z', s);
+const hood = (f) => P('M16 4 C8 4 5 11 5 18 L5 27 L10 27 L10 18 C10 14 13 12 16 12 C19 12 22 14 22 18 L22 27 L27 27 L27 18 C27 11 24 4 16 4 Z', f) + Pn('M12 18 c0 -3 8 -3 8 0 v9 h-8z', '#2a1c12');
+const can = (f, label) => R(9, 6, 14, 21, f, 3) + P('M9 9 h14 M9 24 h14', 'none') + R(11, 12, 10, 9, label, 1);
+const seedPack = (c1, c2) => P('M8 5 L24 5 L25 27 L7 27 Z', '#d8c8a0') + P('M8 5 L24 5 L24 9 L8 9 Z', c2) + Ci(16, 17, 5, c1) + P('M16 22 L16 25', 'none');
+const fish = (f, s = 1, belly = '#e8e0d0') => `<g transform="translate(16 16) scale(${s}) translate(-16 -16)">` + P('M4 16 C9 8 20 8 25 16 C20 24 9 24 4 16 Z', f) + P('M25 16 L30 10 L30 22 Z', f) + Pn('M7 17 C11 21 19 21 23 17 C19 19 11 19 7 17Z', belly) + Cn(9, 14, 1.4, O) + P('M14 12 C15 14 15 18 14 20', 'none', 'stroke-opacity=".5"') + '</g>';
+const gunBody = (len, f, stock = '#6b4a2b') => P(`M3 12 L${len} 12 L${len} 16 L12 16 L11 21 L7 21 L8 16 L3 16 Z`, f) + (stock ? P('M3 12 L3 18 L1 22 L1 13 Z', stock) : '');
+const bullet = (x, y, h, c = '#c8a040', tip = '#b07030') => R(x, y + 3, 4, h - 3, c, 0.6) + P(`M${x} ${y + 3} C${x} ${y} ${x + 4} ${y} ${x + 4} ${y + 3}`, tip);
+
+export const ITEM_ICONS = {
+  wood: P('M4 20 L22 11 L25 16 L7 25 Z', '#8a5a32') + `<ellipse cx="23.5" cy="13.5" rx="3" ry="3.4" fill="#d6aa6a" ${sw}/>` + P('M6 13 L20 6 L22 10 L8 17 Z', '#9c6a3c') + `<ellipse cx="21" cy="8" rx="2.4" ry="2.6" fill="#e0b878" ${sw}/>` + Cn(23.5, 13.5, 1, '#8a5a32'),
+  stone: rockShape('#9a958e'),
+  metal_ore: rockShape('#7a6a5e', [[10, 15, '#e07a40'], [19, 11, '#e07a40'], [20, 20, '#c86a30'], [12, 21, '#e07a40']]),
+  sulfur_ore: rockShape('#8a8270', [[10, 15, '#f0d040'], [19, 11, '#f0d040'], [20, 20, '#e8c030'], [12, 21, '#f0d040']]),
+  cloth: P('M5 12 C9 8 23 8 27 12 L27 22 C23 26 9 26 5 22 Z', '#b8c070') + P('M5 12 C9 16 23 16 27 12', 'none') + P('M10 15 L10 24 M16 16 L16 25 M22 15 L22 24', 'none', 'stroke-opacity=".35"'),
+  charcoal: P('M5 22 L9 14 L16 15 L18 23 L10 26 Z', '#2a2a2a') + P('M15 14 L21 7 L28 11 L26 19 L18 20 Z', '#3a3634') + Pn('M20 10 l3 1 l-2 2z', '#666'),
+  mushroom: P('M4 16 C4 7 28 7 28 16 Z', '#b84a30') + R(13, 16, 6, 10, '#efe4cc', 2) + Cn(10, 12, 1.6, '#f4e8d0') + Cn(18, 10, 1.4, '#f4e8d0') + Cn(23, 13, 1.2, '#f4e8d0'),
+  raw_meat: P('M6 12 C6 6 16 4 22 8 C28 12 28 22 20 25 C12 28 6 22 6 12 Z', '#d0423a') + P('M10 13 C12 10 18 10 21 14', 'none', 'stroke="#f0c0b0"') + Ci(22, 21, 2.6, '#f0e8d8'),
+  cooked_meat: P('M6 12 C6 6 16 4 22 8 C28 12 28 22 20 25 C12 28 6 22 6 12 Z', '#8a4a24') + P('M10 12 L18 20 M13 9 L22 17', 'none', 'stroke="#4a2410" stroke-width="2"') + Ci(22, 21, 2.6, '#f0e8d8'),
+  fish_raw: fish('#7a98a8'),
+  fish_big: fish('#d88a3a', 1.08, '#f4d8b0'),
+  fish_cooked: `<ellipse cx="16" cy="21" rx="13" ry="5" fill="#e8e4dc" ${sw}/>` + `<g transform="translate(0 -3)">${fish('#a8643a', 0.85, '#d8a070')}</g>`,
+  fish_cooked_big: `<ellipse cx="16" cy="21" rx="14" ry="6" fill="#e8e4dc" ${sw}/>` + `<g transform="translate(0 -3)">${fish('#9a5426', 1, '#d8a070')}</g>` + Cn(26, 21, 1.5, '#5a9a3a'),
+  fishing_rod: L(5, 28, 26, 4, O, 3.4) + L(5, 28, 26, 4, '#8a5a32', 1.8) + Ci(10, 22, 3, '#9a9a9a') + P('M26 4 C29 12 27 20 24 26', 'none', 'stroke="#ddd" stroke-width="1"') + Ci(24, 26, 1.8, '#e83a2a'),
+  leather: P('M8 6 C12 8 20 8 24 6 L27 12 L24 16 L27 26 C20 24 12 24 5 26 L8 16 L5 12 Z', '#a8743e') + P('M12 13 C14 15 18 15 20 13', 'none', 'stroke-opacity=".4"'),
+  arrow: L(6, 26, 25, 7, O, 3.2) + L(6, 26, 25, 7, '#c0965e', 1.6) + P('M25 7 L21 8 L28 4 L24 11 Z', '#9aa0a8') + P('M6 26 L4 22 L9 23 Z M6 26 L10 28 L9 23 Z', '#e8e0d0'),
+  metal_frag: P('M4 20 L10 12 L15 18 L9 25 Z', '#a8acb0') + P('M15 11 L22 5 L27 12 L20 17 Z', '#8a9096') + P('M16 21 L24 18 L27 26 L18 27 Z', '#b8bcc0'),
+  sulfur: P('M3 26 C6 16 12 12 16 12 C20 12 26 16 29 26 Z', '#e8d040') + Cn(12, 19, 1.2, '#fff6a0') + Cn(19, 17, 1, '#fff6a0') + Cn(22, 22, 1.2, '#c0a020'),
+  gunpowder: P('M3 26 C6 16 12 12 16 12 C20 12 26 16 29 26 Z', '#3a3a3e') + Cn(12, 20, 1.2, '#777') + Cn(19, 17, 1, '#777') + Cn(22, 22, 1.2, '#555'),
+  scrap: P('M5 23 L8 9 L20 7 L18 15 L26 17 L23 26 Z', '#8a8478') + Ci(13, 14, 2.4, '#b0aaa0') + P('M18 20 L22 22', 'none') + Pn('M7 20 l3 -1 l1 2z', '#a85a2a'),
+  rope: Ci(16, 16, 11, '#b89a62') + Ci(16, 16, 7, '#c8aa72') + Ci(16, 16, 3, '#a88a52') + P('M27 16 C29 20 29 24 26 27', 'none', 'stroke-width="2.4"'),
+  tarp: P('M4 9 L28 7 L27 24 L5 26 Z', '#4a6a8a') + P('M4 9 L16 16 L28 7 M16 16 L16 25', 'none', 'stroke-opacity=".45"') + Ci(6, 11, 1, '#ddd') + Ci(26, 9, 1, '#ddd'),
+  gears: P('M16 3 L19 3 L19.6 7 L23 8.5 L26 6 L28 8.3 L25.5 11.4 L27 15 L31 15.6 L31 18.6 L27 19.2 L25.5 22.7 L28 25.8 L26 28 L23 25.6 L19.6 27 L19 31 L16 31 L15.4 27 L12 25.6 L9 28 L7 25.8 L9.5 22.7 L8 19.2 L4 18.6 L4 15.6 L8 15 L9.5 11.4 L7 8.3 L9 6 L12 8.5 L15.4 7 Z', '#a8a49c', 'transform="translate(-1.5 -1)"') + Ci(16, 16, 4, '#5a5650'),
+  blade: P('M4 26 L22 6 C26 4 28 6 26 10 L8 28 Z', '#c8ccd0') + P('M4 26 L8 28 L10 26 L6 24 Z', '#5a4a3a') + P('M10 21 L23 8', 'none', 'stroke-opacity=".3"'),
+  pipe: R(4, 11, 24, 10, '#8a9096', 2) + `<ellipse cx="27" cy="16" rx="2.5" ry="5" fill="#3a3e42" ${sw}/>` + P('M9 11 L9 21 M21 11 L21 21', 'none', 'stroke-opacity=".4"'),
+  spring: P('M8 5 L24 8 L8 11 L24 14 L8 17 L24 20 L8 23 L24 26', 'none', 'stroke="#1b130c" stroke-width="4"') + P('M8 5 L24 8 L8 11 L24 14 L8 17 L24 20 L8 23 L24 26', 'none', 'stroke="#b8bcc0" stroke-width="2"'),
+  sewing: R(5, 13, 11, 13, '#c8a070', 1) + R(4, 11, 13, 3, '#8a5a32', 1) + R(4, 25, 13, 3, '#8a5a32', 1) + P('M6 16 h9 M6 19 h9 M6 22 h9', 'none', 'stroke="#b03a3a"') + L(19, 27, 28, 5, O, 2.6) + L(19, 27, 28, 5, '#d8dce0', 1.2),
+  can_beans: can('#a8acb0', '#c85a2a') + Cn(14, 16, 1.4, '#f0d8a0') + Cn(18, 17, 1.4, '#f0d8a0'),
+  water_bottle: P('M13 3 L19 3 L19 8 C24 10 24 13 24 16 L24 27 C24 29 8 29 8 27 L8 16 C8 13 8 10 13 8 Z', '#8ac4e8') + Pn('M9.6 17 L22.4 17 L22.4 27 C20 28 12 28 9.6 27Z', '#3a8ac8') + R(12, 2, 8, 3, '#4a4a4a', 1),
+  medkit: R(4, 9, 24, 18, '#e8e4dc', 2) + P('M12 9 L12 6 L20 6 L20 9', 'none') + Pn('M14 12 h4 v5 h5 v4 h-5 v5 h-4 v-5 h-5 v-4 h5z', '#d03a30'),
+  bandage: `<ellipse cx="11" cy="16" rx="6" ry="9" fill="#efe8dc" ${sw}/>` + P('M11 7 L25 9 L25 23 L11 25', '#e8e0d2') + `<ellipse cx="11" cy="16" rx="2.4" ry="4" fill="#c8bfb0" ${sw}/>` + Pn('M18 13 h3 v2 h-3z', '#c03030'),
+  burlap_shirt: shirt('#b59a6a'),
+  burlap_pants: pants('#a8905e'),
+  burlap_shoes: boots('#b59a6a'),
+  hide_hood: hood('#8a5a3a'),
+  hide_vest: P('M10 5 L6 9 L6 27 L15 27 L15 12 Z M22 5 L26 9 L26 27 L17 27 L17 12 Z', '#8a5a3a') + Ci(13, 18, 0.8, '#ddd') + Ci(13, 23, 0.8, '#ddd'),
+  hide_pants: pants('#7a4e32'),
+  hide_boots: boots('#7a4e32', '#2a1a10'),
+  metal_mask: P('M7 6 L25 6 L26 18 C26 24 21 28 16 28 C11 28 6 24 6 18 Z', '#9a9ca0') + Pn('M9 13 h6 v2.5 h-6z M17 13 h6 v2.5 h-6z', '#1b130c') + P('M11 21 h10 M12 24 h8', 'none') + Ci(8, 8, 0.7, '#555') + Ci(24, 8, 0.7, '#555'),
+  metal_plate: P('M9 5 L6 8 L6 27 L26 27 L26 8 L23 5 C21 8 11 8 9 5 Z', '#9a9ca0') + P('M6 15 h20 M6 21 h20', 'none', 'stroke-opacity=".45"') + Ci(9, 11, 0.8, '#555') + Ci(23, 11, 0.8, '#555'),
+  rock: rockShape('#8a857e'),
+  torch: handle(9, 29, 18, 12) + R(15, 9, 6, 6, '#b8a070', 1, 'transform="rotate(28 18 12)"') + flame(19, 10, 0.85),
+  hatchet: handle(8, 29, 20, 5) + P('M17 6 L26 3 C29 8 28 14 24 15 L19 12 Z', '#9a958e'),
+  pickaxe: handle(8, 29, 18, 7) + P('M4 11 C10 3 22 2 29 8 L27 10 C21 6 13 7 7 13 Z', '#9a958e'),
+  spear: L(4, 29, 25, 7, O, 4) + L(4, 29, 25, 7, '#9c6a3c', 2.2) + P('M23 9 L24 4 L30 2 L28 8 Z', '#d8d0c0') + P('M21 11 L23 9 L25 11', 'none'),
+  bow: P('M8 3 C24 8 24 24 8 29', 'none', 'stroke="#1b130c" stroke-width="5"') + P('M8 3 C24 8 24 24 8 29', 'none', 'stroke="#9c6a3c" stroke-width="3"') + L(8, 3, 8, 29, '#e8e0d0', 1.2) + L(9, 16, 28, 16, O, 1.6) + P('M28 16 L25 14 L25 18 Z', '#9aa0a8'),
+  hatchet_metal: handle(8, 29, 20, 5, '#5a4a3a') + P('M17 6 L26 3 C29 8 28 14 24 15 L19 12 Z', '#c8d0d8') + P('M25 4 C27 8 27 12 24 14', 'none', 'stroke="#fff" stroke-opacity=".6" stroke-width="1"'),
+  pickaxe_metal: handle(8, 29, 18, 7, '#5a4a3a') + P('M4 11 C10 3 22 2 29 8 L27 10 C21 6 13 7 7 13 Z', '#c8d0d8'),
+  machete: P('M10 21 L26 4 C29 3 30 6 28 8 L14 25 Z', '#c8ccd0') + handle(4, 29, 10, 22, '#3a2a20') + L(9, 20, 15, 26, O, 3),
+  pistol: P('M4 9 L27 9 L27 15 L14 15 L13 18 L11 18 L10 27 L4 27 L6 15 L4 15 Z', '#4a4c50') + R(24, 7, 3, 2, '#2a2a2a', 0.5) + P('M11 15 L11 19 L14 19', 'none'),
+  shotgun: gunBody(30, '#4a4c50') + R(14, 15, 9, 3, '#6b4a2b', 1),
+  rifle: gunBody(30, '#3e4a3a') + R(10, 8, 9, 3.5, '#2a2a2a', 1) + P('M18 16 L19 22 L21 22 L21 16', '#2a2a2a'),
+  ammo_pistol: bullet(7, 8, 16) + bullet(14, 10, 16) + bullet(21, 8, 16),
+  ammo_shell: R(5, 10, 8, 17, '#c83a2a', 1.5) + R(5, 23, 8, 4, '#c8a040', 0.6) + R(16, 6, 8, 17, '#c83a2a', 1.5) + R(16, 19, 8, 4, '#c8a040', 0.6),
+  ammo_rifle: bullet(6, 4, 24, '#c8a040', '#9a5a30') + bullet(14, 4, 24, '#c8a040', '#9a5a30') + bullet(22, 4, 24, '#c8a040', '#9a5a30'),
+  hammer: handle(8, 29, 18, 10) + R(10, 3, 16, 8, '#8a8a8a', 1.5, 'transform="rotate(30 18 7)"'),
+  plan: P('M5 4 L23 4 L27 8 L27 28 L5 28 Z', '#2a5d9a') + P('M23 4 L23 8 L27 8', '#8ab0d8') + P('M9 10 h12 v10 h-12z M9 15 h12 M15 10 v10', 'none', 'stroke="#d8e8f8" stroke-width="1.2"') + P('M9 24 h8', 'none', 'stroke="#d8e8f8"'),
+  campfire: L(5, 27, 27, 21, O, 4.4) + L(5, 27, 27, 21, '#8a5a32', 2.6) + L(5, 21, 27, 27, O, 4.4) + L(5, 21, 27, 27, '#9c6a3c', 2.6) + flame(16, 24, 1.15),
+  box: R(4, 9, 24, 17, '#a8743e', 1.5) + P('M4 14 h24 M4 20 h24', 'none', 'stroke-opacity=".4"') + R(13, 12, 6, 5, '#5a5a5a', 1),
+  box_large: R(2, 8, 28, 19, '#8a6238', 1.5) + P('M2 13 h28', 'none') + P('M9 8 v19 M23 8 v19', 'none', 'stroke-opacity=".4"') + R(13, 11, 6, 5, '#8a8a8a', 1) + R(2, 8, 28, 3, '#7a7a7a', 1),
+  door: R(8, 3, 16, 26, '#9c6a3c', 1) + P('M12 3 v26 M16 3 v26 M20 3 v26', 'none', 'stroke-opacity=".3"') + P('M8 10 L24 22', 'none', 'stroke-opacity=".5"') + Ci(21, 16, 1.4, '#c8a040'),
+  door_metal: R(8, 3, 16, 26, '#9a9ca0', 1) + R(11, 6, 10, 8, '#8a8c90', 0.5) + R(11, 17, 10, 9, '#8a8c90', 0.5) + Ci(21, 16, 1.4, '#3a3a3a'),
+  furnace: P('M5 28 L7 12 C7 6 25 6 25 12 L27 28 Z', '#8a8580') + R(13, 2, 6, 6, '#6a6560', 1) + P('M11 28 L11 21 C11 17 21 17 21 21 L21 28', '#3a2a20') + flame(16, 27, 0.6) + P('M7 18 h4 M21 14 h4 M7 24 h3', 'none', 'stroke-opacity=".35"'),
+  workbench: R(3, 11, 26, 4, '#9c6a3c', 1) + P('M6 15 L6 28 M26 15 L26 28', 'none', 'stroke-width="3"') + R(5, 20, 22, 2, '#8a5a32', 0.5) + R(18, 6, 7, 5, '#7a7e84', 1) + R(20, 4, 3, 2, '#5a5e64', 0.5),
+  bomb_can: can('#a8acb0', '#3a6a3a') + P('M16 6 C16 3 19 2 21 4', 'none', 'stroke="#c8a070"') + Cn(21.5, 3.5, 1.8, '#ffb040'),
+  satchel: P('M6 12 L26 12 L27 27 L5 27 Z', '#6b5a3a') + P('M6 12 C6 6 26 6 26 12', 'none', 'stroke-width="2.2"') + R(8, 16, 16, 6, '#8a7a50', 1) + Ci(13, 19, 2, '#c03a2a') + P('M24 12 C26 8 29 8 29 5', 'none', 'stroke="#c8a070"') + Cn(29, 4.5, 1.6, '#ffb040'),
+  c4: R(3, 10, 26, 14, '#d8d0b0', 1.5) + R(5, 13, 10, 8, '#c8c0a0', 1) + R(18, 13, 8, 5, '#2a2a2a', 0.8) + Cn(20, 15.5, 1, '#ff3020') + Cn(24, 15.5, 1, '#40d040') + P('M15 17 C16 21 19 22 21 21', 'none', 'stroke="#c83a2a"'),
+  boat: P('M2 16 L30 16 L26 25 L7 25 Z', '#8a5a32') + P('M2 16 L30 16', 'none', 'stroke-width="2.4"') + P('M5 20 h22', 'none', 'stroke-opacity=".4"') + L(10, 8, 22, 22, O, 2.8) + L(10, 8, 22, 22, '#c0965e', 1.4) + P('M3 28 C8 26 12 30 16 28 C20 26 24 30 29 28', 'none', 'stroke="#4a8ac8" stroke-width="2"'),
+  codelock: R(7, 4, 18, 24, '#3a6a4a', 2) + R(10, 7, 12, 5, '#a8e0a0', 1) + [0, 1, 2].map((r) => [0, 1, 2].map((c) => Cn(11.5 + c * 4.5, 16 + r * 4, 1.4, '#e8e8e8')).join('')).join(''),
+  planter: R(3, 18, 26, 9, '#8a5a32', 1) + Pn('M4 18 h24 v3 h-24z', '#3a2a1a') + P('M16 18 L16 9', 'none', 'stroke="#2a4a1a" stroke-width="2"') + P('M16 12 C12 12 9 9 9 6 C13 6 16 8 16 12 Z', '#6aae3a') + P('M16 10 C19 10 23 8 23 4 C19 4 16 6 16 10 Z', '#7ac04a'),
+  watercatch: P('M3 6 L29 6 L19 14 L13 14 Z', '#4a6a8a') + R(9, 14, 14, 14, '#7a7e84', 2) + Pn('M10.6 18 h10.8 v8.4 h-10.8z', '#3a8ac8') + P('M9 19 h14 M9 24 h14', 'none', 'stroke-opacity=".4"'),
+  cupboard: R(7, 3, 18, 26, '#a8743e', 1.5) + P('M16 3 v26', 'none') + Ci(14, 15, 1, '#3a3a3a') + Ci(18, 15, 1, '#3a3a3a') + Cn(22, 6, 1.2, '#ffd65a') + R(9, 22, 14, 4, '#7a7a7a', 0.5),
+  seed_hemp: seedPack('#6aae3a', '#4a8a2a'),
+  seed_corn: seedPack('#e8c840', '#c8a020'),
+  seed_pumpkin: seedPack('#e07a20', '#b85a10'),
+  corn: P('M16 3 C22 6 22 24 16 29 C10 24 10 6 16 3 Z', '#e8c840') + P('M13 9 h6 M12 13 h8 M12 17 h8 M12 21 h8 M13 25 h6', 'none', 'stroke="#b8961a" stroke-width="1"') + P('M16 29 C10 26 6 20 7 12 C10 16 12 22 16 29 Z M16 29 C22 26 26 20 25 12 C22 16 20 22 16 29 Z', '#6aae3a'),
+  pumpkin: `<ellipse cx="16" cy="18" rx="13" ry="10" fill="#e07a20" ${sw}/>` + P('M16 8 C11 12 11 24 16 28 C21 24 21 12 16 8', 'none', 'stroke-opacity=".5"') + P('M8 10 C5 14 5 22 8 26 M24 10 C27 14 27 22 24 26', 'none', 'stroke-opacity=".35"') + R(14.5, 4, 3, 5, '#4a7a2a', 1),
+  sleepbag: R(3, 12, 22, 14, '#4e6b3a', 4) + `<ellipse cx="25" cy="19" rx="5" ry="7" fill="#5e7b4a" ${sw}/>` + `<ellipse cx="25" cy="19" rx="2.5" ry="3.8" fill="#3e5b2a" ${sw}/>` + R(4, 8, 9, 5, '#d8d0b8', 2),
+};
+
+// --- arayüz ikonları ---
+const UI = {
+  heart: P('M16 27 C6 20 3 15 3 10.5 C3 6.5 6 4 9.5 4 C12.5 4 14.6 5.8 16 8 C17.4 5.8 19.5 4 22.5 4 C26 4 29 6.5 29 10.5 C29 15 26 20 16 27 Z', '#e04848'),
+  food: ITEM_ICONS.cooked_meat,
+  water: P('M16 3 C16 3 6 14 6 20 C6 25.5 10.5 29 16 29 C21.5 29 26 25.5 26 20 C26 14 16 3 16 3 Z', '#3a9ae0') + P('M11 20 C11 23 13 25 15 25', 'none', 'stroke="#fff" stroke-opacity=".7" stroke-width="1.6"'),
+  map: P('M3 7 L11 4 L21 7 L29 4 L29 25 L21 28 L11 25 L3 28 Z', '#d8c898') + P('M11 4 L11 25 M21 7 L21 28', 'none', 'stroke-opacity=".5"') + P('M6 19 C9 14 14 20 18 13 C20 10 24 12 26 9', 'none', 'stroke="#b03a2a" stroke-dasharray="2 2"') + P('M24 20 l3 3 m0 -3 l-3 3', 'none', 'stroke="#b03a2a" stroke-width="2"'),
+  craft: handle(5, 28, 17, 14) + R(10, 4, 14, 7, '#8a8a8a', 1.5, 'transform="rotate(42 17 7.5)"') + P('M27 28 L18 19 M20 21 C17 21 15 17 17 14 L20 17 L23 16 L22 13 L19 10 C22 8 26 10 26 14 C26 15 25.5 16.5 25 17 Z', '#b8bcc0'),
+  backpack: P('M8 10 C8 4 24 4 24 10 L26 27 C26 28 6 28 6 27 Z', '#7a6a3a') + P('M12 9 C12 5 20 5 20 9', 'none') + R(10, 15, 12, 8, '#6a5a2e', 1.5) + P('M10 18 h12', 'none'),
+  pause: R(8, 6, 6, 20, '#e8e0d0', 1.5) + R(18, 6, 6, 20, '#e8e0d0', 1.5),
+  fist: P('M8 14 C8 10 10 9 12 10 C12 8 14 7 16 8 C17 6 20 6 21 8 C23 7 25 9 25 11 L25 20 C25 25 21 28 16 28 C11 28 8 25 8 21 Z', '#e8b888') + P('M12 10 L12 15 M16 8 L16 15 M21 8 L21 15 M8 16 C11 15 13 16 14 19', 'none', 'stroke-opacity=".6"'),
+  hand: P('M10 28 C7 24 5 19 5 16 C5 14 7 13 9 15 L10 17 L10 6 C10 4 13 4 13 6 L13 14 L13 4 C13 2 16 2 16 4 L16 14 L16 5 C16 3 19 3 19 5 L19 15 L19 8 C19 6 22 6 22 8 L22 21 C22 25 20 28 17 28 Z', '#e8b888'),
+  jump: P('M16 4 L26 15 L20 15 L20 27 L12 27 L12 15 L6 15 Z', '#e8e0d0'),
+  crouch: P('M16 28 L26 17 L20 17 L20 5 L12 5 L12 17 L6 17 Z', '#e8e0d0'),
+  build: ITEM_ICONS.plan,
+  wall: R(3, 6, 26, 21, '#b0583a', 1) + P('M3 13 h26 M3 20 h26 M11 6 v7 M21 6 v7 M7 13 v7 M16 13 v7 M25 13 v7 M11 20 v7 M21 20 v7', 'none', 'stroke-opacity=".55"'),
+  reload: P('M25 12 A10 10 0 1 0 26 19', 'none', 'stroke="#1b130c" stroke-width="5"') + P('M25 12 A10 10 0 1 0 26 19', 'none', 'stroke="#e8e0d0" stroke-width="3"') + P('M29 5 L27 14 L19 11 Z', '#e8e0d0'),
+  compass: Ci(16, 16, 12, '#d8d0b8') + P('M16 6 L19 16 L16 26 L13 16 Z', '#e8e8e8') + Pn('M16 6 L19 16 L13 16 Z', '#d03a30') + Cn(16, 16, 1.5, O),
+  sun: Ci(16, 16, 6.5, '#ffc838') + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i * Math.PI / 4; return L(16 + Math.cos(a) * 9.5, 16 + Math.sin(a) * 9.5, 16 + Math.cos(a) * 13, 16 + Math.sin(a) * 13, '#ffc838', 2.4); }).join(''),
+  moon: P('M20 4 C12 5 7 11 7 18 C7 25 13 29 20 28 C25 27 28 24 29 21 C21 24 14 17 20 4 Z', '#e8e0b8'),
+  thermo: R(13, 3, 6, 18, '#e8e8e8', 3) + Ci(16, 24, 5, '#e04838') + Pn('M14.8 10 h2.4 v12 h-2.4z', '#e04838'),
+  cloud: P('M8 25 C3 25 3 18 8 17 C8 11 15 9 18 13 C21 10 27 12 27 17 C31 18 30 25 26 25 Z', '#d8dce2'),
+  rain: P('M8 19 C3 19 3 12 8 11 C8 5 15 3 18 7 C21 4 27 6 27 11 C31 12 30 19 26 19 Z', '#a8b0bc') + L(10, 23, 8, 28, '#3a9ae0', 2) + L(16, 23, 14, 28, '#3a9ae0', 2) + L(22, 23, 20, 28, '#3a9ae0', 2),
+  storm: P('M8 18 C3 18 3 11 8 10 C8 4 15 2 18 6 C21 3 27 5 27 10 C31 11 30 18 26 18 Z', '#6a7280') + P('M17 16 L12 24 L16 24 L13 30 L21 21 L17 21 L20 16 Z', '#ffd040'),
+  fog: [8, 13, 18, 23].map((y, i) => L(4 + (i % 2) * 3, y, 28 - (i % 2) * 2, y, '#c8ccd2', 3)).join(''),
+  plane: P('M16 3 C17.5 3 18 5 18 7 L18 13 L29 19 L29 22 L18 19 L18 25 L21 27 L21 29 L16 28 L11 29 L11 27 L14 25 L14 19 L3 22 L3 19 L14 13 L14 7 C14 5 14.5 3 16 3 Z', '#d8dce2'),
+  boom: P('M16 2 L19 10 L28 6 L23 14 L31 18 L22 20 L25 29 L17 23 L11 30 L11 21 L2 20 L9 14 L4 6 L13 10 Z', '#ffb030') + P('M16 9 L18 14 L23 13 L20 17 L23 21 L18 20 L16 24 L14 20 L9 21 L12 17 L9 13 L14 14 Z', '#ffe070', 'stroke="none"'),
+  warn: P('M16 3 L30 28 L2 28 Z', '#f0c030') + R(14.5, 11, 3, 9, O, 1, 'stroke="none"') + Cn(16, 24, 1.8, O),
+  shield: P('M16 3 L27 7 C27 18 23 25 16 29 C9 25 5 18 5 7 Z', '#6a8ab0') + P('M16 7 L23 9.5 C23 17 20.5 22 16 25 Z', '#8aaad0', 'stroke="none"'),
+  skull: P('M16 3 C9 3 5 8 5 14 C5 18 7 20 9 21 L9 26 L23 26 L23 21 C25 20 27 18 27 14 C27 8 23 3 16 3 Z', '#e8e4d8') + Cn(11.5, 14, 3, O) + Cn(20.5, 14, 3, O) + P('M16 18 L14.5 21 L17.5 21 Z', O) + P('M13 26 v-3 M16 26 v-3 M19 26 v-3', 'none'),
+  target: Ci(16, 16, 12, '#e8e4d8') + Ci(16, 16, 8, '#d03a30') + Ci(16, 16, 4, '#e8e4d8') + Cn(16, 16, 1.6, '#d03a30'),
+  check: P('M5 17 L12 24 L27 8', 'none', 'stroke="#1b130c" stroke-width="5"') + P('M5 17 L12 24 L27 8', 'none', 'stroke="#7ac04a" stroke-width="3"'),
+  close: P('M8 8 L24 24 M24 8 L8 24', 'none', 'stroke="#1b130c" stroke-width="5"') + P('M8 8 L24 24 M24 8 L8 24', 'none', 'stroke="#e8e0d0" stroke-width="3"'),
+  trash: P('M8 9 L24 9 L22 28 L10 28 Z', '#9a9ca0') + R(5, 6, 22, 3, '#7a7c80', 1) + R(13, 3, 6, 3, '#7a7c80', 1) + P('M13 13 v11 M19 13 v11', 'none'),
+  lock: P('M10 14 L10 10 C10 3 22 3 22 10 L22 14', 'none', 'stroke-width="3"') + R(6, 14, 20, 14, '#e0b040', 2) + Cn(16, 20, 2, O) + R(15, 20, 2, 5, O, 0.5),
+  unlock: P('M10 14 L10 10 C10 3 22 3 22 8', 'none', 'stroke-width="3"') + R(6, 14, 20, 14, '#a8acb0', 2) + Cn(16, 20, 2, O),
+  up: P('M16 4 L27 16 L20 16 L20 28 L12 28 L12 16 L5 16 Z', '#7ac04a'),
+  play: P('M9 5 L26 16 L9 27 Z', '#7ac04a'),
+  stop: R(7, 7, 18, 18, '#d04838', 2),
+  plus: P('M16 5 v22 M5 16 h22', 'none', 'stroke="#1b130c" stroke-width="6"') + P('M16 5 v22 M5 16 h22', 'none', 'stroke="#7ac04a" stroke-width="3.4"'),
+  question: Ci(16, 16, 13, '#5a8ac8') + P('M11.5 12 C11.5 7 20.5 7 20.5 12 C20.5 15.5 16 15.5 16 19', 'none', 'stroke="#fff" stroke-width="3"') + Cn(16, 24, 1.8, '#fff'),
+  gear: ITEM_ICONS.gears,
+  globe: Ci(16, 16, 12.5, '#3a8ac8') + P('M9 8 C13 9 12 13 15 14 C18 15 17 19 14 20 C11 21 10 25 11 27 M20 5 C19 8 22 10 25 9 M22 18 C24 17 27 19 27 22 C25 25 23 23 22 18 Z', '#6aae3a', 'stroke-width="1.2"'),
+  island: P('M2 24 C6 19 12 17 17 18 C22 18 27 20 30 24 Z', '#d8c088') + P('M2 27 C7 25 11 29 16 27 C21 25 25 29 30 27', 'none', 'stroke="#3a8ac8" stroke-width="2"') + P('M15 19 C15 14 16 10 18 7', 'none', 'stroke="#7a5a32" stroke-width="2.4"') + P('M18 7 C14 5 10 7 9 10 C12 8 15 8 18 7 C21 4 25 5 27 8 C24 7 21 7 18 7 C20 9 21 12 20 14', '#4a9a3a'),
+  phone: R(9, 3, 14, 26, '#3a3e44', 2.5) + R(11, 6, 10, 17, '#8ac4e8', 0.5) + Cn(16, 26, 1.2, '#888'),
+  home: P('M4 15 L16 4 L28 15 L25 15 L25 28 L7 28 L7 15 Z', '#c8a070') + P('M3 15 L16 3 L29 15', 'none', 'stroke-width="2.6"') + R(13, 19, 6, 9, '#7a4e2e', 0.5),
+  save: P('M5 4 L23 4 L28 9 L28 28 L5 28 Z', '#4a6a9a') + R(9, 4, 12, 8, '#d8e0e8', 0.5) + R(9, 17, 15, 11, '#e8ecf0', 0.5),
+  sick: Ci(16, 16, 12.5, '#a8d070') + Cn(11.5, 13, 1.8, O) + Cn(20.5, 13, 1.8, O) + P('M10 21 C13 18 19 18 22 21', 'none', 'stroke-width="2"'),
+  hot: Ci(16, 16, 12.5, '#f08a4a') + Cn(11.5, 13, 1.8, O) + Cn(20.5, 13, 1.8, O) + P('M11 21 C14 23 18 23 21 21', 'none', 'stroke-width="2"') + Pn('M24 6 c-2 3 0 5 2 4 c1 -2 -1 -3 -2 -4z', '#3a9ae0'),
+  cold: Ci(16, 16, 12.5, '#8ac4e8') + Cn(11.5, 13, 1.8, O) + Cn(20.5, 13, 1.8, O) + P('M10 21 L12 19 L14 21 L16 19 L18 21 L20 19 L22 21', 'none'),
+  tree: P('M16 3 L25 15 L20 15 L27 24 L5 24 L12 15 L7 15 Z', '#3a7a3a') + R(14, 24, 4, 5, '#7a4e2e', 0.5),
+  monument: P('M4 28 L4 12 L12 12 L12 6 L22 6 L22 14 L28 14 L28 28 Z', '#9a958e') + R(7, 16, 3, 4, O, 0.3, 'stroke="none"') + R(15, 10, 3, 4, O, 0.3, 'stroke="none"') + R(21, 18, 4, 4, O, 0.3, 'stroke="none"') + P('M14 28 L14 22 L18 22 L18 28', '#3a2a20'),
+  basket: P('M4 14 L28 14 L25 28 L7 28 Z', '#c8a070') + P('M8 14 C8 4 24 4 24 14', 'none', 'stroke-width="2.4"') + P('M6 19 h20 M7 24 h18 M12 14 l-1 14 M20 14 l1 14', 'none', 'stroke-opacity=".45"') + Cn(12, 12, 2.6, '#e07a20') + Cn(19, 12, 2.6, '#e8c840'),
+  sprout: P('M16 28 L16 14', 'none', 'stroke="#2a4a1a" stroke-width="2.4"') + P('M16 18 C10 18 5 14 5 8 C11 8 16 11 16 18 Z', '#6aae3a') + P('M16 15 C21 15 27 12 27 6 C21 6 16 9 16 15 Z', '#7ac04a') + P('M8 28 h16', 'none', 'stroke="#5a3a1a" stroke-width="2.4"'),
+  pin: P('M16 29 C16 29 7 18 7 12 C7 7 11 3 16 3 C21 3 25 7 25 12 C25 18 16 29 16 29 Z', '#d03a30') + Ci(16, 12, 3.5, '#fff'),
+  eat: P('M9 3 L9 12 C9 15 13 15 13 12 L13 3 M11 13 L11 29', 'none', 'stroke-width="2.2"') + P('M22 3 C18 6 18 14 21 16 L21 29', 'none', 'stroke-width="2.2"'),
+  palette: P('M16 3 C8 3 3 9 3 16 C3 23 9 29 16 29 C18 29 19 27 18 25 C17 23 19 21 21 21 L24 21 C27 21 29 19 29 15 C29 8 23 3 16 3 Z', '#d8c8a0') + Cn(9, 14, 2.2, '#d03a30') + Cn(14, 8, 2.2, '#f0c030') + Cn(21, 9, 2.2, '#3a9ae0') + Cn(24, 15, 2.2, '#6aae3a'),
+  sound: P('M4 12 L10 12 L17 5 L17 27 L10 20 L4 20 Z', '#e8e0d0') + P('M21 11 C23 13 23 19 21 21 M24 7 C28 11 28 21 24 25', 'none', 'stroke="#e8e0d0" stroke-width="2.2"'),
+  pad: P('M6 10 C2 10 2 26 6 25 C8 24 9 21 12 21 L20 21 C23 21 24 24 26 25 C30 26 30 10 26 10 Z', '#7a7e88') + P('M8 15 h6 M11 12 v6', 'none', 'stroke-width="2"') + Cn(22, 14, 1.6, '#d03a30') + Cn(25, 17, 1.6, '#3a9ae0'),
+  keyboard: R(2, 9, 28, 15, '#7a7e88', 2) + [0, 1, 2].map((r) => [0, 1, 2, 3, 4, 5].map((c) => `<rect x="${4.5 + c * 4}" y="${11.5 + r * 3.6}" width="3" height="2.4" rx=".4" fill="#e8e8e8"/>`).join('')).join(''),
+  deer: P('M8 28 L9 18 C9 15 12 14 16 14 L22 14 L24 8 C24 6 27 6 27 8 L26 14 C25 16 23 17 22 18 L22 28 M12 28 L12 18 M19 28 L19 18', '#b07a4a') + P('M24 7 L21 2 M25 7 L28 2 M22 4 L20 4', 'none'),
+  bear: Ci(9, 7, 3, '#5a3a24') + Ci(23, 7, 3, '#5a3a24') + P('M16 5 C8 5 5 11 5 17 C5 24 10 28 16 28 C22 28 27 24 27 17 C27 11 24 5 16 5 Z', '#6a4a30') + `<ellipse cx="16" cy="21" rx="5.5" ry="4.5" fill="#a8845a" ${sw}/>` + Cn(16, 19.5, 1.8, O) + Cn(11, 14, 1.6, O) + Cn(21, 14, 1.6, O),
+  fish: ITEM_ICONS.fish_raw,
+  fishBig: ITEM_ICONS.fish_big,
+  knife: ITEM_ICONS.machete,
+  flask: P('M12 3 L20 3 M13 3 L13 11 L5 26 C4 28 6 29 8 29 L24 29 C26 29 28 28 27 26 L19 11 L19 3', '#c8e0e8') + Pn('M9 20 L23 20 L26 26.5 C26 27.5 25 28 24 28 L8 28 C7 28 6 27.5 6 26.5 Z', '#6ac07a'),
+  thread: ITEM_ICONS.sewing,
+  toolbox: R(3, 12, 26, 15, '#c83a2a', 2) + P('M11 12 L11 8 L21 8 L21 12', 'none', 'stroke-width="2.4"') + P('M3 18 h26', 'none') + R(14, 16, 4, 4, '#c8a040', 0.5),
+  helmet: P('M4 22 C4 11 10 5 16 5 C22 5 28 11 28 22 Z', '#5a6a4a') + R(2, 21, 28, 4, '#4a5a3a', 1.5),
+  trident: L(16, 29, 16, 8, O, 3.2) + L(16, 29, 16, 8, '#8a5a32', 1.6) + P('M9 4 L9 11 C9 14 23 14 23 11 L23 4 M16 3 L16 12', 'none', 'stroke="#c8ccd0" stroke-width="2.4"'),
+  sword: P('M7 25 L23 5 L27 5 L27 9 L7 25', '#c8ccd0') + L(6, 19, 13, 26, O, 3) + handle(3, 29, 8, 24, '#3a2a20'),
+  log: ITEM_ICONS.wood,
+  boulder: ITEM_ICONS.stone,
+  yarn: Ci(16, 17, 11, '#c86a8a') + P('M7 12 C12 16 20 16 26 12 M6 18 C12 22 20 22 27 18 M11 7 C13 14 13 22 11 27', 'none', 'stroke-opacity=".5"'),
+  dot: Ci(16, 16, 7, '#7a7a7a'),
+  frag: ITEM_ICONS.metal_frag,
+  wheel: Ci(16, 16, 12, '#3a3a3a') + Ci(16, 16, 5, '#9a9ca0') + P('M16 4 v7 M16 21 v7 M4 16 h7 M21 16 h7', 'none', 'stroke="#9a9ca0"'),
+  bolt: R(13, 10, 6, 18, '#a8acb0', 1) + P('M9 4 L23 4 L25 10 L7 10 Z', '#8a8e92') + P('M13 15 L19 13 M13 20 L19 18 M13 25 L19 23', 'none'),
+  tent: P('M3 27 L16 5 L29 27 Z', '#8f8460') + P('M16 5 L16 27 M12 27 L16 18 L20 27', '#3a2a1a'),
+  tag: P('M4 4 L16 4 L28 16 L16 28 L4 16 Z', '#e8c840') + Ci(10, 10, 2, '#fff'),
+  arrowUp: P('M16 4 L26 14 L20 14 L20 27 L12 27 L12 14 L6 14 Z', '#e8e0d0'),
+  arrowDown: P('M16 28 L26 18 L20 18 L20 5 L12 5 L12 18 L6 18 Z', '#e8e0d0'),
+  foundation: P('M3 17 L16 10 L29 17 L16 24 Z', '#9a958e') + P('M3 17 L3 21 L16 28 L29 21 L29 17 M16 24 L16 28', '#7a756e'),
+  floor: P('M3 15 L16 8 L29 15 L16 22 Z', '#b0905e') + P('M3 15 L3 17 L16 24 L29 17 L29 15', '#8a6a3e'),
+  stairs: P('M4 28 L4 22 L10 22 L10 16 L16 16 L16 10 L22 10 L22 4 L28 4 L28 28 Z', '#b0905e'),
+  window: R(4, 4, 24, 24, '#b0583a', 1) + R(11, 10, 10, 9, '#8ac4e8', 0.5) + P('M16 10 v9 M11 14.5 h10', 'none'),
+  halfwall: R(3, 15, 26, 12, '#b0583a', 1) + P('M3 21 h26 M10 15 v6 M22 15 v6 M16 21 v6', 'none', 'stroke-opacity=".55"'),
+  roof: P('M2 22 L16 6 L30 22 Z', '#9a5a3a') + P('M8 22 L16 13 L24 22', 'none', 'stroke-opacity=".4"') + R(4, 22, 24, 4, '#8a6a3e', 0.5),
+  doorway: R(4, 4, 24, 24, '#b0583a', 1) + R(11, 11, 10, 17, '#3a2a20', 0.5),
+  hammerIcon: ITEM_ICONS.hammer,
+};
+
+export function ui(name) { return svg(UI[name] || UI.dot); }
+export function itemIcon(id) { return ITEM_ICONS[id] ? svg(ITEM_ICONS[id]) : svg(UI.dot); }
+export const UI_NAMES = UI;
+
+// Emoji → ikon eşlemesi (metinlerdeki emojileri değiştirmek için)
+const EMO = {
+  '🛠️': 'craft', '📦': 'box', '🔥': 'campfire', '🚪': 'door', '⚙️': 'gear', '🧱': 'wall', '🎣': 'fishing_rod', '🔫': 'pistol', '✋': 'hand',
+  '🌱': 'sprout', '🎒': 'backpack', '🔐': 'codelock', '✖': 'close', '🛶': 'boat', '🛢️': 'watercatch', '🛏️': 'sleepbag', '▶': 'play', '✊': 'fist',
+  '🔨': 'hammer', '🗄️': 'cupboard', '💧': 'water', '🏚️': 'monument', '🗺️': 'map', '✔': 'check', '👖': 'burlap_pants', '🗑': 'trash', '➕': 'plus',
+  '❓': 'question', '☀️': 'sun', '🌧️': 'rain', '🌫️': 'fog', '✈️': 'plane', '💥': 'boom', '⚠️': 'warn', '⚠': 'warn', '🛡️': 'shield', '🐠': 'fish_big',
+  '🐟': 'fish_raw', '🏗️': 'plan', '🏹': 'bow', '🔄': 'reload', '🍄': 'mushroom', '🗃️': 'box_large', '⬆': 'up', '⬆️': 'up', '🥶': 'cold', '🌙': 'moon',
+  '❤': 'heart', '❤️': 'heart', '🍶': 'water_bottle', '🟫': 'metal_ore', '🔩': 'metal_frag', '🟨': 'sulfur_ore', '🧂': 'sulfur', '🥩': 'raw_meat', '🍖': 'cooked_meat',
+  '🧢': 'hide_hood', '👕': 'burlap_shirt', '🥾': 'hide_boots', '📜': 'plan', '🥫': 'can_beans', '🪓': 'hatchet', '⛏️': 'pickaxe', '🧨': 'c4', '💣': 'satchel',
+  '🌽': 'corn', '🎃': 'pumpkin', '🌍': 'globe', '📱': 'phone', '🏠': 'home', '💾': 'save', '💀': 'skull', '🎯': 'target', '⬛': 'foundation',
+  '🪜': 'stairs', '🪟': 'window', '🔺': 'roof', '☁️': 'cloud', '⛈️': 'storm', '💨': 'fog', '🏝️': 'island', '📍': 'pin', '🍴': 'eat', '🤢': 'sick',
+  '🌿': 'cloth', '🧺': 'basket', '🔒': 'lock', '🌲': 'tree', '🥵': 'hot', '🌡': 'thermo', '🌡️': 'thermo', '🧭': 'compass', '🍗': 'cooked_meat', '⏸': 'pause', '⏸️': 'pause',
+  '⏹': 'stop', '⏹️': 'stop', '🔓': 'unlock', '🏖️': 'island', '🪵': 'wood', '🪨': 'stone', '🧶': 'yarn', '⚫': 'charcoal', '🍣': 'fish_cooked', '🍱': 'fish_cooked_big',
+  '🟤': 'leather', '🪢': 'rope', '🟩': 'tarp', '🛞': 'gears', '🔪': 'blade', '🧪': 'flask', '➰': 'spring', '🧵': 'sewing', '🧰': 'toolbox', '🩹': 'bandage',
+  '🥿': 'burlap_shoes', '🦺': 'hide_vest', '🪖': 'metal_mask', '🔱': 'spear', '🗡️': 'machete', '🏕️': 'tent', '🪴': 'planter', '🎨': 'palette', '🔊': 'sound',
+  '🎮': 'pad', '⌨️': 'keyboard', '🦌': 'deer', '🐻': 'bear', '⤒': 'arrowUp', '⤓': 'arrowDown', '▭': 'floor', '▬': 'halfwall', '🎒️': 'backpack',
+};
+const EMO_RE = /(?:\p{Extended_Pictographic}|[⬛▭▬⤴⤵⤒⤓])(?:️|‍\p{Extended_Pictographic}️?)*/gu;
+const KEEP = new Set(['↺', '↻', '⇄', '←', '→', '▲', '■', '▪', '−', '➶', '©', '®', '™']);
+export function iconFor(e) {
+  if (KEEP.has(e)) return null;
+  const k = EMO[e] || EMO[e.replace(/️/g, '')] || EMO[e + '️'];
+  if (!k) return svg(UI.dot);
+  return ITEM_ICONS[k] ? svg(ITEM_ICONS[k]) : svg(UI[k] || UI.dot);
+}
+export function emo(s) {
+  return String(s).replace(EMO_RE, (m) => { const r = iconFor(m); return r === null ? m : `<i class="ic">${r}</i>`; });
+}
+
+// DOM'daki metinlerde kalan emojileri otomatik olarak ikonlara çevir
+export function installEmojiReplacer(root = document.body) {
+  const test = (t) => { EMO_RE.lastIndex = 0; return EMO_RE.test(t); };
+  const fixText = (node) => {
+    const t = node.nodeValue;
+    if (!t || !test(t)) return;
+    const parent = node.parentNode;
+    if (!parent || parent.nodeName === 'SCRIPT' || parent.nodeName === 'STYLE' || parent.nodeName === 'OPTION' || parent.nodeName === 'TEXTAREA') return;
+    const span = document.createElement('span');
+    span.className = 'emo';
+    span.innerHTML = emo(t.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
+    parent.replaceChild(span, node);
+  };
+  const walk = (n) => {
+    if (n.nodeType === 3) { fixText(n); return; }
+    if (n.nodeType !== 1 || n.nodeName === 'svg' || n.nodeName === 'SCRIPT') return;
+    for (const c of Array.from(n.childNodes)) walk(c);
+  };
+  walk(root);
+  const mo = new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') fixText(m.target);
+      else for (const n of m.addedNodes) walk(n);
+    }
+  });
+  mo.observe(root, { childList: true, subtree: true, characterData: true });
+  return mo;
+}
+
+// Canvas'a ikon çiz (harita için)
+const imgCache = {};
+export function iconImage(name) {
+  if (imgCache[name]) return imgCache[name];
+  const body = ITEM_ICONS[name] || UI[name] || UI.dot;
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(body, 64));
+  imgCache[name] = img;
+  return img;
+}

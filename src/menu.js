@@ -63,7 +63,7 @@ export class Menu {
           <button data-go="howto">❓ Nasıl Oynanır</button>
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.6</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.7</div>
       </div>`;
     this.bind({ cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
   }

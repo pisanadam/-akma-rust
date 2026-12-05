@@ -1,4 +1,5 @@
 // Oyun içi arayüz: HUD, hızlı çubuk, envanter, üretim, konteyner, inşa/çekiç menüleri, ölüm ekranı
+import { emo, ui, iconImage } from './icons.js';
 import { ITEMS, RECIPES, moveSlot, costText, WEAR_SLOTS } from './items.js';
 import { PIECES, GRADES, GRADE_ORDER } from './building.js';
 import { ENT } from './entities.js';
@@ -12,9 +13,9 @@ export const HUD_HTML = `
 <div id="hint"></div>
 <div id="dmg"></div>
 <div class="mv" data-id="stats" id="stats">
-  <div class="bar hp"><i>❤</i><b></b><span></span></div>
-  <div class="bar food"><i>🍗</i><b></b><span></span></div>
-  <div class="bar water"><i>💧</i><b></b><span></span></div>
+  <div class="bar hp"><i>${ui('heart')}</i><b></b><span></span></div>
+  <div class="bar food"><i>${ui('food')}</i><b></b><span></span></div>
+  <div class="bar water"><i>${ui('water')}</i><b></b><span></span></div>
 </div>
 <div id="topinfo"><span id="clock"></span> <span id="fps"></span></div>
 <div id="notes"></div>
@@ -22,15 +23,15 @@ export const HUD_HTML = `
 <div id="ammo"></div>
 <div class="mv" data-id="hotbar" id="hotbar"></div>
 <div class="mv btn" data-id="joy" id="joy"><div class="ring"></div><div class="knob"></div></div>
-<div class="mv btn big" data-id="attack" data-btn="attack"><i>✊</i><span>Vur</span></div>
-<div class="mv btn" data-id="use" data-btn="use" id="btn-use"><i>✋</i><span>Etkileşim</span></div>
-<div class="mv btn" data-id="jump" data-btn="jump"><i>⤒</i><span>Zıpla</span></div>
-<div class="mv btn" data-id="crouch" data-btn="crouch" id="btn-crouch"><i>⤓</i><span>Eğil</span></div>
-<div class="mv btn" data-id="piece" data-btn="piece" id="btn-piece"><i>🧱</i><span>Yapı</span></div>
-<div class="mv btn sm" data-id="inv" data-btn="inv"><i>🎒</i></div>
-<div class="mv btn sm" data-id="craft" data-btn="craft"><i>🛠️</i></div>
-<div class="mv btn sm" data-id="pause" data-btn="pause"><i>⏸</i></div>
-<div class="mv btn sm" data-id="map" data-btn="map"><i>🗺️</i></div>
+<div class="mv btn big" data-id="attack" data-btn="attack"><i>${ui('fist')}</i><span>Vur</span></div>
+<div class="mv btn" data-id="use" data-btn="use" id="btn-use"><i>${ui('hand')}</i><span>Etkileşim</span></div>
+<div class="mv btn" data-id="jump" data-btn="jump"><i>${ui('jump')}</i><span>Zıpla</span></div>
+<div class="mv btn" data-id="crouch" data-btn="crouch" id="btn-crouch"><i>${ui('crouch')}</i><span>Eğil</span></div>
+<div class="mv btn" data-id="piece" data-btn="piece" id="btn-piece"><i>${ui('plan')}</i><span>Yapı</span></div>
+<div class="mv btn sm" data-id="inv" data-btn="inv"><i>${ui('backpack')}</i></div>
+<div class="mv btn sm" data-id="craft" data-btn="craft"><i>${ui('craft')}</i></div>
+<div class="mv btn sm" data-id="pause" data-btn="pause"><i>${ui('pause')}</i></div>
+<div class="mv btn sm" data-id="map" data-btn="map"><i>${ui('map')}</i></div>
 <div id="mapov"><canvas></canvas><div class="maplg">🗺️ Harita · ▲ Sen · 🛏️ Tulum · ■ Yapı · 🎒 Çanta — kapatmak için dokun</div></div>
 `;
 
@@ -107,7 +108,7 @@ export class HUD {
     }
   }
 
-  setClock(txt) { this.$('#clock').textContent = txt; }
+  setClock(txt) { if (this._clk === txt) return; this._clk = txt; this.$('#clock').innerHTML = emo(txt); }
   setFps(txt) { this.$('#fps').textContent = txt; }
 
   setUse(label, icon) {
@@ -116,7 +117,7 @@ export class HUD {
     if (b.dataset.k === k) return;
     b.dataset.k = k;
     b.querySelector('span').textContent = label || 'Etkileşim';
-    b.querySelector('i').textContent = icon || '✋';
+    b.querySelector('i').innerHTML = emo(icon || '✋');
     b.classList.toggle('dim', !label);
   }
 
@@ -130,10 +131,10 @@ export class HUD {
     const b = this.root.querySelector('[data-btn=attack]');
     if (b.dataset.k === label) return;
     b.dataset.k = label;
-    b.querySelector('i').textContent = icon; b.querySelector('span').textContent = label;
+    b.querySelector('i').innerHTML = emo(icon); b.querySelector('span').textContent = label;
   }
 
-  showPieceBtn(v, icon = '🧱', label = 'Yapı') { const b = this.$('#btn-piece'); b.style.display = v ? '' : 'none'; b.querySelector('i').textContent = icon; b.querySelector('span').textContent = label; }
+  showPieceBtn(v, icon = '🧱', label = 'Yapı') { const b = this.$('#btn-piece'); b.style.display = v ? '' : 'none'; if (b.dataset.ic !== icon) { b.dataset.ic = icon; b.querySelector('i').innerHTML = emo(icon); } b.querySelector('span').textContent = label; }
   setAmmo(t) { const a = this.$('#ammo'); a.textContent = t; a.style.display = t ? 'block' : 'none'; }
   setCrouch(v) { this.$('#btn-crouch').classList.toggle('on', v); }
 
@@ -187,12 +188,14 @@ export class HUD {
     c.fillStyle = '#c9a77f';
     for (const p of g.building.pieces) if (p.t === 'foundation') c.fillRect(X(p.x) - 1.5 * k, Z(p.z) - 1.5 * k, 3 * k, 3 * k);
     c.font = `${Math.round(14 * devicePixelRatio)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const icon = (name, x, y, sz = 20) => { const im = iconImage(name); const s = sz * devicePixelRatio; if (im.complete && im.naturalWidth) c.drawImage(im, x - s / 2, y - s / 2, s, s); else im.onload = () => { if (this.mapOpen()) this.drawMap(); }; };
     for (const e of g.ents.list) {
-      if (e.type === 'sleepbag') c.fillText('🛏️', X(e.x), Z(e.z));
-      if (e.type === 'bag') c.fillText('🎒', X(e.x), Z(e.z));
-      if (e.type === 'airdrop') c.fillText('📦', X(e.x), Z(e.z));
+      if (e.type === 'sleepbag') icon('sleepbag', X(e.x), Z(e.z));
+      if (e.type === 'bag') icon('backpack', X(e.x), Z(e.z), 16);
+      if (e.type === 'airdrop') icon('plane', X(e.x), Z(e.z), 24);
+      if (e.type === 'boat') icon('boat', X(e.x), Z(e.z));
     }
-    for (const m of g.monuments ? g.monuments.list : []) { c.fillText('🏚️', X(m.x), Z(m.z)); c.fillStyle = '#fff'; c.fillText(m.n, X(m.x), Z(m.z) + 16 * devicePixelRatio); }
+    for (const m of g.monuments ? g.monuments.list : []) { icon('monument', X(m.x), Z(m.z), 24); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); c.fillText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); }
     c.save(); c.translate(X(g.pos.x), Z(g.pos.z)); c.rotate(-g.yaw);
     const s = 9 * devicePixelRatio;
     c.fillStyle = '#ff5a3a'; c.strokeStyle = '#000'; c.lineWidth = 2;
@@ -307,7 +310,7 @@ export class HUD {
           <div class="ptitle">🎒 Envanter <button class="x" data-a="close">✖</button></div>
           <div class="grid c6">${main}</div>
           <div class="sub">Giyilenler <span class="muted">· Koruma %${Math.round(g.armor().prot * 100)} · Sıcaklık +${g.armor().warm}</span></div>
-          <div class="grid c6">${WEAR_SLOTS.map((w, i) => slotHTML(g.wear.s[i], selOf('w', i) + 'wear').replace('class="slot', `data-k="w" data-i="${i}" data-ph="${{ head: '🧢', body: '👕', legs: '👖', feet: '🥾' }[w]}" class="slot`)).join('')}</div>
+          <div class="grid c6">${WEAR_SLOTS.map((w, i) => (g.wear.s[i] ? slotHTML(g.wear.s[i], selOf('w', i) + 'wear') : `<div class="slot ${selOf('w', i)}wear"><span class="ph">${ITEMS[{ head: 'hide_hood', body: 'burlap_shirt', legs: 'burlap_pants', feet: 'burlap_shoes' }[w]].i}</span></div>`).replace('class="slot', `data-k="w" data-i="${i}" class="slot`)).join('')}</div>
           <div class="sub">Hızlı Çubuk</div>
           <div class="grid c6">${hot}</div>
           <div class="info">${info}</div>

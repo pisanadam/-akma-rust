@@ -170,7 +170,7 @@ export class Game {
       time: this.time,
       player: {
         x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, pitch: this.pitch,
-        hp: this.hp, food: this.food, water: this.water, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead,
+        hp: this.hp, food: this.food, water: this.water, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead, boat: this.boat ? this.boat.id : null,
       },
       res: this.world.serialize(),
       pieces: this.building.serialize(),
@@ -195,6 +195,7 @@ export class Game {
     this.ents.load(d.ents);
     this.craftQueue = (d.queue || []).filter((q) => ITEMS[q.id]);
     this.buildType = PIECES[d.buildType] ? d.buildType : 'foundation';
+    if (p.boat) { const b = this.ents.list.find((e) => e.id === p.boat && e.type === 'boat'); if (b) { this.boat = b; this.boatV = 0; } }
     if (p.dead || this.hp <= 0) { const sp = this.world.findBeachSpawn(); this.pos.set(sp.x, sp.y + 0.2, sp.z); this.hp = 60; }
     // Arazinin altına düşmeyi önle
     const gh = this.world.heightAt(this.pos.x, this.pos.z);
@@ -708,7 +709,8 @@ export class Game {
       this.hud.hammerMenu(h.piece);
     } else if (h.kind === 'ent') {
       const e = h.ent;
-      if (e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') return;
+      if (e.mon || !ITEMS[e.type] || e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') { this.hud.notify('Bu toplanamaz', 'warn'); return; }
+      if (e === this.boat) { this.hud.notify('Önce kayıktan in', 'warn'); return; }
       if (e.inv && !e.inv.isEmpty()) { this.hud.notify('Önce içini boşalt', 'warn'); return; }
       this.ents.remove(e);
       this.give(e.type, 1);
@@ -772,7 +774,7 @@ export class Game {
       if (p.t === 'door') continue;
       if ([...ok].some((tc) => Math.hypot(p.x - tc.x, p.z - tc.z) <= 30)) continue;
       const mx = GRADES[p.g].hp;
-      p.hp -= p.g === 'twig' ? 1 : mx * 0.004;
+      p.hp -= p.g === 'twig' ? 0.25 : mx * 0.004;
       if (p.hp <= 0) broken.push(p);
     }
     if (broken.length) {
@@ -1037,7 +1039,7 @@ export class Game {
     const mv = this.dead || block ? { x: 0, y: 0, sprint: false } : c.moveVector();
     if (!this.dead) this.physics(dt, mv);
 
-    this.eyeH += ((this.crouch ? 1.05 : 1.62) - this.eyeH) * Math.min(1, dt * 10);
+    this.eyeH += ((this.boat ? 1.05 : this.crouch ? 1.05 : 1.62) - this.eyeH) * Math.min(1, dt * 10);
     this.camera.position.set(this.pos.x, this.pos.y + this.eyeH, this.pos.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     this.camera.updateMatrixWorld();

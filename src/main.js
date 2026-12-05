@@ -5,6 +5,7 @@ import { Controls } from './controls.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { initAudio, setVolume } from './audio.js';
+import { installEmojiReplacer } from './icons.js';
 
 class App {
   constructor() {
@@ -144,7 +145,7 @@ class App {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-  try { window.app = new App(); } catch (e) {
+  try { installEmojiReplacer(document.body); window.app = new App(); } catch (e) {
     document.body.innerHTML = `<div style="color:#fff;padding:20px;font-family:sans-serif">Başlatılamadı: ${e.message}<br>WebGL destekli bir tarayıcı gerekiyor.</div>`;
   }
 });

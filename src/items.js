@@ -1,3 +1,4 @@
+import { itemIcon } from './icons.js';
 // Eşya tanımları, tarifler ve envanter
 // tool.gather: tree = ağaçtan odun, ore = kayadan cevher
 export const ITEMS = {
@@ -82,6 +83,9 @@ export const ITEMS = {
   pumpkin: { n: 'Kabak', i: '🎃', s: 10, d: 'Çok doyurucu ve sulu.', food: { f: 35, w: 15, h: 4 } },
   sleepbag: { n: 'Uyku Tulumu', i: '🛏️', s: 5, d: 'Öldüğünde burada yeniden doğabilirsin.', deploy: 'sleepbag' },
 };
+
+// Emoji yerine özel çizilmiş SVG ikonlar
+for (const k in ITEMS) ITEMS[k].i = itemIcon(k);
 
 export const RECIPES = [
   { id: 'rock', cost: { stone: 10 }, t: 2, cat: 'Aletler' },

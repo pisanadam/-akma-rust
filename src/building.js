@@ -1,5 +1,6 @@
 // İnşa sistemi: temel, duvar, kapı çerçevesi, kapı, tavan/zemin, merdiven
 import * as THREE from 'three';
+import { ui } from './icons.js';
 import { twigTexture, woodTexture, stoneTexture, metalTexture } from './textures.js';
 
 export const C = 3;
@@ -25,6 +26,7 @@ export const PIECES = {
   halfwall: { n: 'Yarım Duvar', i: '▬' },
   roof: { n: 'Çatı', i: '🔺' },
 };
+for (const k in PIECES) PIECES[k].i = ui(k === 'wall' ? 'wall' : k);
 export const WALLISH = ['wall', 'doorway', 'window', 'halfwall'];
 const FULLWALL = ['wall', 'doorway', 'window'];
 
