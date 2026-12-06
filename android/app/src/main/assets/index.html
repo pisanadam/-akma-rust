@@ -4526,10 +4526,11 @@ void main() {
           <button data-go="settings">\u2699\uFE0F Ayarlar</button>
           <button data-go="howto">\u2753 Nas\u0131l Oynan\u0131r</button>
           ${Gr()?`<button data-go="full">${Ie(Fs()?"unfull":"full")} ${Fs()?"Tam Ekrandan \xC7\u0131k":"Tam Ekran"}</button>`:""}
+          ${n&&window.AndroidApp.checkUpdate?'<button data-go="upd">\u{1F504} G\xFCncellemeyi Denetle</button>':""}
           ${n?'<button data-go="exit">\u{1F6AA} \xC7\u0131k\u0131\u015F</button>':""}
         </div>
-        <div class="ver">Hayatta Kal \xB7 Avla \xB7 \u0130n\u015Fa Et \xB7 Sava\u015F \xB7 v0.8</div>
-      </div>`,this.bind({full:()=>{Vr(),setTimeout(()=>this.show("main"),400)},cont:()=>this.play(e),exit:()=>window.AndroidApp&&window.AndroidApp.exit()})}play(t){let e=zd(t.id);t.last=Date.now(),Hr(t),this.app.startWorld(t,e)}worlds(){let t=Us(),e=t.map(n=>`
+        <div class="ver">Hayatta Kal \xB7 Avla \xB7 \u0130n\u015Fa Et \xB7 Sava\u015F \xB7 v0.8.1</div>
+      </div>`,this.bind({full:()=>{Vr(),setTimeout(()=>this.show("main"),400)},cont:()=>this.play(e),exit:()=>window.AndroidApp&&window.AndroidApp.exit(),upd:()=>window.AndroidApp&&window.AndroidApp.checkUpdate()})}play(t){let e=zd(t.id);t.last=Date.now(),Hr(t),this.app.startWorld(t,e)}worlds(){let t=Us(),e=t.map(n=>`
       <div class="wrow">
         <div class="winfo"><b>${fl(n.name)}</b><small>${dl[n.sizeKey]?dl[n.sizeKey].n:""} \xB7 ${ff[n.difficulty]||""} \xB7 Tohum: ${fl(n.seedText)} \xB7 Oynama: ${gy(n.playTime)}<br>Son: ${n.last?new Date(n.last).toLocaleString("tr-TR"):"-"}</small></div>
         <button data-play="${n.id}" class="green">\u25B6 Oyna</button>

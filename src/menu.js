@@ -64,11 +64,12 @@ export class Menu {
           <button data-go="settings">⚙️ Ayarlar</button>
           <button data-go="howto">❓ Nasıl Oynanır</button>
           ${canFullscreen() ? `<button data-go="full">${ui(isFullscreen() ? 'unfull' : 'full')} ${isFullscreen() ? 'Tam Ekrandan Çık' : 'Tam Ekran'}</button>` : ''}
+          ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.8</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.8.1</div>
       </div>`;
-    this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit() });
+    this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
 
   play(meta) {

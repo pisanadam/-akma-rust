@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (updater != null) updater.onDestroy();
         if (web != null) web.destroy();
         super.onDestroy();
     }
@@ -96,6 +97,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void exit() {
             runOnUiThread(() -> finishAffinity());
+        }
+
+        @JavascriptInterface
+        public void checkUpdate() {
+            runOnUiThread(() -> { if (updater != null) updater.check(true); });
         }
     }
 }
