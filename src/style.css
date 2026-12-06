@@ -219,3 +219,16 @@ body.ingame #hud{display:block}
 .btn > i .svgi{width:1.25em;height:1.25em}
 .bar > i .svgi{width:1em;height:1em}
 .pieces i .svgi{width:1.6em;height:1.6em}
+/* Yaratıcı mod */
+.cre{display:flex;flex-direction:column;gap:6px;height:calc(100% - 46px)}
+.cbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.cbar button{background:#3a3028;padding:6px 10px;border-radius:4px;font-size:13px}
+.cbar button.on{background:#c4572b}
+.cbar .muted{min-width:88px}
+.rlist.cl{flex:1;overflow-y:auto;max-height:none}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px;margin-bottom:6px}
+.cit{background:#2a241e;border:1px solid #4a3e32;border-radius:4px;padding:4px 2px;text-align:center;cursor:pointer;touch-action:manipulation}
+.cit:active{background:#c4572b}
+.cit i{display:block;height:34px}
+.cit i svg,.cit i img{width:34px;height:34px}
+.cit span{display:block;font-size:10px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

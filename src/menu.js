@@ -67,7 +67,7 @@ export class Menu {
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.8.1</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.9</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -83,7 +83,7 @@ export class Menu {
     const worlds = listWorlds();
     const rows = worlds.map((w) => `
       <div class="wrow">
-        <div class="winfo"><b>${esc(w.name)}</b><small>${SIZES[w.sizeKey] ? SIZES[w.sizeKey].n : ''} · ${DIFFS[w.difficulty] || ''} · Tohum: ${esc(w.seedText)} · Oynama: ${fmtTime(w.playTime)}<br>Son: ${w.last ? new Date(w.last).toLocaleString('tr-TR') : '-'}</small></div>
+        <div class="winfo"><b>${esc(w.name)}</b><small>${SIZES[w.sizeKey] ? SIZES[w.sizeKey].n : ''} · ${w.mode === 'creative' ? '✨ Yaratıcı' : DIFFS[w.difficulty] || ''} · Tohum: ${esc(w.seedText)} · Oynama: ${fmtTime(w.playTime)}<br>Son: ${w.last ? new Date(w.last).toLocaleString('tr-TR') : '-'}</small></div>
         <button data-play="${w.id}" class="green">▶ Oyna</button>
         <button data-del="${w.id}" class="red">🗑</button>
       </div>`).join('');
@@ -107,17 +107,24 @@ export class Menu {
     const opt = (o, sel) => Object.keys(o).map((k) => `<button data-v="${k}" class="${k === sel ? 'on' : ''}">${o[k].n || o[k]}</button>`).join('');
     this.el.innerHTML = `<div class="mbg"></div><div class="mpanel">
       <div class="mtitle"><button data-go="main" class="backb">←</button> ➕ Yeni Dünya</div>
+      <div class="lbl">Oyun Modu</div><div class="seg" id="nw-mode"><button data-v="survival" class="on">🌱 Hayatta Kalma</button><button data-v="creative">✨ Yaratıcı</button></div>
+      <div class="muted" id="nw-mnote">Topla, üret, hayatta kal.</div>
       <label>Dünya Adı<input id="nw-name" maxlength="24" value="Ada ${n}"></label>
       <label>Tohum (boş = rastgele)<input id="nw-seed" maxlength="20" placeholder="rastgele"></label>
       <div class="lbl">Ada Boyutu</div><div class="seg" id="nw-size">${opt(SIZES, 'medium')}</div>
       <div class="lbl">Kaynak Yoğunluğu</div><div class="seg" id="nw-dens">${opt(DENS, 'normal')}</div>
-      <div class="lbl">Zorluk (açlık / susuzluk hızı)</div><div class="seg" id="nw-diff">${opt(DIFFS, 'normal')}</div>
+      <div class="lbl nw-sv">Zorluk (açlık / susuzluk hızı)</div><div class="seg nw-sv" id="nw-diff">${opt(DIFFS, 'normal')}</div>
       <button id="nw-go" class="prime">🌱 Dünyayı Oluştur ve Başla</button></div>`;
     this.bind();
     this.el.querySelectorAll('.seg').forEach((seg) => seg.querySelectorAll('button').forEach((b) => {
-      b.onclick = () => { seg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); sfx('ui'); };
+      b.onclick = () => { seg.querySelectorAll('button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); sfx('ui'); if (seg.id === 'nw-mode') modeUpd(); };
     }));
     const val = (id) => this.el.querySelector(`#${id} .on`).dataset.v;
+    const modeUpd = () => {
+      const cr = val('nw-mode') === 'creative';
+      this.el.querySelectorAll('.nw-sv').forEach((e) => { e.style.display = cr ? 'none' : ''; });
+      this.el.querySelector('#nw-mnote').innerHTML = cr ? 'Ölümsüzsün, açlık yok, her şey bedava ve anında. Bütün eşyalar menüde. Zıpla\'ya iki kez bas → uç.' : 'Topla, üret, hayatta kal.';
+    };
     this.el.querySelector('#nw-go').onclick = () => {
       const name = this.el.querySelector('#nw-name').value.trim() || `Ada ${n}`;
       let seedText = this.el.querySelector('#nw-seed').value.trim();
@@ -126,7 +133,7 @@ export class Menu {
       const meta = {
         id: 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36),
         name, seedText, seed: /^\d+$/.test(seedText) ? Number(seedText) >>> 0 : hashStr(seedText),
-        sizeKey, size: SIZES[sizeKey].v, density: DENS[val('nw-dens')].v, difficulty: val('nw-diff'),
+        sizeKey, size: SIZES[sizeKey].v, density: DENS[val('nw-dens')].v, difficulty: val('nw-diff'), mode: val('nw-mode'),
         created: Date.now(), last: Date.now(), playTime: 0,
       };
       upsertMeta(meta);
@@ -201,6 +208,7 @@ export class Menu {
       <div class="howto">
       <p><b>Amaç:</b> Issız bir adada çıplak elle başlarsın. Kaynak topla, alet üret, üs inşa et ve hayatta kal.</p>
       <p><b>📱 Mobil:</b> Sol çubukla yürü (sonuna kadar itince koşarsın). Ekranın sağ tarafında parmağını kaydırarak etrafa bak. <b>Vur</b> tuşuna basılı tut: ağaca vurursan odun, kayaya vurursan taş/cevher toplarsın. <b>Etkileşim</b> ile kenevir/mantar topla, sandık ve kapı aç, denizde su iç.</p>
+      <p><b>✨ Yaratıcı Mod:</b> Yeni Dünya ekranında seç. Ölümsüzsün, açlık/susuzluk yok, üretim bedava ve anında, yapılar seçtiğin malzemeyle (Dal/Ahşap/Taş/Metal) bedava kurulur, çürüme ve baskın yok. Envanterdeki <b>✨ Yaratıcı</b> sekmesinden her eşyayı al, saati ve havayı değiştir. <b>Zıpla</b>'ya iki kez hızlıca bas → uç (Zıpla: yüksel, Eğil: alçal).</p>
       <p><b>⌨️ Bilgisayar:</b> WASD yürü, Shift koş, fare ile bak (ekrana tıkla), Sol tık vur, E etkileşim, Boşluk zıpla, C eğil, Tab envanter, Q üretim, R yapı seç, 1-6 hızlı çubuk, Esc duraklat.</p>
       <p><b>🛠️ İlk adımlar:</b> 1) Kaya ile ağaçlardan odun, kayalardan taş topla. 2) Üretim menüsünden <b>Taş Balta</b> ve <b>Taş Kazma</b> yap — çok daha hızlı toplarlar. 3) Kenevirden kumaş topla, <b>Uyku Tulumu</b> yap. 4) <b>İnşa Planı</b> ve <b>Çekiç</b> üret.</p>
       <p><b>🏗️ İnşa:</b> İnşa Planını eline al, <b>Yapı</b> tuşundan parça seç. Önce <b>Temel</b> koy, temelin üstüne nişan alarak <b>Duvar</b> / <b>Kapı Çerçevesi</b>, duvarların üstüne <b>Tavan</b>, temel üstüne <b>Merdiven</b> koy. Kapı çerçevesine <b>Ahşap Kapı</b> tak. Parçalar <b>Dal</b> olarak kurulur; <b>Çekiç</b> ile vurup Ahşap ve Taşa yükselt.</p>

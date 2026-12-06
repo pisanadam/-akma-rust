@@ -75,6 +75,8 @@ export class Game {
     this.renderer = app.renderer;
     this.controls = app.controls;
     this.diff = DIFF[meta.difficulty] || 1;
+    this.creative = meta.mode === 'creative';
+    this.flying = false;
 
     const scene = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.s.fov, innerWidth / innerHeight, 0.08, this.s.viewDist + 40);
@@ -174,6 +176,11 @@ export class Game {
     const sp = this.world.findBeachSpawn();
     this.pos.set(sp.x, sp.y + 0.2, sp.z);
     this.yaw = Math.atan2(sp.x, sp.z);
+    if (this.creative) {
+      for (const [k, n] of [['plan', 1], ['hammer', 1], ['pickaxe_metal', 1], ['hatchet_metal', 1], ['torch', 1], ['rifle', 1]]) if (ITEMS[k]) this.inv.add(k, n);
+      this.hp = 100; this.food = 100; this.water = 100;
+      return;
+    }
     this.inv.add('rock', 1);
     this.inv.add('torch', 1);
     this.hp = 100; this.food = 60; this.water = 60;
@@ -185,7 +192,7 @@ export class Game {
       time: this.time,
       player: {
         x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, pitch: this.pitch,
-        hp: this.hp, food: this.food, water: this.water, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead, boat: this.boat ? this.boat.id : null,
+        hp: this.hp, food: this.food, water: this.water, flying: this.flying, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead, boat: this.boat ? this.boat.id : null,
       },
       res: this.world.serialize(),
       pieces: this.building.serialize(),
@@ -205,6 +212,7 @@ export class Game {
     this.inv.load(p.inv);
     this.wear.load(p.wear);
     this.active = p.active || 0;
+    this.flying = this.creative && !!p.flying;
     this.world.load(d.res);
     this.building.load(d.pieces);
     this.ents.load(d.ents);
@@ -387,7 +395,7 @@ export class Game {
 
   wearTool() {
     const it = this.held();
-    if (!it || it.dur == null) return;
+    if (!it || it.dur == null || this.creative) return;
     it.dur -= 1;
     if (it.dur <= 0) {
       this.inv.s[this.active] = null;
@@ -402,6 +410,11 @@ export class Game {
   queueCraft(id, n) {
     const r = RECIPES.find((x) => x.id === id);
     if (!r) return;
+    if (this.creative) {
+      this.give(id, (r.out || 1) * n);
+      sfx('pick');
+      return;
+    }
     if (r.wb && !this.nearWorkbench()) { this.hud.notify('🛠️ Bunun için Çalışma Tezgâhının yanında olmalısın', 'warn'); sfx('hurt'); return; }
     if (!this.inv.has(r.cost, n)) { this.hud.notify('Yetersiz malzeme', 'warn'); sfx('hurt'); return; }
     this.inv.take(r.cost, n);
@@ -726,13 +739,16 @@ export class Game {
       if (!P.pl.ok) { this.hud.notify(P.pl.reason, 'warn'); return; }
       if (d.plan) {
         const cost = GRADES.twig.cost;
-        if (!this.inv.has(cost)) { this.hud.notify(`Yetersiz malzeme (${cost.wood} Odun gerekli)`, 'warn'); sfx('hurt'); return; }
-        this.inv.take(cost);
-        this.building.add(Object.assign({}, P.pl.p, { g: 'twig' }));
+        if (!this.creative) {
+          if (!this.inv.has(cost)) { this.hud.notify(`Yetersiz malzeme (${cost.wood} Odun gerekli)`, 'warn'); sfx('hurt'); return; }
+          this.inv.take(cost);
+        }
+        const pg = this.creative && P.pl.p.t !== 'door' ? (this.creativeGrade || 'twig') : 'twig';
+        this.building.add(Object.assign({}, P.pl.p, { g: pg }));
         if (this.grass && P.pl.p.t === 'foundation') this.grass.cx = 1e9;
       } else {
         this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_metal' ? 'metal' : 'wood' }));
-        it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
+        if (!this.creative) { it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null; }
       }
       this.building.ghostKey = '';
       sfx('build');
@@ -742,7 +758,7 @@ export class Game {
     }
     if (!P.ok) { this.hud.notify(P.reason, 'warn'); return; }
     const e = this.ents.add({ type: P.type, x: P.x, y: P.y, z: P.z, rot: P.rot });
-    it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
+    if (!this.creative) { it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null; }
     sfx('build');
     this.hud.notify(`${ITEMS[it.id].i} ${ENT[e.type].n} yerleştirildi`);
     this.onInvChanged();
@@ -767,8 +783,10 @@ export class Game {
 
   upgradePiece(p, g) {
     const gr = GRADES[g];
-    if (!this.inv.has(gr.cost)) { this.hud.notify('Yetersiz malzeme', 'warn'); sfx('hurt'); return; }
-    this.inv.take(gr.cost);
+    if (!this.creative) {
+      if (!this.inv.has(gr.cost)) { this.hud.notify('Yetersiz malzeme', 'warn'); sfx('hurt'); return; }
+      this.inv.take(gr.cost);
+    }
     this.building.setGrade(p, g);
     sfx('build');
     this.hud.notify(`⬆ ${PIECES[p.t].n} → ${gr.n}`);
@@ -777,6 +795,7 @@ export class Game {
 
   demolish(p) {
     const refund = (piece) => {
+      if (this.creative) return;
       if (piece.t === 'door') { this.give(piece.g === 'metal' ? 'door_metal' : 'door', 1); if (piece.lock) this.give('codelock', 1); return; }
       const c = GRADES[piece.g].cost;
       for (const k in c) this.give(k, Math.floor(c[k] / 2));
@@ -800,6 +819,7 @@ export class Game {
     return cost;
   }
   updateDecay() {
+    if (this.creative) return;
     const tcs = this.ents.list.filter((e) => e.type === 'cupboard');
     const ok = new Set();
     for (const tc of tcs) {
@@ -847,7 +867,7 @@ export class Game {
 
   // ---------- Hayatta kalma ----------
   damage(x, flash = true, armored = false) {
-    if (this.dead) return;
+    if (this.dead || this.creative) return;
     if (armored) x *= 1 - this.armor().prot;
     this.hp -= x;
     if (flash) { this.hud.flashDamage(); sfx('hurt'); }
@@ -892,7 +912,7 @@ export class Game {
 
   startReload(it, G) {
     if (this.reloading || (it.ammo || 0) >= G.mag) return;
-    if (this.inv.count(G.ammo) <= 0) { if (!this._noAmmoT || this.time.total - this._noAmmoT > 1.5) { this._noAmmoT = this.time.total; this.hud.notify(`Mermi yok! (${ITEMS[G.ammo].n})`, 'warn'); sfx('empty'); } return; }
+    if (!this.creative && this.inv.count(G.ammo) <= 0) { if (!this._noAmmoT || this.time.total - this._noAmmoT > 1.5) { this._noAmmoT = this.time.total; this.hud.notify(`Mermi yok! (${ITEMS[G.ammo].n})`, 'warn'); sfx('empty'); } return; }
     this.reloading = true; this.reloadT = G.reload; this.reloadItem = it;
     sfx('reload'); this.vm.swing(G.reload);
     this.updateAmmo();
@@ -919,7 +939,7 @@ export class Game {
 
   // ---------- Yay ----------
   fireArrow(power) {
-    if (!this.inv.remove('arrow', 1)) return;
+    if (!this.creative && !this.inv.remove('arrow', 1)) return;
     this.updateAmmo();
     const o = this.camera.position.clone().addScaledVector(this.lookDir, 0.5);
     const spread = (1 - power) * 0.03;
@@ -983,6 +1003,7 @@ export class Game {
 
   physics(dt, mv) {
     if (this.boat) return this.boatPhysics(dt, mv);
+    if (this.flying) return this.flyPhysics(dt, mv);
     const P = this.pos, V = this.vel;
     const H = this.crouch ? 1.15 : 1.75, R = 0.3, STEP = 0.55;
     const terrainH = this.world.heightAt(P.x, P.z);
@@ -1035,6 +1056,31 @@ export class Game {
     } else this.onGround = P.y - ground < 0.06;
   }
 
+  setFlying(v) {
+    this.flying = v;
+    this.vel.y = 0;
+    if (v) { this.crouch = false; this.hud.setCrouch(false); }
+    this.hud.notify(v ? '🕊️ Uçuş açık — Zıpla: yüksel, Eğil: alçal. Kapatmak için Zıpla\'ya iki kez bas.' : '🕊️ Uçuş kapalı');
+    sfx('ui');
+  }
+
+  flyPhysics(dt, mv) {
+    const P = this.pos, V = this.vel, c = this.controls;
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
+    const fwd = -mv.y, right = mv.x;
+    const wx = -sin * fwd + cos * right, wz = -cos * fwd - sin * right;
+    const sp = mv.sprint ? 22 : 11;
+    const up = (c.held.jump ? 1 : 0) - (c.held.crouch ? 1 : 0);
+    const k = Math.min(1, dt * 8);
+    V.x += (wx * sp - V.x) * k; V.z += (wz * sp - V.z) * k; V.y += (up * 9 - V.y) * k;
+    P.x += V.x * dt; P.z += V.z * dt; P.y += V.y * dt;
+    const lim = this.world.ext / 2 - 4;
+    P.x = Math.max(-lim, Math.min(lim, P.x)); P.z = Math.max(-lim, Math.min(lim, P.z));
+    let g = this.world.heightAt(P.x, P.z); if (g < SWIM_Y) g = SWIM_Y;
+    P.y = Math.min(160, Math.max(g, P.y));
+    this.onGround = false; this.inWater = false; this.sprinting = false;
+  }
+
   // ---------- Girdi ----------
   handleTap(t) {
     const hud = this.hud;
@@ -1044,11 +1090,17 @@ export class Game {
     const d = it ? ITEMS[it.id] : null;
     switch (t) {
       case 'jump':
+        if (this.creative && !this.boat) {
+          const now = this.time.total;
+          if (now - (this._jumpT || -9) < 0.35) { this._jumpT = -9; this.setFlying(!this.flying); break; }
+          this._jumpT = now;
+          if (this.flying) break;
+        }
         if (this.crouch) { this.crouch = false; this.hud.setCrouch(false); }
         else if (this.onGround || this.inWater) { this.vel.y = this.inWater ? 3.5 : 5.4; this.onGround = false; }
         break;
       case 'use': this.doUse(); break;
-      case 'crouch': this.crouch = !this.crouch; this.hud.setCrouch(this.crouch); break;
+      case 'crouch': if (this.flying) break; this.crouch = !this.crouch; this.hud.setCrouch(this.crouch); break;
       case 'inv': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
       case 'craft': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
       case 'piece': if (d && d.plan) { this.controls.exitLock(); hud.pieceMenu(); } else if (d && d.gun) this.startReload(it, d.gun); break;
@@ -1062,7 +1114,7 @@ export class Game {
         else if (d && d.hammer) this.hammerAction();
         else if (d && d.rod) this.fishing.action();
         else if (d && d.food) this.consume(this.inv, this.active);
-        else if (d && d.bow && this.inv.count('arrow') <= 0) this.hud.notify('Okun yok! Üretim → Silahlar → Tahta Ok', 'warn');
+        else if (d && d.bow && !this.creative && this.inv.count('arrow') <= 0) this.hud.notify('Okun yok! Üretim → Silahlar → Tahta Ok', 'warn');
         break;
       default:
         if (t.startsWith('slot')) this.selectSlot(Number(t.slice(4)));
@@ -1110,7 +1162,7 @@ export class Game {
     const isBow = d && d.bow;
     if (isBow && !block) {
       if (c.held.attack) {
-        if (!this.drawing && this.inv.count('arrow') > 0 && this.cool <= 0) { this.drawing = true; this.drawT = 0; sfx('draw'); }
+        if (!this.drawing && (this.creative || this.inv.count('arrow') > 0) && this.cool <= 0) { this.drawing = true; this.drawT = 0; sfx('draw'); }
         else if (this.drawing) this.drawT += dt;
       } else if (this.drawing) {
         this.drawing = false;
@@ -1121,7 +1173,7 @@ export class Game {
       this.cool = 1.0;
       const v = this.lookDir.clone().multiplyScalar(13).add(new THREE.Vector3(0, 3, 0));
       this.explosives.throw(this.camera.position.clone().addScaledVector(this.lookDir, 0.6), v, it.id);
-      it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null;
+      if (!this.creative) { it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null; }
       this.vm.swing(0.5);
       this.onInvChanged();
     }
@@ -1132,8 +1184,9 @@ export class Game {
         this.reloadT -= dt;
         if (this.reloadT <= 0) {
           this.reloading = false;
-          const n = Math.min(d.gun.mag - it.ammo, this.inv.count(d.gun.ammo));
-          this.inv.remove(d.gun.ammo, n); it.ammo += n;
+          const n = this.creative ? d.gun.mag - it.ammo : Math.min(d.gun.mag - it.ammo, this.inv.count(d.gun.ammo));
+          if (!this.creative) this.inv.remove(d.gun.ammo, n);
+          it.ammo += n;
           this.onInvChanged();
         }
       } else if (!block && c.held.attack && this.cool <= 0) {
@@ -1157,7 +1210,8 @@ export class Game {
     }
 
     // Hayatta kalma
-    if (!this.dead) {
+    if (this.creative) { this.hp = 100; this.food = 100; this.water = 100; this.updateTemp(dt); }
+    else if (!this.dead) {
       const k = this.diff * (this.sprinting ? 1.5 : 1);
       this.food = Math.max(0, this.food - (dt / 28) * k);
       this.water = Math.max(0, this.water - (dt / 17) * k);
@@ -1182,7 +1236,7 @@ export class Game {
     this.weather.update(dt, this);
     this.airdrops.update(dt);
     this.explosives.update(dt);
-    this.raids.update(dt);
+    if (!this.creative) this.raids.update(dt);
     if (this.grass) this.grass.update(dt, this.pos.x, this.pos.z);
     this.fishing.update(dt);
     for (const tr of this.tracers.slice()) { tr.t -= dt; if (tr.t <= 0) { this.scene.remove(tr.l); tr.l.geometry.dispose(); this.tracers.splice(this.tracers.indexOf(tr), 1); } }

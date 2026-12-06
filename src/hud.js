@@ -269,8 +269,29 @@ export class HUD {
     }
 
     let right = '';
-    const tabs = `<div class="tabs">${this.container ? `<button data-tab="cont" class="${this.tab === 'cont' ? 'on' : ''}">${ENT[this.container.type].n}</button>` : ''}<button data-tab="craft" class="${this.tab === 'craft' ? 'on' : ''}">🛠️ Üretim</button></div>`;
-    if (this.tab === 'cont' && this.container) {
+    const tabs = `<div class="tabs">${this.container ? `<button data-tab="cont" class="${this.tab === 'cont' ? 'on' : ''}">${ENT[this.container.type].n}</button>` : ''}<button data-tab="craft" class="${this.tab === 'craft' ? 'on' : ''}">🛠️ Üretim</button>${g.creative ? `<button data-tab="cre" class="${this.tab === 'cre' ? 'on' : ''}">✨ Yaratıcı</button>` : ''}</div>`;
+    if (this.tab === 'cre' && g.creative) {
+      const inRec = new Map(RECIPES.map((r) => [r.id, r.cat]));
+      const groups = {};
+      for (const k in ITEMS) { const c = inRec.get(k) || 'Kaynaklar ve Diğer'; (groups[c] = groups[c] || []).push(k); }
+      const order = ['Kaynaklar ve Diğer', ...[...new Set(RECIPES.map((r) => r.cat))]];
+      let items = '';
+      for (const c of order) {
+        if (!groups[c]) continue;
+        items += `<div class="rcat">${c}</div><div class="cgrid">`;
+        for (const k of groups[c]) items += `<div class="cit" data-give="${k}" title="${ITEMS[k].n}"><i>${ITEMS[k].i}</i><span>${ITEMS[k].n}</span></div>`;
+        items += '</div>';
+      }
+      const gr = g.creativeGrade || 'twig';
+      const grBtn = (k, n) => `<button data-cg="${k}" class="${gr === k ? 'on' : ''}">${n}</button>`;
+      right = `${tabs}<div class="cre">
+        <div class="cbar"><span class="muted">Yapı malzemesi:</span>${grBtn('twig', 'Dal')}${grBtn('wood', 'Ahşap')}${grBtn('stone', 'Taş')}${grBtn('metal', 'Metal')}</div>
+        <div class="cbar"><span class="muted">Zaman:</span><button data-ct="0.3">☀️ Sabah</button><button data-ct="0.5">Öğle</button><button data-ct="0.78">Akşam</button><button data-ct="0.0">🌙 Gece</button></div>
+        <div class="cbar"><span class="muted">Hava:</span><button data-cw="clear">Açık</button><button data-cw="rain">Yağmur</button><button data-cw="storm">Fırtına</button><button data-cw="fog">Sis</button></div>
+        <div class="cbar"><button data-a="cfly" class="${g.flying ? 'on' : ''}">🕊️ Uçuş ${g.flying ? 'Açık' : 'Kapalı'}</button><button data-a="cclear" class="red">🗑 Envanteri Boşalt</button></div>
+        <div class="muted">Eşyaya dokun → bir deste envantere gelir.</div>
+        <div class="rlist cl">${items}</div></div>`;
+    } else if (this.tab === 'cont' && this.container) {
       const c = this.container;
       let cs = '';
       c.inv.s.forEach((it, i) => { cs += slotHTML(it, selOf('c', i)).replace('class="slot', `data-k="c" data-i="${i}" class="slot`); });
@@ -287,12 +308,12 @@ export class HUD {
       for (const cat of cats) {
         list += `<div class="rcat">${cat}</div>`;
         for (const r of RECIPES.filter((x) => x.cat === cat)) {
-          const can = inv.has(r.cost);
+          const can = g.creative || inv.has(r.cost);
           list += `<div class="rec ${this.craftSel === r.id ? 'sel' : ''} ${can ? '' : 'cant'}" data-r="${r.id}"><i>${ITEMS[r.id].i}</i><span>${ITEMS[r.id].n}</span></div>`;
         }
       }
       const r = RECIPES.find((x) => x.id === this.craftSel) || RECIPES[0];
-      const can = inv.has(r.cost, this.craftQty) && (!r.wb || g.nearWorkbench());
+      const can = g.creative || (inv.has(r.cost, this.craftQty) && (!r.wb || g.nearWorkbench()));
       const mulCost = {}; for (const k in r.cost) mulCost[k] = r.cost[k] * this.craftQty;
       right = `${tabs}<div class="craft"><div class="rlist">${list}</div><div class="rdet">
         <div class="iname">${ITEMS[r.id].i} ${ITEMS[r.id].n}</div>
@@ -326,6 +347,10 @@ export class HUD {
       el.onpointerdown = (e) => { e.stopPropagation(); this.slotClick(el.dataset.k, Number(el.dataset.i)); };
     });
     this.panel.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = () => { this.tab = el.dataset.tab; this.renderPanel(); }; });
+    this.panel.querySelectorAll('[data-give]').forEach((el) => { el.onclick = () => { const k = el.dataset.give; g.give(k, Math.min(ITEMS[k].s || 1, 1000)); sfx('pick'); this.renderPanel(); }; });
+    this.panel.querySelectorAll('[data-cg]').forEach((el) => { el.onclick = () => { g.creativeGrade = el.dataset.cg; sfx('ui'); this.renderPanel(); }; });
+    this.panel.querySelectorAll('[data-ct]').forEach((el) => { el.onclick = () => { g.time.day = Number(el.dataset.ct); sfx('ui'); }; });
+    this.panel.querySelectorAll('[data-cw]').forEach((el) => { el.onclick = () => { g.weather.set(el.dataset.cw); g.weather.t = 600; sfx('ui'); }; });
     this.panel.querySelectorAll('[data-r]').forEach((el) => { el.onclick = () => { this.craftSel = el.dataset.r; this.craftQty = 1; this.renderPanel(); }; });
     this.panel.querySelectorAll('[data-a]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); this.action(el.dataset.a); }; });
   }
@@ -335,6 +360,8 @@ export class HUD {
     if (a === 'close') return this.close();
     if (a === 'q-') { this.craftQty = Math.max(1, this.craftQty - 1); return this.renderPanel(); }
     if (a === 'q+') { this.craftQty = Math.min(50, this.craftQty + 1); return this.renderPanel(); }
+    if (a === 'cfly') { g.setFlying(!g.flying); return this.renderPanel(); }
+    if (a === 'cclear') { g.inv.s.fill(null); this.sel = null; g.onInvChanged(); return this.renderPanel(); }
     if (a === 'craft') { g.queueCraft(this.craftSel, this.craftQty); return this.renderPanel(); }
     if (a === 'fire' && this.container) { g.toggleFire(this.container); return this.renderPanel(); }
     if (a === 'takeall' && this.container) {

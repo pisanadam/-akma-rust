@@ -128,6 +128,8 @@ const UI = {
   reload: P('M25 12 A10 10 0 1 0 26 19', 'none', 'stroke="#1b130c" stroke-width="5"') + P('M25 12 A10 10 0 1 0 26 19', 'none', 'stroke="#e8e0d0" stroke-width="3"') + P('M29 5 L27 14 L19 11 Z', '#e8e0d0'),
   compass: Ci(16, 16, 12, '#d8d0b8') + P('M16 6 L19 16 L16 26 L13 16 Z', '#e8e8e8') + Pn('M16 6 L19 16 L13 16 Z', '#d03a30') + Cn(16, 16, 1.5, O),
   sun: Ci(16, 16, 6.5, '#ffc838') + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i * Math.PI / 4; return L(16 + Math.cos(a) * 9.5, 16 + Math.sin(a) * 9.5, 16 + Math.cos(a) * 13, 16 + Math.sin(a) * 13, '#ffc838', 2.4); }).join(''),
+  star: P('M16 2 L19.5 12.5 L30 16 L19.5 19.5 L16 30 L12.5 19.5 L2 16 L12.5 12.5 Z', '#ffd84a') + P('M26 3 L27.2 6.8 L31 8 L27.2 9.2 L26 13 L24.8 9.2 L21 8 L24.8 6.8 Z', '#fff3b0'),
+  fly: P('M16 18 C10 8 4 8 2 10 C5 12 6 15 9 16 C6 17 6 20 9 21 C11 22 14 21 16 18 Z', '#f2f0ea') + P('M16 18 C22 8 28 8 30 10 C27 12 26 15 23 16 C26 17 26 20 23 21 C21 22 18 21 16 18 Z', '#f2f0ea'),
   moon: P('M20 4 C12 5 7 11 7 18 C7 25 13 29 20 28 C25 27 28 24 29 21 C21 24 14 17 20 4 Z', '#e8e0b8'),
   thermo: R(13, 3, 6, 18, '#e8e8e8', 3) + Ci(16, 24, 5, '#e04838') + Pn('M14.8 10 h2.4 v12 h-2.4z', '#e04838'),
   cloud: P('M8 25 C3 25 3 18 8 17 C8 11 15 9 18 13 C21 10 27 12 27 17 C31 18 30 25 26 25 Z', '#d8dce2'),
@@ -211,7 +213,7 @@ export const UI_NAMES = UI;
 const EMO = {
   '🛠️': 'craft', '📦': 'box', '🔥': 'campfire', '🚪': 'door', '⚙️': 'gear', '🧱': 'wall', '🎣': 'fishing_rod', '🔫': 'pistol', '✋': 'hand',
   '🌱': 'sprout', '🎒': 'backpack', '🔐': 'codelock', '✖': 'close', '🛶': 'boat', '🛢️': 'watercatch', '🛏️': 'sleepbag', '▶': 'play', '✊': 'fist',
-  '🔨': 'hammer', '🗄️': 'cupboard', '💧': 'water', '🏚️': 'monument', '🗺️': 'map', '✔': 'check', '👖': 'burlap_pants', '🗑': 'trash', '➕': 'plus',
+  '✨': 'star', '🕊️': 'fly', '🕊': 'fly', '🔨': 'hammer', '🗄️': 'cupboard', '💧': 'water', '🏚️': 'monument', '🗺️': 'map', '✔': 'check', '👖': 'burlap_pants', '🗑': 'trash', '➕': 'plus',
   '❓': 'question', '☀️': 'sun', '🌧️': 'rain', '🌫️': 'fog', '✈️': 'plane', '💥': 'boom', '⚠️': 'warn', '⚠': 'warn', '🛡️': 'shield', '🐠': 'fish_big',
   '🐟': 'fish_raw', '🏗️': 'plan', '🏹': 'bow', '🔄': 'reload', '🍄': 'mushroom', '🗃️': 'box_large', '⬆': 'up', '⬆️': 'up', '🥶': 'cold', '🌙': 'moon',
   '❤': 'heart', '❤️': 'heart', '🍶': 'water_bottle', '🟫': 'metal_ore', '🔩': 'metal_frag', '🟨': 'sulfur_ore', '🧂': 'sulfur', '🥩': 'raw_meat', '🍖': 'cooked_meat',
