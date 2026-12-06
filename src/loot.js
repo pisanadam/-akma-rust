@@ -4,7 +4,7 @@ const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const BARREL = [
   [5, 'scrap', 2, 5], [3, 'metal_frag', 10, 25], [2, 'cloth', 5, 15], [2, 'rope', 1, 1], [1, 'tarp', 1, 1],
   [1.2, 'gears', 1, 1], [1, 'sewing', 1, 1], [1, 'pipe', 1, 1], [0.7, 'spring', 1, 1], [1, 'blade', 1, 1],
-  [1, 'charcoal', 10, 30], [0.6, 'can_beans', 1, 1], [0.8, 'seed_corn', 2, 4], [0.6, 'seed_pumpkin', 1, 3],
+  [1, 'charcoal', 10, 30], [1.2, 'lowgrade', 5, 15], [0.6, 'can_beans', 1, 1], [0.8, 'seed_corn', 2, 4], [0.6, 'seed_pumpkin', 1, 3],
 ];
 const CRATE = [
   [4, 'scrap', 5, 12], [3, 'metal_frag', 20, 50], [2, 'bandage', 1, 2], [2, 'arrow', 5, 12], [2, 'can_beans', 1, 2],
@@ -13,10 +13,11 @@ const CRATE = [
   [0.5, 'hatchet_metal', 1, 1], [0.5, 'pickaxe_metal', 1, 1], [0.6, 'bow', 1, 1], [0.5, 'machete', 1, 1],
   [0.5, 'hide_vest', 1, 1], [0.4, 'metal_mask', 1, 1], [0.35, 'pistol', 1, 1], [0.8, 'ammo_pistol', 6, 16], [0.2, 'shotgun', 1, 1], [0.5, 'ammo_shell', 4, 8], [0.12, 'rifle', 1, 1], [0.3, 'bomb_can', 1, 2], [0.1, 'satchel', 1, 1], [0.03, 'c4', 1, 1], [0.4, 'ammo_rifle', 3, 8],
   [0.3, 'revolver', 1, 1], [0.3, 'crossbow', 1, 1], [0.12, 'smg', 1, 1], [0.05, 'ak', 1, 1], [0.04, 'sniper', 1, 1], [0.03, 'rocket_launcher', 1, 1], [0.06, 'rocket', 1, 2], [0.3, 'grenade', 1, 2], [0.2, 'beartrap', 1, 1], [0.15, 'landmine', 1, 2],
+  [0.5, 'keycard', 1, 1], [0.6, 'lowgrade', 10, 30], [0.4, 'rad_pills', 1, 2], [0.12, 'hazmat', 1, 1],
 ];
 const BANDIT = [
   [3, 'ammo_pistol', 4, 10], [3, 'scrap', 5, 10], [2, 'metal_frag', 15, 30], [2, 'can_beans', 1, 1], [2, 'bandage', 1, 2],
-  [1.5, 'cloth', 10, 20], [0.5, 'medkit', 1, 1], [0.3, 'pistol', 1, 1], [0.6, 'ammo_shell', 2, 6], [0.5, 'water_bottle', 1, 1],
+  [1.5, 'cloth', 10, 20], [0.5, 'medkit', 1, 1], [0.3, 'keycard', 1, 1], [1, 'lowgrade', 5, 15], [0.3, 'pistol', 1, 1], [0.6, 'ammo_shell', 2, 6], [0.5, 'water_bottle', 1, 1],
 ];
 export const RECYCLE = {
   rope: { cloth: 15 }, tarp: { cloth: 50 }, gears: { scrap: 10, metal_frag: 13 }, blade: { scrap: 2, metal_frag: 15 },

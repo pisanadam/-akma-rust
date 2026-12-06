@@ -98,6 +98,12 @@ export const ITEMS = {
   wall_high_stone: { n: 'Yüksek Taş Dış Duvar', i: '🧱', s: 10, d: '5.5 m yüksekliğinde, 4 m genişliğinde sağlam taş duvar.', deploy: 'wall_high_stone' },
   ladder: { n: 'Merdiven', i: '🪜', s: 5, d: 'Önüne gelip ileri yürüyerek tırman. 4.5 m yükseklik.', deploy: 'ladder' },
   autoturret: { n: 'Otomatik Taret', i: '🔫', s: 1, d: '30 m içindeki düşman hayvan ve haydutlara otomatik ateş eder. İçine tabanca veya tüfek mermisi koy.', deploy: 'autoturret' },
+  animal_fat: { n: 'Hayvan Yağı', i: '🧈', s: 1000, d: 'Hayvanlardan çıkar. Düşük kalite yakıt yapımında kullanılır.' },
+  lowgrade: { n: 'Düşük Kalite Yakıt', i: '⛽', s: 500, d: 'Mini helikopterin yakıtı. Hayvan yağı ve kumaştan yapılır.' },
+  minicopter: { n: 'Mini Helikopter', i: '🚁', s: 1, d: 'Yere koy, Etkileşim ile bin. Eğilip Etkileşim ile yakıt deposunu aç (Düşük Kalite Yakıt). Zıpla: yüksel, Eğil: alçal.', deploy: 'minicopter' },
+  hazmat: { n: 'Radyasyon Giysisi', i: '☢️', s: 1, d: 'Radyasyonun %90\'ını engeller. Radarda dolaşmak için şart. (Tezgâh 2)', wear: { slot: 'body', prot: 0.12, warm: 5, rad: 0.9 } },
+  keycard: { n: 'Erişim Kartı', i: '🪪', s: 5, d: 'Radar ve depolardaki kilitli askerî sandıkları açar. Sandıklarda ve kargolarda bulunur.' },
+  rad_pills: { n: 'Radyasyon Hapı', i: '💊', s: 10, d: 'Vücuttaki radyasyonu hızla düşürür.', food: { f: 0, w: -5, h: 0, rad: -50 } },
   sleepbag: { n: 'Uyku Tulumu', i: '🛏️', s: 5, d: 'Öldüğünde burada yeniden doğabilirsin.', deploy: 'sleepbag' },
 };
 
@@ -135,6 +141,10 @@ export const RECIPES = [
   { id: 'furnace', cost: { stone: 200, wood: 100, cloth: 30 }, t: 6, cat: 'Eşyalar' },
   { id: 'workbench', cost: { wood: 500, metal_frag: 100, scrap: 50 }, t: 10, cat: 'Eşyalar' },
   { id: 'box_large', cost: { wood: 250, metal_frag: 50 }, t: 6, cat: 'Eşyalar', wb: 1 },
+  { id: 'lowgrade', cost: { animal_fat: 3, cloth: 1 }, t: 1, cat: 'Kaynaklar', out: 4 },
+  { id: 'minicopter', cost: { metal_frag: 750, gears: 4, pipe: 3, tarp: 2, scrap: 400 }, t: 30, cat: 'Eşyalar', wb: 2 },
+  { id: 'hazmat', cost: { cloth: 80, tarp: 2, sewing: 2, scrap: 75 }, t: 10, cat: 'Giyim', wb: 2 },
+  { id: 'rad_pills', cost: { scrap: 15, cloth: 5 }, t: 3, cat: 'Tıbbi', wb: 1, out: 2 },
   { id: 'workbench2', cost: { metal_frag: 500, scrap: 300, gears: 3 }, t: 15, cat: 'Eşyalar', wb: 1 },
   { id: 'workbench3', cost: { metal_frag: 1000, scrap: 800, gears: 5, pipe: 3 }, t: 20, cat: 'Eşyalar', wb: 2 },
   { id: 'beartrap', cost: { metal_frag: 100, spring: 1 }, t: 5, cat: 'Savunma', wb: 1 },

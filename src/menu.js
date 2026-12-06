@@ -67,7 +67,7 @@ export class Menu {
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.10</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.11</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -217,6 +217,9 @@ export class Menu {
       <p><b>⚙️ Metal ve ganimet:</b> Yollardaki <b>varilleri</b> kır, <b>erzak sandıklarını</b> aç: hurda ve bileşen (halat, dişli, boru, yay...) çıkar. <b>Fırın</b>da metal cevherini <b>Metal Parçası</b>na erit. <b>Çalışma Tezgâhı</b> kur — yanındayken metal aletler, silahlar, mermi, zırh üretebilirsin.</p>
       <p><b>🛠️ Tezgâh Seviyeleri:</b> Tezgâh 1 → 2 → 3. Hafif makineli, el bombası, metal zırh için Seviye 2; saldırı tüfeği, keskin nişancı, roket atar ve plastik patlayıcı için Seviye 3 gerekir.</p>
       <p><b>🛡️ Savunma:</b> Ayı kapanı ve kara mayını üstüne basanı yaralar (sen de dahil!). Dikenli barikat ve yüksek dış duvarlar yolu keser. Otomatik taret içine koyduğun mermiyle kurt, ayı ve haydutlara ateş eder. Merdivene doğru yürüyerek tırman.</p>
+      <p><b>🚁 Mini Helikopter:</b> Tezgâh 2'de üretilir. Yere koy, eğilip Etkileşim ile deposuna <b>Düşük Kalite Yakıt</b> koy (3 hayvan yağı + 1 kumaş). Bin: Zıpla yüksel, Eğil alçal, joystick ile git, koşarak hızlan. Havada inersen düşersin!</p>
+      <p><b>☢️ Radyasyon:</b> Radar istasyonu ve eski depo radyasyonludur. Radyasyon 25'i geçince canın azalır. Radyasyon Giysisi korur, Radyasyon Hapı düşürür.</p>
+      <p><b>🪪 Erişim Kartı:</b> Sandıklarda bulunur. Radar ve depodaki <b>Kilitli Askerî Sandığı</b> açar (çok değerli ganimet, 20 dakikada bir dolar).</p>
       <p><b>🎯 Dürbün:</b> Keskin nişancı tüfeğini tutarken Dürbün tuşu yakınlaştırır.</p>
       <p><b>🔫 Silahlar:</b> Tabanca, pompalı ve tüfek mermi kullanır; Vur'a basılı tut = ateş, <b>Doldur</b> tuşu (veya R) şarjörü doldurur.</p>
       <p><b>🏚️ Yapı bölgeleri:</b> Haritada (🗺️ / M) görünen <b>Terk Edilmiş Kamp</b> ve <b>Eski Radar İstasyonu</b>nda değerli sandıklar ve <b>Geri Dönüştürücü</b> var ama silahlı <b>haydutlar</b> korur. Eğilerek gizlen, siper al, zırh giy.</p>

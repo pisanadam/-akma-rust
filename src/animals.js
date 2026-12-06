@@ -4,12 +4,12 @@ import { sfx } from './audio.js';
 import { rollLoot } from './loot.js';
 
 export const ANIMALS = {
-  chicken: { n: 'Tavuk', hp: 25, walk: 1.1, run: 4.4, r: 0.32, h: 0.5, behave: 'flee', sense: 9, loot: { raw_meat: 2, cloth: 4 }, hits: 2, w: 3 },
-  deer: { n: 'Geyik', hp: 70, walk: 1.6, run: 8.2, r: 0.6, h: 1.5, behave: 'flee', sense: 20, loot: { raw_meat: 6, leather: 20 }, hits: 5, w: 3 },
-  boar: { n: 'Yaban Domuzu', hp: 90, walk: 1.3, run: 6.2, r: 0.6, h: 0.95, behave: 'defend', sense: 5, dmg: 12, loot: { raw_meat: 5, leather: 15 }, hits: 5, w: 3 },
+  chicken: { n: 'Tavuk', hp: 25, walk: 1.1, run: 4.4, r: 0.32, h: 0.5, behave: 'flee', sense: 9, loot: { raw_meat: 2, cloth: 4, animal_fat: 2 }, hits: 2, w: 3 },
+  deer: { n: 'Geyik', hp: 70, walk: 1.6, run: 8.2, r: 0.6, h: 1.5, behave: 'flee', sense: 20, loot: { raw_meat: 6, leather: 20, animal_fat: 10 }, hits: 5, w: 3 },
+  boar: { n: 'Yaban Domuzu', hp: 90, walk: 1.3, run: 6.2, r: 0.6, h: 0.95, behave: 'defend', sense: 5, dmg: 12, loot: { raw_meat: 5, leather: 15, animal_fat: 12 }, hits: 5, w: 3 },
   bandit: { n: 'Haydut', hp: 120, walk: 1.5, run: 4.2, r: 0.4, h: 1.8, behave: 'bandit', sense: 38, dmg: 9, loot: {}, hits: 1, w: 0 },
-  bear: { n: 'Ayı', hp: 220, walk: 1.3, run: 6.8, r: 0.85, h: 1.45, behave: 'hunt', sense: 13, dmg: 24, loot: { raw_meat: 12, leather: 35 }, hits: 7, w: 1 },
-  wolf: { n: 'Kurt', hp: 75, walk: 1.8, run: 7.4, r: 0.55, h: 0.95, behave: 'hunt', sense: 22, dmg: 11, loot: { raw_meat: 3, leather: 12 }, hits: 4, w: 2 },
+  bear: { n: 'Ayı', hp: 220, walk: 1.3, run: 6.8, r: 0.85, h: 1.45, behave: 'hunt', sense: 13, dmg: 24, loot: { raw_meat: 12, leather: 35, animal_fat: 25 }, hits: 7, w: 1 },
+  wolf: { n: 'Kurt', hp: 75, walk: 1.8, run: 7.4, r: 0.55, h: 0.95, behave: 'hunt', sense: 22, dmg: 11, loot: { raw_meat: 3, leather: 12, animal_fat: 8 }, hits: 4, w: 2 },
 };
 
 const mats = {};

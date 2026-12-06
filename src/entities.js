@@ -31,6 +31,8 @@ export const ENT = {
   wall_high_stone: { n: 'Yüksek Taş Dış Duvar', slots: 0, r: 2.0, tall: 5.5 },
   ladder: { n: 'Merdiven', slots: 0, r: 0.6, tall: 4.5 },
   autoturret: { n: 'Otomatik Taret', slots: 6, r: 0.6 },
+  minicopter: { n: 'Mini Helikopter', slots: 3, r: 1.5 },
+  lockedcrate: { n: 'Kilitli Askerî Sandık', slots: 12, r: 0.8 },
 };
 export const WB_TIER = { workbench: 1, workbench2: 2, workbench3: 3 };
 // Dikdörtgen çarpışma (yarı genişlik, yarı derinlik, yükseklik) — 90° adımlarla döner
@@ -76,6 +78,9 @@ export class Entities {
       pale: new THREE.MeshLambertMaterial({ color: '#c8bca0', flatShading: true }),
       stonew: hdMaterial({ color: '#8a867e', flatShading: true }),
       redGlow: new THREE.MeshBasicMaterial({ color: '#ff3a2a' }),
+      greenGlow: new THREE.MeshBasicMaterial({ color: '#3aff5a' }),
+      heli: new THREE.MeshLambertMaterial({ color: '#c8a23a', flatShading: true }),
+      glass: new THREE.MeshLambertMaterial({ color: '#7ab0d0', transparent: true, opacity: 0.55 }),
     };
   }
 
@@ -173,6 +178,27 @@ export class Entities {
       const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.02), M.redGlow); eye.position.set(0.12, 0.08, -0.28); head.add(eye);
       const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6), M.dark); neck.position.y = 0.55; g.add(neck);
       g.add(head); e.head = head; e.eye = eye;
+    } else if (e.type === 'minicopter') {
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), M.heli); body.scale.set(1, 0.85, 1.35); body.position.y = 1.0; body.castShadow = true; g.add(body);
+      const glass = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.glass); glass.scale.set(1.05, 0.9, 1.2); glass.position.set(0, 1.25, -0.45); glass.rotation.x = -0.5; g.add(glass);
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 2.4, 6).rotateX(Math.PI / 2), M.heli); tail.position.set(0, 1.15, 2.1); g.add(tail);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.6, 0.35), M.heli); fin.position.set(0, 1.4, 3.2); g.add(fin);
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.7, 0.08), M.dark); tr.position.set(0.08, 1.4, 3.25); g.add(tr); e.trotor = tr;
+      for (const x of [-0.6, 0.6]) {
+        const sk = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 2.2), M.dark); sk.position.set(x, 0.04, -0.1); g.add(sk);
+        for (const z of [-0.6, 0.5]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.4, 0.05), M.dark); st.position.set(x * 0.85, 0.24, z); g.add(st); }
+      }
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 6), M.dark); mast.position.set(0, 1.85, 0.55); g.add(mast);
+      const rotor = new THREE.Group(); rotor.position.set(0, 2.05, 0.55);
+      const bm = new THREE.MeshLambertMaterial({ color: '#2a2c30', transparent: true, opacity: 1 });
+      for (const a of [0, Math.PI / 2]) { const bl = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.03, 0.16), bm); bl.rotation.y = a; rotor.add(bl); }
+      rotor.userData.mat = bm;
+      g.add(rotor); e.rotor = rotor;
+    } else if (e.type === 'lockedcrate') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 0.8), M.olive); b.position.y = 0.375; b.castShadow = true; g.add(b);
+      for (const x of [-0.5, 0.5]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.78, 0.84), M.dark); s.position.set(x, 0.39, 0); g.add(s); }
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.04), M.dark); pad.position.set(0, 0.45, -0.42); g.add(pad);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.02), M.redGlow); led.position.set(0, 0.5, -0.45); g.add(led); e.led = led;
     } else if (e.type === 'workbench') {
       const t = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.8), M.log); t.position.y = 0.85; t.castShadow = true;
       g.add(t);
@@ -299,7 +325,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0] };
+    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75] };
     for (const e of this.list) {
       const rc = rectOf(e);
       if (rc) {
