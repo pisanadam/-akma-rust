@@ -67,7 +67,7 @@ export class Menu {
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.12</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.13</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -222,6 +222,8 @@ export class Menu {
       <p><b>🪪 Erişim Kartı:</b> Sandıklarda bulunur. Radar ve depodaki <b>Kilitli Askerî Sandığı</b> açar (çok değerli ganimet, 20 dakikada bir dolar).</p>
       <p><b>🛒 Satıcı Makinesi:</b> Benzinlik ve kamptaki makineden hurdayla mermi, yakıt, kart, bileşen, silah, hatta helikopter alabilirsin.</p>
       <p><b>🚁 Saldırı Helikopteri:</b> Arada bir adada devriye gezer; seni görürse etrafında dönüp ateş eder. Yapıların arkasına saklan ya da tüfek/roketle düşür — enkazında değerli sandıklar olur.</p>
+      <p><b>🏗️ Yeni yapılar:</b> Duvar Çerçevesi (içine Garaj Kapısı takılır), Mazgallı Duvar (dar atış deliği), Korkuluk (balkon), Delikli Tavan (merdivenle kat çık). Pencereli duvara Panjur veya Parmaklık takabilirsin.</p>
+      <p><b>🛋️ Eşyalar:</b> Büyük Fırın (4 kat hızlı), Mangal (3 parça birden pişirir), Fener (yakıtla yanar), Yatak (doğma noktası), Masa, Sandalye, Halı, Dolap, Buzdolabı. Savunma: Pompalı Tuzak ve saldırı helikopterini vuran Hava Savunma Sistemi.</p>
       <p><b>🎯 Dürbün:</b> Keskin nişancı tüfeğini tutarken Dürbün tuşu yakınlaştırır.</p>
       <p><b>🔫 Silahlar:</b> Tabanca, pompalı ve tüfek mermi kullanır; Vur'a basılı tut = ateş, <b>Doldur</b> tuşu (veya R) şarjörü doldurur.</p>
       <p><b>🏚️ Yapı bölgeleri:</b> Haritada (🗺️ / M) görünen <b>Terk Edilmiş Kamp</b> ve <b>Eski Radar İstasyonu</b>nda değerli sandıklar ve <b>Geri Dönüştürücü</b> var ama silahlı <b>haydutlar</b> korur. Eğilerek gizlen, siper al, zırh giy.</p>

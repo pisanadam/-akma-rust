@@ -33,6 +33,17 @@ export const ENT = {
   autoturret: { n: 'Otomatik Taret', slots: 6, r: 0.6 },
   minicopter: { n: 'Mini Helikopter', slots: 3, r: 1.5 },
   vending: { n: 'Satıcı Makinesi', slots: 0, r: 0.8, tall: 2 },
+  large_furnace: { n: 'Büyük Fırın', slots: 18, r: 1.3, tall: 3 },
+  bbq: { n: 'Mangal', slots: 9, r: 0.7 },
+  lantern: { n: 'Fener', slots: 1, r: 0.35 },
+  bed: { n: 'Yatak', slots: 0, r: 1.0 },
+  table: { n: 'Masa', slots: 0, r: 0.9 },
+  chair: { n: 'Sandalye', slots: 0, r: 0.45 },
+  rug: { n: 'Halı', slots: 0, r: 1.0 },
+  locker: { n: 'Dolap', slots: 18, r: 0.6, tall: 2 },
+  fridge: { n: 'Buzdolabı', slots: 12, r: 0.55, tall: 1.8 },
+  shotgun_trap: { n: 'Pompalı Tuzak', slots: 3, r: 0.5 },
+  sam_site: { n: 'Hava Savunma Sistemi', slots: 6, r: 1.0 },
   lockedcrate: { n: 'Kilitli Askerî Sandık', slots: 12, r: 0.8 },
 };
 export const WB_TIER = { workbench: 1, workbench2: 2, workbench3: 3 };
@@ -195,6 +206,57 @@ export class Entities {
       for (const a of [0, Math.PI / 2]) { const bl = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.03, 0.16), bm); bl.rotation.y = a; rotor.add(bl); }
       rotor.userData.mat = bm;
       g.add(rotor); e.rotor = rotor;
+    } else if (e.type === 'large_furnace') {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 2.2, 8), M.stone); b.position.y = 1.1; b.castShadow = true; g.add(b);
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 1.0, 8), M.stone); ch.position.y = 2.7; g.add(ch);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.2), M.ash); mouth.position.set(0, 0.55, -1.02); g.add(mouth);
+      const fire = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.36, 0.12), M.fire); fire.position.set(0, 0.55, -1.08); fire.visible = !!e.on; g.add(fire); e.fire = fire;
+    } else if (e.type === 'bbq') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.55), M.dark); b.position.y = 0.75; b.castShadow = true; g.add(b);
+      for (const [x, z] of [[-0.42, -0.22], [0.42, -0.22], [-0.42, 0.22], [0.42, 0.22]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.05), M.dark); l.position.set(x, 0.31, z); g.add(l); }
+      for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.02), M.metal); r.position.set(0, 0.91, -0.22 + k * 0.088); g.add(r); }
+      const fire = new THREE.Group(); const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.4), M.fire); f1.position.y = 0.88; fire.add(f1); fire.visible = !!e.on; g.add(fire); e.fire = fire;
+    } else if (e.type === 'lantern') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 8), M.dark); base.position.y = 0.03; g.add(base);
+      const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 8), M.glass); gl.position.y = 0.18; g.add(gl);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.1, 8), M.dark); top.position.y = 0.35; g.add(top);
+      const fire = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), M.lamp); fire.position.y = 0.18; fire.visible = !!e.on; g.add(fire); e.fire = fire;
+    } else if (e.type === 'bed') {
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 2.1), M.log); fr.position.y = 0.2; fr.castShadow = true; g.add(fr);
+      const mt = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 1.95), M.pillow); mt.position.y = 0.43; g.add(mt);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.06, 1.2), M.blue); bl.position.set(0, 0.52, 0.35); g.add(bl);
+      const pl = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.35), M.pillow); pl.position.set(0, 0.56, -0.7); g.add(pl);
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.5, 0.08), M.log); hb.position.set(0, 0.55, -1.03); g.add(hb);
+    } else if (e.type === 'table') {
+      const t = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.9), M.log); t.position.y = 0.8; t.castShadow = true; g.add(t);
+      for (const [x, z] of [[-0.65, -0.35], [0.65, -0.35], [-0.65, 0.35], [0.65, 0.35]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), M.log); l.position.set(x, 0.39, z); g.add(l); }
+    } else if (e.type === 'chair') {
+      const s = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), M.log); s.position.y = 0.48; s.castShadow = true; g.add(s);
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.55, 0.06), M.log); bk.position.set(0, 0.78, 0.22); g.add(bk);
+      for (const [x, z] of [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.47, 0.05), M.log); l.position.set(x, 0.235, z); g.add(l); }
+    } else if (e.type === 'rug') {
+      const r = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.02, 1.4), M.red); r.position.y = 0.012; r.receiveShadow = true; g.add(r);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.022, 1.0), M.pale); r2.position.y = 0.014; g.add(r2);
+      const r3 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.024, 0.55), M.blue); r3.position.y = 0.016; g.add(r3);
+    } else if (e.type === 'locker') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.95, 0.55), M.metal); b.position.y = 0.975; b.castShadow = true; g.add(b);
+      for (const x of [-0.25, 0.25]) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.85, 0.02), M.blue); d.position.set(x, 0.975, -0.28); g.add(d); for (let k = 0; k < 4; k++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, 0.01), M.dark); v.position.set(x, 1.7 - k * 0.05, -0.295); g.add(v); } }
+    } else if (e.type === 'fridge') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.8, 0.7), M.pale); b.position.y = 0.9; b.castShadow = true; g.add(b);
+      const ln = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.02, 0.02), M.dark); ln.position.set(0, 1.2, -0.36); g.add(ln);
+      for (const y of [0.7, 1.45]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.05), M.dark); h.position.set(0.3, y, -0.38); g.add(h); }
+    } else if (e.type === 'shotgun_trap') {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.6, 6), M.log); st.position.y = 0.3; g.add(st);
+      const head = new THREE.Group(); head.position.y = 0.66;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.2, 0.4), M.log); head.add(box);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 6).rotateX(Math.PI / 2), M.dark); bar.position.set(0, 0.03, -0.4); head.add(bar);
+      g.add(head); e.head = head;
+    } else if (e.type === 'sam_site') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.5, 8), M.dark); base.position.y = 0.25; base.castShadow = true; g.add(base);
+      const head = new THREE.Group(); head.position.y = 0.95;
+      const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.5), M.olive); head.add(yoke);
+      for (const [x, y] of [[-0.25, 0.25], [0.25, 0.25], [-0.25, -0.05], [0.25, -0.05]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.2, 8).rotateX(Math.PI / 2), M.olive); t.position.set(x, y + 0.2, -0.3); head.add(t); }
+      head.rotation.x = 0; g.add(head); e.head = head;
     } else if (e.type === 'vending') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.8), M.blue); b.position.y = 1.0; b.castShadow = true; g.add(b);
       const sc = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.05), M.glass); sc.position.set(-0.05, 1.25, -0.42); g.add(sc);
@@ -332,7 +394,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0] };
+    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0], large_furnace: [1.0, 3.0], bbq: [0.45, 0.9], bed: [0.6, 0.55], table: [0.6, 0.85], locker: [0.45, 1.95], fridge: [0.4, 1.8], sam_site: [0.9, 1.3] };
     for (const e of this.list) {
       const rc = rectOf(e);
       if (rc) {
@@ -384,7 +446,7 @@ export class Entities {
         e.fire.visible = !!e.on;
         continue;
       }
-      if (e.type === 'furnace') {
+      if (e.type === 'furnace' || e.type === 'large_furnace') {
         if (e.on) {
           e.burn = (e.burn || 0) + dt;
           if (e.burn >= 3) {
@@ -392,7 +454,7 @@ export class Entities {
             if (e.inv.remove('wood', 1)) {
               e.coal = (e.coal || 0) + 1;
               if (e.coal >= 3) { e.coal = 0; e.inv.add('charcoal', 1); }
-              let n = 2;
+              let n = e.type === 'large_furnace' ? 8 : 2;
               for (const [from, to] of [['metal_ore', 'metal_frag'], ['sulfur_ore', 'sulfur']]) {
                 const c = Math.min(n, e.inv.count(from));
                 if (c > 0 && e.inv.add(to, c) === 0) { e.inv.remove(from, c); n -= c; }
@@ -400,12 +462,17 @@ export class Entities {
             } else e.on = false;
             if (game) game.onContainerChanged(e);
           }
-          e.fire.material = Math.sin(t * 9) > 0 ? this.mats.fire : this.mats.fire2;
+          if (e.fire.material) e.fire.material = Math.sin(t * 9) > 0 ? this.mats.fire : this.mats.fire2;
         }
         e.fire.visible = !!e.on;
         continue;
       }
-      if (e.type === 'campfire') {
+      if (e.type === 'lantern') {
+        if (e.on) { e.burn = (e.burn || 0) + dt; if (e.burn >= 90) { e.burn = 0; if (!e.inv.remove('lowgrade', 1)) e.on = false; if (game) game.onContainerChanged(e); } }
+        e.fire.visible = !!e.on;
+        continue;
+      }
+      if (e.type === 'campfire' || e.type === 'bbq') {
         if (e.on) {
           e.burn = (e.burn || 0) + dt;
           if (e.burn >= 4) {
@@ -419,8 +486,9 @@ export class Entities {
           e.cookT = (e.cookT || 0) + dt;
           if (e.cookT >= 7) {
             e.cookT = 0;
-            const i = e.inv.s.findIndex((x) => x && ITEMS[x.id].cook);
-            if (i >= 0) {
+            for (let rep = e.type === 'bbq' ? 3 : 1; rep > 0; rep--) {
+              const i = e.inv.s.findIndex((x) => x && ITEMS[x.id].cook);
+              if (i < 0) break;
               const it = e.inv.s[i], to = ITEMS[it.id].cook;
               it.n -= 1; if (it.n <= 0) e.inv.s[i] = null;
               if (e.inv.add(to, 1) > 0) { e.inv.add(it.id, 1); }

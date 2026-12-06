@@ -116,7 +116,7 @@ export class Explosives {
       const d = Math.hypot(p.x - P.x, (cy - P.y) * 0.7, p.z - P.z);
       if (d > T.r + 1.6) continue;
       const k = Math.max(0.25, 1 - Math.max(0, d - 1.6) / T.r);
-      const mult = p.t === 'door' ? (p.g === 'metal' ? 0.7 : 1.6) : GMULT[p.g] || 1;
+      const mult = p.t === 'door' || p.t === 'shutter' ? (p.g === 'metal' ? 0.7 : 1.6) : p.t === 'garage' || p.t === 'bars' ? 0.8 : GMULT[p.g] || 1;
       p.hp -= T.build * k * mult;
       if (p.hp <= 0) broken.push(p);
     }

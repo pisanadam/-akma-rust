@@ -1,7 +1,7 @@
 // Oyun çekirdeği: oyuncu, fizik, toplama, inşa, hayatta kalma, gün/gece, kayıt
 import * as THREE from 'three';
 import { World, RT } from './world.js';
-import { Building, GRADES, PIECES } from './building.js';
+import { Building, GRADES, PIECES, DOORLIKE, OPENABLE, doorName } from './building.js';
 import { Entities, ENT, WB_TIER, rectOf } from './entities.js';
 import { ViewModel } from './viewmodel.js';
 import { Inventory, ITEMS, RECIPES } from './items.js';
@@ -504,7 +504,7 @@ export class Game {
       } else if (h.kind === 'ent') {
         const e = h.ent;
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
-        else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
+        else if (e.type === 'sleepbag' || e.type === 'bed') c = { type: 'info', label: null, hint: `${ENT[e.type].n} (doğma noktası)` };
         else if (e.type === 'vending') c = { type: 'shop', e, label: 'Alışveriş', icon: '🛒', hint: 'Satıcı Makinesi · hurdayla alışveriş' };
         else if (WB_TIER[e.type]) c = { type: 'info', label: null, hint: `🛠️ ${ENT[e.type].n} · yanında seviye ${WB_TIER[e.type]} üretim yapabilirsin` };
         else if (e.type === 'beartrap') c = { type: 'info', label: null, hint: e.sprung ? 'Ayı Kapanı · kapandı, yeniden kuruluyor' : '⚠️ Ayı Kapanı · kurulu' };
@@ -518,12 +518,13 @@ export class Game {
           else { const k = (e.grow || 0) / ITEMS[e.crop].seed.t; c = k >= 1 ? { type: 'harvest', e, label: 'Hasat', icon: '🧺', hint: ITEMS[e.crop].n.replace(' Tohumu', '') + ' · olgun!' } : { type: 'info', label: null, hint: `${ITEMS[e.crop].n.replace(' Tohumu', '')} · büyüyor %${Math.floor(k * 100)}` }; }
         }
         else if (e.type === 'airdrop' && e.falling) c = { type: 'info', label: null, hint: 'Yardım Kargosu düşüyor…' };
-        else c = { type: 'open', e, label: 'Aç', icon: { autoturret: '🔫', cupboard: '🗄️', watercatch: '🛢️', airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
+        else c = { type: 'open', e, label: 'Aç', icon: { large_furnace: '🔥', bbq: '🔥', lantern: '🔥', autoturret: '🔫', cupboard: '🗄️', watercatch: '🛢️', airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
       } else if (h.kind === 'piece') {
         const p = h.piece;
         const hd = this.held();
-        if (p.t === 'door' && !p.lock && hd && hd.id === 'codelock') c = { type: 'lock', p, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
-        else if (p.t === 'door') c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: (p.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') + (p.lock ? ' · 🔒 Kilitli' : '') };
+        if ((p.t === 'door' || p.t === 'garage') && !p.lock && hd && hd.id === 'codelock') c = { type: 'lock', p, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
+        else if (OPENABLE.includes(p.t)) c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: doorName(p) + (p.lock ? ' · 🔒 Kilitli' : '') };
+        else if (p.t === 'bars') c = { type: 'info', label: null, hint: 'Pencere Parmaklığı' };
         else c = { type: 'info', label: null, hint: `${PIECES[p.t].n} · ${GRADES[p.g].n}` };
       }
     }
@@ -532,7 +533,7 @@ export class Game {
       const o = this.camera.position, d = this.lookDir;
       let best = null, bt = 1e9;
       for (const p of this.building.pieces) {
-        if (p.t !== 'door') continue;
+        if (p.t !== 'door' && p.t !== 'garage') continue;
         const vx = p.x - o.x, vy = p.y + 1.1 - o.y, vz = p.z - o.z;
         const t = vx * d.x + vy * d.y + vz * d.z;
         if (t < 0 || t > 3.6) continue;
@@ -726,17 +727,17 @@ export class Game {
     this.placement = null;
     if (!d || (!d.plan && !d.deploy) || this.hud.isOpen()) { this.building.hideGhost(); this.dGhost.visible = false; return; }
     const type = d.plan ? this.buildType : d.deploy;
-    if (d.plan || type === 'door') {
+    if (d.plan || DOORLIKE[type]) {
       this.dGhost.visible = false;
-      const h = this.aim(type === 'door' ? 4 : 7, { noRes: false, noEnt: true });
+      const h = this.aim(DOORLIKE[type] ? 4 : 7, { noRes: false, noEnt: true });
       const hit = h && (h.kind === 'piece' || h.kind === 'terrain') ? { piece: h.piece, n: h.n, point: h.point } : null;
       const pl = hit ? this.building.computePlacement(type, hit, this.lookDir, this.pos, this.world, (x, z, r) => this.resBlock(x, z, r)) : null;
-      if (pl && pl.ok && type !== 'door' && this.inMonument(pl.p.x, pl.p.z)) { pl.ok = false; pl.reason = 'Yapı bölgesine inşa edilemez'; }
+      if (pl && pl.ok && !DOORLIKE[type] && this.inMonument(pl.p.x, pl.p.z)) { pl.ok = false; pl.reason = 'Yapı bölgesine inşa edilemez'; }
       this.placement = pl ? { kind: 'piece', pl } : null;
       this.building.showGhost(pl);
       if (pl && !pl.ok) this.hud.setHint(pl.reason);
-      else if (pl) this.hud.setHint(`${type === 'door' ? 'Ahşap Kapı' : PIECES[type].n}${d.plan ? ' · ' + GRADES.twig.cost.wood + ' Odun' : ''}`);
-      else this.hud.setHint(d.plan ? (type === 'foundation' ? 'Zemine nişan al' : type === 'floor' ? 'Duvar üstüne / tavana nişan al' : 'Temel veya tavana nişan al') : 'Kapı çerçevesine nişan al');
+      else if (pl) this.hud.setHint(`${DOORLIKE[type] ? ITEMS[it.id].n : PIECES[type].n}${d.plan ? ' · ' + GRADES.twig.cost.wood + ' Odun' : ''}`);
+      else this.hud.setHint(d.plan ? (type === 'foundation' ? 'Zemine nişan al' : type === 'floor' ? 'Duvar üstüne / tavana nişan al' : 'Temel veya tavana nişan al') : { doorway: 'Kapı çerçevesine', wallframe: 'Duvar çerçevesine', window: 'Pencereli duvara' }[DOORLIKE[type]] + ' nişan al');
       return;
     }
     this.building.hideGhost();
@@ -755,7 +756,7 @@ export class Game {
     }
     if (!h || (h.kind !== 'terrain' && h.kind !== 'piece')) { this.dGhost.visible = false; this.placement = null; this.hud.setHint('Yere nişan al'); return; }
     const pt = h.point;
-    const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8], workbench2: [1.8, 1.0, 0.9], workbench3: [1.8, 1.0, 0.9], planter: [1.6, 0.45, 1.0], watercatch: [1.2, 1.4, 1.2], cupboard: [0.9, 1.6, 0.5], beartrap: [0.8, 0.12, 0.8], landmine: [0.6, 0.12, 0.6], barricade: [2.0, 1.1, 0.6], wall_high_wood: [4, 5.5, 0.5], wall_high_stone: [4, 5.5, 0.6], ladder: [0.6, 4.5, 0.15], autoturret: [0.8, 1.0, 0.8], minicopter: [2.0, 1.9, 3.2] }[type] || [0.8, 0.15, 1.9];
+    const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8], workbench2: [1.8, 1.0, 0.9], workbench3: [1.8, 1.0, 0.9], planter: [1.6, 0.45, 1.0], watercatch: [1.2, 1.4, 1.2], cupboard: [0.9, 1.6, 0.5], beartrap: [0.8, 0.12, 0.8], landmine: [0.6, 0.12, 0.6], barricade: [2.0, 1.1, 0.6], wall_high_wood: [4, 5.5, 0.5], wall_high_stone: [4, 5.5, 0.6], ladder: [0.6, 4.5, 0.15], autoturret: [0.8, 1.0, 0.8], minicopter: [2.0, 1.9, 3.2], large_furnace: [2.2, 3.0, 2.2], bbq: [1.0, 0.9, 0.55], lantern: [0.3, 0.4, 0.3], bed: [1.1, 0.6, 2.1], table: [1.5, 0.85, 0.9], chair: [0.5, 1.0, 0.5], rug: [2.0, 0.05, 1.4], locker: [1.0, 1.95, 0.55], fridge: [0.8, 1.8, 0.7], shotgun_trap: [0.4, 0.8, 0.5], sam_site: [1.9, 1.6, 1.9] }[type] || [0.8, 0.15, 1.9];
     const snapRot = type === 'wall_high_wood' || type === 'wall_high_stone' || type === 'barricade';
     let reason = '';
     if (h.n.y < (snapRot ? 0.55 : 0.75)) reason = 'Zemin çok eğimli';
@@ -788,11 +789,11 @@ export class Game {
           if (!this.inv.has(cost)) { this.hud.notify(`Yetersiz malzeme (${cost.wood} Odun gerekli)`, 'warn'); sfx('hurt'); return; }
           this.inv.take(cost);
         }
-        const pg = this.creative && P.pl.p.t !== 'door' ? (this.creativeGrade || 'twig') : 'twig';
+        const pg = this.creative && !DOORLIKE[P.pl.p.t] ? (this.creativeGrade || 'twig') : 'twig';
         this.building.add(Object.assign({}, P.pl.p, { g: pg }));
         if (this.grass && P.pl.p.t === 'foundation') this.grass.cx = 1e9;
       } else {
-        this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_metal' ? 'metal' : 'wood' }));
+        this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_metal' || it.id === 'garage_door' || it.id === 'window_bars' ? 'metal' : 'wood' }));
         if (!this.creative) { it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null; }
       }
       this.building.ghostKey = '';
@@ -841,7 +842,7 @@ export class Game {
   demolish(p) {
     const refund = (piece) => {
       if (this.creative) return;
-      if (piece.t === 'door') { this.give(piece.g === 'metal' ? 'door_metal' : 'door', 1); if (piece.lock) this.give('codelock', 1); return; }
+      if (DOORLIKE[piece.t]) { this.give(piece.t === 'door' ? (piece.g === 'metal' ? 'door_metal' : 'door') : { garage: 'garage_door', shutter: 'shutter', bars: 'window_bars' }[piece.t], 1); if (piece.lock) this.give('codelock', 1); return; }
       const c = GRADES[piece.g].cost;
       for (const k in c) this.give(k, Math.floor(c[k] / 2));
     };
@@ -857,7 +858,7 @@ export class Game {
   upkeepOf(tc) {
     const cost = {};
     for (const p of this.building.pieces) {
-      if (p.t === 'door' || Math.hypot(p.x - tc.x, p.z - tc.z) > 30) continue;
+      if (DOORLIKE[p.t] || Math.hypot(p.x - tc.x, p.z - tc.z) > 30) continue;
       const k = { wood: 'wood', stone: 'stone', metal: 'metal_frag' }[p.g];
       if (k) cost[k] = (cost[k] || 0) + (p.g === 'metal' ? 0.5 : 1);
     }
@@ -883,7 +884,7 @@ export class Game {
     }
     const broken = [];
     for (const p of this.building.pieces) {
-      if (p.t === 'door') continue;
+      if (DOORLIKE[p.t]) continue;
       if ([...ok].some((tc) => Math.hypot(p.x - tc.x, p.z - tc.z) <= 30)) continue;
       const mx = GRADES[p.g].hp;
       p.hp -= p.g === 'twig' ? 0.25 : mx * 0.004;
@@ -925,6 +926,32 @@ export class Game {
         const rc = rectOf(e);
         for (const a of this.animals.list) if (!a.dead && Math.abs(a.x - e.x) < rc[0] + a.D.r && Math.abs(a.z - e.z) < rc[1] + a.D.r) this.animals.damage(a, 4, this);
         if (!this.dead && Math.abs(P.x - e.x) < rc[0] + 0.35 && Math.abs(P.z - e.z) < rc[1] + 0.35 && Math.abs(P.y - e.y) < 1.2) this.damage(1.5, true, true);
+      } else if (t === 'shotgun_trap') {
+        e.cd = (e.cd || 0) - dt;
+        if (!tick || e.cd > 0) continue;
+        let best = null, bd = 7;
+        for (const a of this.animals.list) { if (a.dead || a.type === 'chicken') continue; const d = Math.hypot(a.x - e.x, a.z - e.z); if (d < bd) { bd = d; best = a; } }
+        if (!best) continue;
+        if (e.head) e.head.rotation.y = Math.atan2(-(best.x - e.x), -(best.z - e.z)) - (e.rot || 0);
+        if (!e.inv.remove('ammo_shell', 1)) { if (!e.warned) { e.warned = 1; this.hud.notify('Pompalı tuzağın fişeği bitti!', 'warn'); } continue; }
+        e.warned = 0; e.cd = 1.4;
+        this.tracer(new THREE.Vector3(e.x, e.y + 0.7, e.z), new THREE.Vector3(best.x, best.y + best.D.h * 0.5, best.z));
+        this.animals.damage(best, 45 * Math.max(0.4, 1 - bd / 9), this);
+        sfx('shotgun', Math.max(0.2, 1 - Math.hypot(P.x - e.x, P.z - e.z) / 60));
+        if (this.hud.container === e) this.onContainerChanged(e);
+      } else if (t === 'sam_site') {
+        e.cd = (e.cd || 0) - dt;
+        const H = this.attackHeli && this.attackHeli.h;
+        if (!H || H.state === 'crash' || Math.hypot(H.x - e.x, H.z - e.z) > 140) continue;
+        if (e.head) { const want = Math.atan2(-(H.x - e.x), -(H.z - e.z)) - (e.rot || 0); let dy = want - e.head.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.head.rotation.y += dy * Math.min(1, dt * 4); e.head.rotation.x = Math.min(1.2, Math.atan2(H.y - e.y, Math.hypot(H.x - e.x, H.z - e.z))); }
+        if (e.cd > 0) continue;
+        if (!e.inv.remove('sam_ammo', 1)) { if (!e.warned) { e.warned = 1; this.hud.notify('Hava savunma sisteminin füzesi yok!', 'warn'); } continue; }
+        e.warned = 0; e.cd = 1.5;
+        const from = new THREE.Vector3(e.x, e.y + 1.3, e.z), to = new THREE.Vector3(H.x, H.y, H.z);
+        this.tracer(from, to); this.particles.burst(from, '#d8d0c0', 4);
+        setTimeout(() => { if (this.attackHeli.h && Math.random() < 0.85) { this.attackHeli.damage(65); this.particles.burst(new THREE.Vector3(this.attackHeli.h.x, this.attackHeli.h.y, this.attackHeli.h.z), '#ffb040', 8); } }, 500);
+        sfx('shotgun', 0.5);
+        if (this.hud.container === e) this.onContainerChanged(e);
       } else if (t === 'lockedcrate') {
         if (!e.locked && e.inv.isEmpty() && this.hud.container !== e) {
           e.locked = true; e.refill = this.time.total + 1200;
@@ -972,6 +999,7 @@ export class Game {
   }
 
   toggleFire(e) {
+    if (e.type === 'lantern') { if (!e.on && e.inv.count('lowgrade') <= 0) { this.hud.notify('Fener için içine Düşük Kalite Yakıt koy', 'warn'); return; } e.on = !e.on; sfx('ui'); return; }
     if (!e.on && e.inv.count('wood') <= 0) { this.hud.notify('Yakmak için içine odun koy', 'warn'); return; }
     e.on = !e.on;
     sfx(e.on ? 'build' : 'ui');
@@ -998,7 +1026,7 @@ export class Game {
       this.inv.load([]);
       this.wear.load([]);
     }
-    const bags = this.ents.list.filter((e) => e.type === 'sleepbag').map((e) => ({ e, dist: Math.hypot(e.x - this.pos.x, e.z - this.pos.z) }));
+    const bags = this.ents.list.filter((e) => e.type === 'sleepbag' || e.type === 'bed').map((e) => ({ e, dist: Math.hypot(e.x - this.pos.x, e.z - this.pos.z) }));
     this.hud.deathScreen(bags, (bag) => this.respawn(bag));
     this.save();
   }
@@ -1441,7 +1469,7 @@ export class Game {
     this.torchLight.intensity = this.flashT > 0 ? 9 : torch ? 4.5 + Math.sin(this.time.total * 21) * 0.35 : 0;
     if (torch || this.flashT > 0) this.torchLight.position.copy(this.camera.position).addScaledVector(this.lookDir, 0.6).add(new THREE.Vector3(0, 0.2, 0));
     let bestF = null, bd = 45;
-    for (const e of this.ents.list) if ((e.type === 'campfire' || e.type === 'furnace') && e.on) { const dd = Math.hypot(e.x - this.pos.x, e.z - this.pos.z); if (dd < bd) { bd = dd; bestF = e; } }
+    for (const e of this.ents.list) if ((e.type === 'campfire' || e.type === 'furnace' || e.type === 'large_furnace' || e.type === 'bbq' || e.type === 'lantern') && e.on) { const dd = Math.hypot(e.x - this.pos.x, e.z - this.pos.z); if (dd < bd) { bd = dd; bestF = e; } }
     if (bestF) { this.fireLight.position.set(bestF.x, bestF.y + 0.8, bestF.z); this.fireLight.intensity = 5 + Math.sin(this.time.total * 17) * 0.5; } else this.fireLight.intensity = 0;
 
     // Açık konteynerden uzaklaşınca kapat
@@ -1477,7 +1505,7 @@ export class Game {
     let t = 6 + 16 * Math.max(0, Math.sin(((hh - 5) / 16) * Math.PI));
     t -= Math.max(0, this.pos.y - 20) * 0.3;
     if (this.inWater || this.pos.y < -0.3) t -= 8;
-    for (const e of this.ents.list) if ((e.type === 'campfire' || e.type === 'furnace') && e.on && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 5) { t += 15; break; }
+    for (const e of this.ents.list) if ((e.type === 'campfire' || e.type === 'furnace' || e.type === 'large_furnace' || e.type === 'bbq' || e.type === 'lantern') && e.on && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 5) { t += 15; break; }
     t -= this.weather.k * 6 + this.weather.fogK * 2;
     t += this.armor().warm;
     this.temp += (t - this.temp) * Math.min(1, dt * 0.5);

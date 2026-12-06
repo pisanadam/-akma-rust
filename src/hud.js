@@ -1,7 +1,7 @@
 // Oyun içi arayüz: HUD, hızlı çubuk, envanter, üretim, konteyner, inşa/çekiç menüleri, ölüm ekranı
 import { emo, ui, iconImage } from './icons.js';
 import { ITEMS, RECIPES, moveSlot, costText, WEAR_SLOTS } from './items.js';
-import { PIECES, GRADES, GRADE_ORDER } from './building.js';
+import { PIECES, GRADES, GRADE_ORDER, DOORLIKE, doorName } from './building.js';
 import { ENT } from './entities.js';
 import { layoutOf, DEFAULT_LAYOUT } from './settings.js';
 import { sfx } from './audio.js';
@@ -308,6 +308,11 @@ export class HUD {
       if (c.type === 'recycler') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Durdur' : '▶ Çalıştır'}</button><div class="muted">Bileşenleri (halat, branda, dişli, bıçak, boru, yay, dikiş seti) ve metal eşyaları hurda, metal ve kumaşa dönüştürür.</div></div>`;
       if (c.type === 'cupboard') { const cost = g.upkeepOf(c); const t = Object.keys(cost).map((k) => `${Math.ceil(cost[k] / 2)} ${ITEMS[k].i}`).join(', ') || 'yok'; extra = `<div class="cextra"><div class="muted">30m içindeki yapıları çürümeden korur. Her ~5 dakikada bakım: <b>${t}</b>${c.unpaid ? '<br><b style="color:#e66">⚠ Bakım ödenemedi — yapılar çürüyor!</b>' : ''}</div></div>`; }
       if (c.type === 'watercatch') extra = `<div class="cextra"><div class="muted">Her 2 dakikada bir 🍶 su şişesi doldurur. Yağmurda 6 kat hızlı.</div></div>`;
+      if (c.type === 'large_furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Normal fırından 4 kat hızlı eritir. Odun koy ve yak.</div></div>`;
+      if (c.type === 'bbq') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odunla yanar, aynı anda 3 parça et/balık pişirir.</div></div>`;
+      if (c.type === 'lantern') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '💡 Söndür' : '💡 Yak'}</button><div class="muted">Düşük Kalite Yakıt ile yanar ve etrafı aydınlatır.</div></div>`;
+      if (c.type === 'shotgun_trap') extra = `<div class="cextra"><div class="muted">7 m içine giren hayvan ve haydutlara ateş eder. İçine 🧨 Saçma Fişeği koy.</div></div>`;
+      if (c.type === 'sam_site') extra = `<div class="cextra"><div class="muted">Saldırı helikopterine otomatik füze atar. İçine Hava Savunma Füzesi koy.</div></div>`;
       if (c.type === 'furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🟫 Metal Cevheri → 🔩 Metal Parçası, 🟨 Sülfür Cevheri → 🧂 Sülfür olarak erir. Odun kömüre dönüşür.</div></div>`;
       if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır (her 3 odun → 1 kömür). İçine koyduğun 🥩 Çiğ Et, ateş yanarken 🍖 Pişmiş Ete dönüşür.</div></div>`;
       right = `${tabs}<div class="grid c6">${cs}</div>${extra}<div class="ibtns"><button data-a="takeall">Hepsini Al</button></div>`;
@@ -443,7 +448,7 @@ export class HUD {
 
   pieceMenu() {
     const g = this.g;
-    const html = `<div class="ptitle">📜 Yapı Seç <button class="x" data-p="x">✖</button></div><div class="pieces">${Object.keys(PIECES).map((k) => `<button data-p="${k}" class="${g.buildType === k ? 'on' : ''}"><i>${PIECES[k].i}</i>${PIECES[k].n}<small>${GRADES.twig.cost.wood} Odun</small></button>`).join('')}</div><div class="muted">Temellere ve tavanlara nişan alarak duvar koy. Duvarların üstüne tavan, temel/tavan üstüne merdiven koyabilirsin. Çekiçle yükselt.</div>`;
+    const html = `<div class="ptitle">📜 Yapı Seç <button class="x" data-p="x">✖</button></div><div class="pieces">${Object.keys(PIECES).map((k) => `<button data-p="${k}" class="${g.buildType === k ? 'on' : ''}"><i>${PIECES[k].i}</i>${PIECES[k].n}<small>${GRADES.twig.cost.wood} Odun</small></button>`).join('')}</div><div class="muted">Duvar Çerçevesine garaj kapısı, pencereli duvara panjur veya parmaklık takılır (Üretim → İnşa).</div><div class="muted">Temellere ve tavanlara nişan alarak duvar koy. Duvarların üstüne tavan, temel/tavan üstüne merdiven koyabilirsin. Çekiçle yükselt.</div>`;
     this.showPopup(html, (p) => { if (p !== 'x') { g.buildType = p; sfx('ui'); } this.hidePopup(); });
   }
 
@@ -467,13 +472,13 @@ export class HUD {
     const g = this.g;
     const idx = GRADE_ORDER.indexOf(piece.g);
     let opts = '';
-    if (piece.t === 'door') opts = '<div class="muted">Kapılar yükseltilemez.</div>' + (piece.lock ? '<button data-p="unlock">🔓 Kilidi Sök</button>' : '');
+    if (DOORLIKE[piece.t]) opts = '<div class="muted">Kapılar yükseltilemez.</div>' + (piece.lock ? '<button data-p="unlock">🔓 Kilidi Sök</button>' : '');
     else for (let i = idx + 1; i < GRADE_ORDER.length; i++) {
       const gr = GRADES[GRADE_ORDER[i]];
       const can = g.inv.has(gr.cost);
       opts += `<button data-p="up:${GRADE_ORDER[i]}" class="${can ? 'green' : 'off'}">⬆ ${gr.n} <small>${costText(gr.cost, g.inv)}</small></button>`;
     }
-    const name = piece.t === 'door' ? (piece.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') : `${PIECES[piece.t].n} (${GRADES[piece.g].n})`;
+    const name = DOORLIKE[piece.t] ? doorName(piece) : `${PIECES[piece.t].n} (${GRADES[piece.g].n})`;
     const html = `<div class="ptitle">🔨 ${name} <button class="x" data-p="x">✖</button></div><div class="hopts">${opts}<button data-p="rm" class="red">🗑 Yık (yarı malzeme iade)</button></div>`;
     this.showPopup(html, (p) => {
       if (p.startsWith('up:')) g.upgradePiece(piece, p.slice(3));

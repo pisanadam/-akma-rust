@@ -25,15 +25,27 @@ export const PIECES = {
   window: { n: 'Pencereli Duvar', i: '🪟' },
   halfwall: { n: 'Yarım Duvar', i: '▬' },
   roof: { n: 'Çatı', i: '🔺' },
+  wallframe: { n: 'Duvar Çerçevesi', i: '🔲' },
+  embrasure: { n: 'Mazgallı Duvar', i: '🧱' },
+  lowwall: { n: 'Korkuluk', i: '▬' },
+  floorhole: { n: 'Delikli Tavan', i: '▭' },
 };
-for (const k in PIECES) PIECES[k].i = ui(k === 'wall' ? 'wall' : k);
-export const WALLISH = ['wall', 'doorway', 'window', 'halfwall'];
-const FULLWALL = ['wall', 'doorway', 'window'];
+const PIECE_ICON = { wall: 'wall', wallframe: 'doorway', embrasure: 'window', lowwall: 'halfwall', floorhole: 'floor' };
+for (const k in PIECES) PIECES[k].i = ui(PIECE_ICON[k] || k);
+export const WALLISH = ['wall', 'doorway', 'window', 'halfwall', 'wallframe', 'embrasure', 'lowwall'];
+const FULLWALL = ['wall', 'doorway', 'window', 'wallframe', 'embrasure'];
+const FLOORS = ['floor', 'roof', 'floorhole'];
+// Kapı benzeri parçalar ve takıldıkları yer
+export const DOORLIKE = { door: 'doorway', garage: 'wallframe', shutter: 'window', bars: 'window' };
+export const OPENABLE = ['door', 'garage', 'shutter'];
+export const DOOR_NAMES = { garage: 'Garaj Kapısı', shutter: 'Ahşap Panjur', bars: 'Pencere Parmaklığı' };
+export function doorName(p) { return p.t === 'door' ? (p.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') : DOOR_NAMES[p.t] || p.t; }
 
 export function pieceTop(p) {
   if (p.t === 'foundation') return p.y;
-  if (p.t === 'floor' || p.t === 'roof') return p.y + FLOOR_T;
+  if (FLOORS.includes(p.t)) return p.y + FLOOR_T;
   if (p.t === 'halfwall') return p.y + WALL_H / 2;
+  if (p.t === 'lowwall') return p.y + 1.05;
   if (p.t === 'stairs') return p.y + WALL_H;
   return p.y + WALL_H;
 }
@@ -47,6 +59,8 @@ const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 
 // Açık kapının kanadı: çarpışma yok ama nişan alınabilsin (kapatmak için)
 export function rayBoxesOf(p) {
+  if (p.t === 'garage' && p.open) return [wallBox(p, -1.3, 1.3, 2.25, 2.75, 0.1)];
+  if (p.t === 'shutter' && p.open) return [wallBox(p, -0.6, 0.6, 1.1, 2.0, 0.05)];
   if (p.t !== 'door' || !p.open) return null;
   if (p.o === 0) return [[p.x - 0.65, p.y, p.z, p.x - 0.55, p.y + 2.2, p.z + 1.18]];
   return [[p.x, p.y, p.z - 0.65, p.x + 1.18, p.y + 2.2, p.z - 0.55]];
@@ -58,6 +72,13 @@ export function boxesOf(p) {
     case 'floor': case 'roof': return [[p.x - HC, p.y, p.z - HC, p.x + HC, p.y + FLOOR_T, p.z + HC]];
     case 'window': return [wallBox(p, -HC, -0.6, 0, WALL_H), wallBox(p, 0.6, HC, 0, WALL_H), wallBox(p, -0.6, 0.6, 0, 1.1), wallBox(p, -0.6, 0.6, 2.0, WALL_H)];
     case 'halfwall': return [wallBox(p, -HC, HC, 0, WALL_H / 2)];
+    case 'lowwall': return [wallBox(p, -HC, HC, 0, 1.05, 0.08)];
+    case 'wallframe': return [wallBox(p, -HC, -1.3, 0, WALL_H), wallBox(p, 1.3, HC, 0, WALL_H), wallBox(p, -1.3, 1.3, 2.75, WALL_H)];
+    case 'embrasure': return [wallBox(p, -HC, -0.45, 0, WALL_H), wallBox(p, 0.45, HC, 0, WALL_H), wallBox(p, -0.45, 0.45, 0, 1.35), wallBox(p, -0.45, 0.45, 1.6, WALL_H)];
+    case 'floorhole': return [[p.x - HC, p.y, p.z - HC, p.x + HC, p.y + FLOOR_T, p.z - 0.6], [p.x - HC, p.y, p.z + 0.6, p.x + HC, p.y + FLOOR_T, p.z + HC], [p.x - HC, p.y, p.z - 0.6, p.x - 0.6, p.y + FLOOR_T, p.z + 0.6], [p.x + 0.6, p.y, p.z - 0.6, p.x + HC, p.y + FLOOR_T, p.z + 0.6]];
+    case 'garage': return p.open ? [] : [wallBox(p, -1.3, 1.3, 0, 2.75, 0.06)];
+    case 'shutter': return p.open ? [] : [wallBox(p, -0.6, 0.6, 1.1, 2.0, 0.05)];
+    case 'bars': return [wallBox(p, -0.6, 0.6, 1.1, 2.0, 0.03)];
     case 'wall': return [wallBox(p, -HC, HC, 0, WALL_H)];
     case 'doorway': return [wallBox(p, -HC, -0.6, 0, WALL_H), wallBox(p, 0.6, HC, 0, WALL_H), wallBox(p, -0.6, 0.6, 2.2, WALL_H)];
     case 'door': return p.open ? [] : [wallBox(p, -0.6, 0.6, 0, 2.2, 0.05)];
@@ -101,6 +122,8 @@ export class Building {
       stone: hdMaterial({ map: st }, 2.4),
       metal: hdMaterial({ map: metalTexture() }, 1.0),
       doorMetal: hdMaterial({ map: metalTexture(), color: '#a8a8a8' }, 1.0),
+      garage: hdMaterial({ map: metalTexture(), color: '#8a9098' }, 1.0),
+      bars: new THREE.MeshLambertMaterial({ color: '#4a4c50' }),
       door: hdMaterial({ map: wd, color: '#b08860' }, 1.6),
       handle: new THREE.MeshLambertMaterial({ color: '#333' }),
       lock: new THREE.MeshLambertMaterial({ color: '#2a6a3a' }),
@@ -133,6 +156,18 @@ export class Building {
       pivot.add(leaf, hand);
       pivot.rotation.y = p.open ? (p.o === 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
       g.add(pivot);
+    } else if (p.t === 'garage' || p.t === 'shutter' || p.t === 'bars') {
+      const add = (b, m) => { const x = new THREE.Mesh(this.boxGeo, m); x.scale.set(b[3] - b[0], b[4] - b[1], b[5] - b[2]); x.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); x.castShadow = true; g.add(x); };
+      if (p.t === 'garage') {
+        if (p.open) add(wallBox(p, -1.3, 1.3, 2.25, 2.75, 0.1), this.mats.garage);
+        else for (let k = 0; k < 6; k++) add(wallBox(p, -1.3, 1.3, k * 0.46, k * 0.46 + 0.43, 0.06), this.mats.garage);
+      } else if (p.t === 'shutter') {
+        if (p.open) { add(wallBox(p, -1.2, -0.62, 1.1, 2.0, 0.1), this.mats.door); add(wallBox(p, 0.62, 1.2, 1.1, 2.0, 0.1), this.mats.door); }
+        else { add(wallBox(p, -0.6, -0.01, 1.1, 2.0, 0.05), this.mats.door); add(wallBox(p, 0.01, 0.6, 1.1, 2.0, 0.05), this.mats.door); }
+      } else {
+        for (let k = -2; k <= 2; k++) add(wallBox(p, k * 0.24 - 0.025, k * 0.24 + 0.025, 1.1, 2.0, 0.025), this.mats.bars);
+        add(wallBox(p, -0.6, 0.6, 1.52, 1.58, 0.025), this.mats.bars);
+      }
     } else {
       const mat = this.mats[p.g] || this.mats.twig;
       for (const b of boxesOf(p)) {
@@ -161,8 +196,8 @@ export class Building {
   add(p) {
     p.id = p.id || this.nextId++;
     this.nextId = Math.max(this.nextId, p.id + 1);
-    if (!p.g) p.g = p.t === 'door' ? 'wood' : 'twig';
-    p.hp = p.hp || (p.t !== 'door' && GRADES[p.g] ? GRADES[p.g].hp : 200);
+    if (!p.g) p.g = p.t === 'door' || p.t === 'shutter' ? 'wood' : DOORLIKE[p.t] ? 'metal' : 'twig';
+    p.hp = p.hp || (!DOORLIKE[p.t] && GRADES[p.g] ? GRADES[p.g].hp : { garage: 600, bars: 300, shutter: 150 }[p.t] || 200);
     p.boxes = boxesOf(p);
     p.rayBoxes = rayBoxesOf(p);
     this.makeMesh(p);
@@ -238,7 +273,7 @@ export class Building {
 
   overlaps(boxes, ignore) {
     for (const p of this.pieces) {
-      if (p === ignore || p.t === 'door') continue;
+      if (p === ignore || DOORLIKE[p.t]) continue;
       for (const b of p.boxes) for (const a of boxes) if (boxOverlap(a, b)) return true;
     }
     return false;
@@ -249,13 +284,13 @@ export class Building {
     if (WALLISH.includes(p.t)) {
       const cells = p.o === 0 ? [[p.x, p.z - HC], [p.x, p.z + HC]] : [[p.x - HC, p.z], [p.x + HC, p.z]];
       for (const [cx, cz] of cells) {
-        if (this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor') && near(q.x, cx) && near(q.z, cz) && near(pieceTop(q), p.y, 0.1))) return true;
+        if (this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor' || q.t === 'floorhole') && near(q.x, cx) && near(q.z, cz) && near(pieceTop(q), p.y, 0.1))) return true;
       }
       return this.pieces.some((q) => FULLWALL.includes(q.t) && q.o === p.o && near(q.x, p.x) && near(q.z, p.z) && near(q.y + WALL_H, p.y, 0.1));
     }
-    if (p.t === 'floor' || p.t === 'roof') {
+    if (FLOORS.includes(p.t)) {
       if (this.wallsAround(p.x, p.z, p.y) > 0) return true;
-      return this.pieces.some((q) => (q.t === 'floor' || q.t === 'roof') && near(q.y, p.y, 0.1) && Math.abs(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) - C) < 0.1);
+      return this.pieces.some((q) => FLOORS.includes(q.t) && near(q.y, p.y, 0.1) && Math.abs(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) - C) < 0.1);
     }
     if (p.t === 'stairs') {
       return this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor') && near(q.x, p.x) && near(q.z, p.z) && near(pieceTop(q), p.y, 0.1));
@@ -295,48 +330,50 @@ export class Building {
       else if (minH < -0.8) reason = 'Su içine kurulamaz';
       else if (resBlock(cx, cz, HC)) reason = 'Ağaç / kaya engelliyor';
     } else if (WALLISH.includes(type)) {
-      if (hp && (hp.t === 'foundation' || hp.t === 'floor') && hit.n.y > 0.5) {
+      if (hp && (hp.t === 'foundation' || hp.t === 'floor' || hp.t === 'floorhole') && hit.n.y > 0.5) {
         const top = pieceTop(hp), lx = hit.point.x - hp.x, lz = hit.point.z - hp.z;
         if (Math.abs(lx) > Math.abs(lz)) p = { t: type, x: hp.x + Math.sign(lx) * HC, z: hp.z, y: top, o: 1 };
         else p = { t: type, x: hp.x, z: hp.z + Math.sign(lz) * HC, y: top, o: 0 };
       } else if (hp && FULLWALL.includes(hp.t)) {
         p = { t: type, x: hp.x, z: hp.z, y: hp.y + WALL_H, o: hp.o };
       } else return null;
-    } else if (type === 'floor' || type === 'roof') {
+    } else if (FLOORS.includes(type)) {
       if (hp && FULLWALL.includes(hp.t)) {
         const top = hp.y + WALL_H;
         const cells = hp.o === 0 ? [[hp.x, hp.z - HC], [hp.x, hp.z + HC]] : [[hp.x - HC, hp.z], [hp.x + HC, hp.z]];
         let bestC = null, bs = -1;
         for (const [cx, cz] of cells) {
-          if (this.cellPieces(cx, cz, ['floor', 'roof']).some((q) => near(q.y, top, 0.1))) continue;
+          if (this.cellPieces(cx, cz, FLOORS).some((q) => near(q.y, top, 0.1))) continue;
           const s = this.wallsAround(cx, cz, top) * 10 - Math.hypot(cx - player.x, cz - player.z) * 0.1;
           if (s > bs) { bs = s; bestC = [cx, cz]; }
         }
         if (!bestC) bestC = cells[0];
         p = { t: type, x: bestC[0], z: bestC[1], y: top, o: 0 };
-      } else if (hp && (hp.t === 'floor' || hp.t === 'roof')) {
+      } else if (hp && FLOORS.includes(hp.t)) {
         let dx, dz;
         if (Math.abs(hit.n.y) < 0.5) { dx = Math.round(hit.n.x); dz = Math.round(hit.n.z); } else [dx, dz] = domDir();
         p = { t: type, x: hp.x + dx * C, z: hp.z + dz * C, y: hp.y, o: 0 };
       } else return null;
     } else if (type === 'stairs') {
-      if (hp && (hp.t === 'foundation' || hp.t === 'floor') && hit.n.y > 0.5) {
+      if (hp && (hp.t === 'foundation' || hp.t === 'floor' || hp.t === 'floorhole') && hit.n.y > 0.5) {
         const [dx, dz] = domDir();
         const o = DIRS.findIndex((v) => v[0] === dx && v[1] === dz);
         p = { t: 'stairs', x: hp.x, z: hp.z, y: pieceTop(hp), o: o < 0 ? 0 : o };
       } else return null;
-    } else if (type === 'door') {
-      if (hp && hp.t === 'doorway') {
-        p = { t: 'door', x: hp.x, z: hp.z, y: hp.y, o: hp.o, open: false };
-        if (this.find((q) => q.t === 'door' && near(q.x, p.x) && near(q.z, p.z) && near(q.y, p.y))) reason = 'Zaten kapı var';
-      } else if (hp && hp.t === 'door') {
-        p = { t: 'door', x: hp.x, z: hp.z, y: hp.y, o: hp.o, open: false }; reason = 'Zaten kapı var';
+    } else if (DOORLIKE[type]) {
+      const host = DOORLIKE[type];
+      if (hp && (hp.t === host || DOORLIKE[hp.t])) {
+        const base = hp.t === host ? hp : this.find((q) => q.t === host && near(q.x, hp.x) && near(q.z, hp.z) && near(q.y, hp.y));
+        if (!base) return null;
+        p = { t: type, x: base.x, z: base.z, y: base.y, o: base.o, open: false };
+        if (this.find((q) => DOORLIKE[q.t] === host && near(q.x, p.x) && near(q.z, p.z) && near(q.y, p.y))) reason = 'Burada zaten bir şey takılı';
       } else return null;
     }
     if (!p) return null;
-    const boxes = boxesOf(p.t === 'door' ? Object.assign({}, p, { open: false }) : p);
-    if (!reason && p.t !== 'door' && this.overlaps(boxes)) reason = 'Başka bir yapıyla çakışıyor';
-    if (!reason && p.t !== 'door' && !this.supported(p)) reason = 'Destek yok';
+    const isDL = !!DOORLIKE[p.t];
+    const boxes = boxesOf(isDL ? Object.assign({}, p, { open: false }) : p);
+    if (!reason && !isDL && this.overlaps(boxes)) reason = 'Başka bir yapıyla çakışıyor';
+    if (!reason && !isDL && !this.supported(p)) reason = 'Destek yok';
     if (!reason) {
       const pb = [player.x - 0.3, player.y + 0.05, player.z - 0.3, player.x + 0.3, player.y + 1.7, player.z + 0.3];
       if (boxes.some((b) => boxOverlap(b, pb, 0.02))) reason = 'Oyuncu engelliyor';
@@ -372,7 +409,7 @@ export class Building {
       for (const p of this.pieces.slice()) {
         if (p.t === 'foundation') continue;
         let ok;
-        if (p.t === 'door') ok = !!this.find((q) => q.t === 'doorway' && near(q.x, p.x) && near(q.z, p.z) && near(q.y, p.y));
+        if (DOORLIKE[p.t]) ok = !!this.find((q) => q.t === DOORLIKE[p.t] && near(q.x, p.x) && near(q.z, p.z) && near(q.y, p.y));
         else ok = this.supported(p);
         if (!ok) { this.remove(p); removed.push(p); changed = true; }
       }
