@@ -11,7 +11,7 @@ import { sfx } from './audio.js';
 import { saveWorldData, upsertMeta } from './saves.js';
 import { rollLoot } from './loot.js';
 import { Monuments, pickMonuments } from './monuments.js';
-import { Weather, Airdrops } from './events.js';
+import { Weather, Airdrops, AttackHeli } from './events.js';
 import { Explosives, Raids } from './explosives.js';
 import { Fishing } from './fishing.js';
 import { toggleFullscreen, canFullscreen, isFullscreen } from './fullscreen.js';
@@ -149,11 +149,17 @@ export class Game {
     this.explosives = new Explosives(this);
     this.raids = new Raids(this);
     this.fishing = new Fishing(this);
+    this.attackHeli = new AttackHeli(this);
+    if (data && data.nextHeli) this.attackHeli.next = data.nextHeli;
     if (data && data.nextRaid) this.raids.next = data.nextRaid;
     if (data && data.weather) { this.weather.set(data.weather); this.airdrops.next = data.nextDrop || this.airdrops.next; }
     for (const m of this.monuments.list) {
       const x = m.x + m.recycler[0], z = m.z + m.recycler[1];
       this.ents.add({ type: 'recycler', x, y: m.type !== 'camp' ? Math.max(m.y, this.world.heightAt(x, z)) : this.world.heightAt(x, z), z, rot: 0, mon: true });
+      if (m.type === 'station' || m.type === 'camp') {
+        let vx = x - 2.4, vz = z;
+        this.ents.add({ type: 'vending', x: vx, y: m.type !== 'camp' ? Math.max(m.y, this.world.heightAt(vx, vz)) : this.world.heightAt(vx, vz), z: vz, rot: Math.PI / 2, mon: true });
+      }
       if (m.type === 'radar' || m.type === 'warehouse') {
         let lx = x + 2.6, lz = z;
         for (const [ox, oz] of [[2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]]) { const bx = x + ox, bz = z + oz; let hit = false; this.monuments.boxesNear(bx, bz, 0.8, (b) => { if (b[4] > m.y + 0.5 && bx + 0.7 > b[0] && bx - 0.7 < b[3] && bz + 0.4 > b[2] && bz - 0.4 < b[5]) hit = true; }); if (!hit) { lx = bx; lz = bz; break; } }
@@ -204,7 +210,7 @@ export class Game {
       ents: this.ents.serialize(),
       queue: this.craftQueue,
       buildType: this.buildType,
-      weather: this.weather.state, nextDrop: this.airdrops.next, nextRaid: this.raids.next,
+      weather: this.weather.state, nextDrop: this.airdrops.next, nextRaid: this.raids.next, nextHeli: this.attackHeli.next,
     };
   }
 
@@ -499,6 +505,7 @@ export class Game {
         const e = h.ent;
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
         else if (e.type === 'sleepbag') c = { type: 'info', label: null, hint: 'Uyku Tulumu (doğma noktası)' };
+        else if (e.type === 'vending') c = { type: 'shop', e, label: 'Alışveriş', icon: '🛒', hint: 'Satıcı Makinesi · hurdayla alışveriş' };
         else if (WB_TIER[e.type]) c = { type: 'info', label: null, hint: `🛠️ ${ENT[e.type].n} · yanında seviye ${WB_TIER[e.type]} üretim yapabilirsin` };
         else if (e.type === 'beartrap') c = { type: 'info', label: null, hint: e.sprung ? 'Ayı Kapanı · kapandı, yeniden kuruluyor' : '⚠️ Ayı Kapanı · kurulu' };
         else if (!e.inv) c = { type: 'info', label: null, hint: ENT[e.type].n + (e.hp != null ? ` · ${Math.ceil(e.hp)} can` : '') };
@@ -588,6 +595,9 @@ export class Game {
       sfx('door'); this.hud.notify(c.e.type === 'minicopter' ? (c.e.inv.count('lowgrade') > 0 ? '🚁 Helikoptere bindin. Zıpla: yüksel, Eğil: alçal, Koş: hızlan.' : '🚁 Yakıt yok! İnip eğil + Etkileşim ile Düşük Kalite Yakıt koy.') : '🛶 Kayığa bindin. İnmek için Etkileşim.');
     } else if (c.type === 'unboard') {
       this.leaveBoat();
+    } else if (c.type === 'shop') {
+      this.controls.exitLock();
+      this.hud.shop();
     } else if (c.type === 'card') {
       const e = c.e;
       if (!this.inv.remove('keycard', 1)) return;
@@ -1415,6 +1425,7 @@ export class Game {
     this.airdrops.update(dt);
     this.explosives.update(dt);
     this.updateDefense(dt);
+    this.attackHeli.update(dt);
     if (!this.creative) this.raids.update(dt);
     if (this.grass) this.grass.update(dt, this.pos.x, this.pos.z);
     this.fishing.update(dt);

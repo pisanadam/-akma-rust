@@ -416,7 +416,11 @@ export class Arrows {
       a.m.quaternion.setFromUnitVectors(this.fwd, dir);
       let end = false;
       const an = game.animals.segHit(p0, a.p);
-      if (an) {
+      if (!an && game.attackHeli && game.attackHeli.segHit(p0, a.p)) {
+        game.attackHeli.damage(a.bullet ? a.bullet.dmg : 10);
+        game.particles.burst(a.p, '#ffcc66', 4);
+        end = true;
+      } else if (an) {
         const dmg = a.bullet ? a.bullet.dmg : 14 + a.v.length() * 0.75;
         game.animals.damage(an, dmg, game);
         game.particles.burst(a.p, '#8a1a12', 10);

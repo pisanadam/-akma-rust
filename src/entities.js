@@ -32,6 +32,7 @@ export const ENT = {
   ladder: { n: 'Merdiven', slots: 0, r: 0.6, tall: 4.5 },
   autoturret: { n: 'Otomatik Taret', slots: 6, r: 0.6 },
   minicopter: { n: 'Mini Helikopter', slots: 3, r: 1.5 },
+  vending: { n: 'Satıcı Makinesi', slots: 0, r: 0.8, tall: 2 },
   lockedcrate: { n: 'Kilitli Askerî Sandık', slots: 12, r: 0.8 },
 };
 export const WB_TIER = { workbench: 1, workbench2: 2, workbench3: 3 };
@@ -194,6 +195,12 @@ export class Entities {
       for (const a of [0, Math.PI / 2]) { const bl = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.03, 0.16), bm); bl.rotation.y = a; rotor.add(bl); }
       rotor.userData.mat = bm;
       g.add(rotor); e.rotor = rotor;
+    } else if (e.type === 'vending') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.8), M.blue); b.position.y = 1.0; b.castShadow = true; g.add(b);
+      const sc = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 0.05), M.glass); sc.position.set(-0.05, 1.25, -0.42); g.add(sc);
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const it = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.1), [M.red, M.olive, M.lamp][(i + j) % 3]); it.position.set(-0.3 + i * 0.25, 0.95 + j * 0.3, -0.36); g.add(it); }
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.05), M.dark); pad.position.set(0.42, 1.2, -0.42); g.add(pad);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 0.82), M.lamp); sign.position.y = 2.12; g.add(sign);
     } else if (e.type === 'lockedcrate') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 0.8), M.olive); b.position.y = 0.375; b.castShadow = true; g.add(b);
       for (const x of [-0.5, 0.5]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.78, 0.84), M.dark); s.position.set(x, 0.39, 0); g.add(s); }
@@ -325,7 +332,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75] };
+    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0] };
     for (const e of this.list) {
       const rc = rectOf(e);
       if (rc) {

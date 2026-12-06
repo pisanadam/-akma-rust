@@ -234,3 +234,11 @@ body.ingame #hud{display:block}
 .cit span{display:block;font-size:10px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #scopeov{display:none;position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 34vh,#000 34.5vh)}
 #scopeov i{position:absolute;left:50%;top:50%;width:68vh;height:68vh;transform:translate(-50%,-50%);background:linear-gradient(#000,#000) center/100% 1px no-repeat,linear-gradient(#000,#000) center/1px 100% no-repeat}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:5px;max-height:58vh;overflow-y:auto;touch-action:pan-y;margin-bottom:6px}
+.shoprow{display:flex;align-items:center;gap:8px;background:#3a3028;padding:6px 8px;border-radius:4px;text-align:left}
+.shoprow i{width:28px;height:28px;flex:none;display:inline-flex}
+.shoprow i svg{width:28px;height:28px}
+.shoprow span{flex:1;font-size:13px}
+.shoprow b{font-size:13px;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.shoprow b svg{width:16px;height:16px}
+.shoprow.off{opacity:.5}

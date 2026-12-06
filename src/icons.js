@@ -236,7 +236,7 @@ export const UI_NAMES = UI;
 const EMO = {
   '🛠️': 'craft', '📦': 'box', '🔥': 'campfire', '🚪': 'door', '⚙️': 'gear', '🧱': 'wall', '🎣': 'fishing_rod', '🔫': 'pistol', '✋': 'hand',
   '🌱': 'sprout', '🎒': 'backpack', '🔐': 'codelock', '✖': 'close', '🛶': 'boat', '🛢️': 'watercatch', '🛏️': 'sleepbag', '▶': 'play', '✊': 'fist',
-  '☢️': 'hazmat', '☢': 'hazmat', '⛽': 'lowgrade', '🚁': 'minicopter', '🪪': 'keycard', '🚀': 'rocket', '🪤': 'beartrap', '🚧': 'barricade',   '✨': 'star', '🕊️': 'fly', '🕊': 'fly', '🔨': 'hammer', '🗄️': 'cupboard', '💧': 'water', '🏚️': 'monument', '🗺️': 'map', '✔': 'check', '👖': 'burlap_pants', '🗑': 'trash', '➕': 'plus',
+  '🛒': 'scrap', '☢️': 'hazmat', '☢': 'hazmat', '⛽': 'lowgrade', '🚁': 'minicopter', '🪪': 'keycard', '🚀': 'rocket', '🪤': 'beartrap', '🚧': 'barricade',   '✨': 'star', '🕊️': 'fly', '🕊': 'fly', '🔨': 'hammer', '🗄️': 'cupboard', '💧': 'water', '🏚️': 'monument', '🗺️': 'map', '✔': 'check', '👖': 'burlap_pants', '🗑': 'trash', '➕': 'plus',
   '❓': 'question', '☀️': 'sun', '🌧️': 'rain', '🌫️': 'fog', '✈️': 'plane', '💥': 'boom', '⚠️': 'warn', '⚠': 'warn', '🛡️': 'shield', '🐠': 'fish_big',
   '🐟': 'fish_raw', '🏗️': 'plan', '🏹': 'bow', '🔄': 'reload', '🍄': 'mushroom', '🗃️': 'box_large', '⬆': 'up', '⬆️': 'up', '🥶': 'cold', '🌙': 'moon',
   '❤': 'heart', '❤️': 'heart', '🍶': 'water_bottle', '🟫': 'metal_ore', '🔩': 'metal_frag', '🟨': 'sulfur_ore', '🧂': 'sulfur', '🥩': 'raw_meat', '🍖': 'cooked_meat',

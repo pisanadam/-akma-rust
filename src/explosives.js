@@ -143,6 +143,7 @@ export class Explosives {
       if (d < T.r) g.animals.damage(a, T.dmg * (1 - d / T.r), g);
     }
     if (dp < T.r) g.damage(T.dmg * (1 - dp / T.r), true, true);
+    if (g.attackHeli && g.attackHeli.h && e.owner !== 'heli') { const h = g.attackHeli.h; const dh = Math.hypot(h.x - P.x, h.y - P.y, h.z - P.z); if (dh < T.r + 3) g.attackHeli.damage(T.build * 1.2 * (1 - dh / (T.r + 3)) + 60); }
     // varil/kaynak
     g.world.nearby(P.x, P.z, T.r, (r) => { if (r.alive && r.kind === 'barrel' && Math.hypot(r.x - P.x, r.z - P.z) < T.r) { r.amt = 0; g.breakBarrel && g.breakBarrel(r); } });
   }

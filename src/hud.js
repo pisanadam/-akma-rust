@@ -61,6 +61,14 @@ export function slotHTML(it, extra = '') {
   return `<div class="slot full ${extra}"><i>${d.i}</i>${n}${dur}</div>`;
 }
 
+const SHOP = [
+  { id: 'ammo_pistol', n: 20, p: 30 }, { id: 'ammo_rifle', n: 20, p: 45 }, { id: 'ammo_shell', n: 10, p: 30 }, { id: 'arrow', n: 20, p: 15 },
+  { id: 'lowgrade', n: 50, p: 25 }, { id: 'medkit', n: 1, p: 30 }, { id: 'rad_pills', n: 2, p: 25 }, { id: 'keycard', n: 1, p: 80 },
+  { id: 'cooked_meat', n: 4, p: 10 }, { id: 'water_bottle', n: 2, p: 8 }, { id: 'seed_corn', n: 5, p: 10 }, { id: 'seed_pumpkin', n: 5, p: 15 },
+  { id: 'gears', n: 1, p: 30 }, { id: 'pipe', n: 1, p: 25 }, { id: 'spring', n: 1, p: 30 }, { id: 'tarp', n: 1, p: 25 }, { id: 'sewing', n: 1, p: 20 }, { id: 'rope', n: 1, p: 15 },
+  { id: 'revolver', n: 1, p: 120 }, { id: 'crossbow', n: 1, p: 90 }, { id: 'hazmat', n: 1, p: 150 }, { id: 'smg', n: 1, p: 350 }, { id: 'beartrap', n: 2, p: 60 }, { id: 'minicopter', n: 1, p: 750 },
+];
+
 export class HUD {
   constructor(game, root, settings) {
     this.g = game;
@@ -409,6 +417,29 @@ export class HUD {
 
   hidePopup() { this.popup.classList.remove('show'); this.popup.innerHTML = ''; this.g.onPanelClosed(); }
   popupOpen() { return this.popup.classList.contains('show'); }
+
+  shop() {
+    const g = this.g;
+    const T = SHOP;
+    const render = () => {
+      const scrap = g.inv.count('scrap');
+      const rows = T.map((t, i) => {
+        const can = scrap >= t.p;
+        return `<button data-p="b${i}" class="shoprow ${can ? '' : 'off'}"><i>${ITEMS[t.id].i}</i><span>${ITEMS[t.id].n}${t.n > 1 ? ' x' + t.n : ''}</span><b>${t.p} ${ITEMS.scrap.i}</b></button>`;
+      }).join('');
+      const html = `<div class="ptitle">🛒 Satıcı Makinesi <span class="muted">· Hurdan: <b>${scrap}</b></span> <button class="x" data-p="x">✖</button></div><div class="shop">${rows}</div><div class="muted">Hurda; variller, sandıklar ve geri dönüştürücüden çıkar.</div>`;
+      const keep = this.popup.querySelector('.shop'); const st = keep ? keep.scrollTop : 0;
+      this.showPopup(html, (p) => {
+        if (p === 'x') { this.hidePopup(); return; }
+        const t = T[Number(p.slice(1))];
+        if (g.inv.count('scrap') < t.p) { this.notify('Yetersiz hurda', 'warn'); sfx('hurt'); return; }
+        g.inv.remove('scrap', t.p); g.give(t.id, t.n); sfx('pick');
+        render();
+      });
+      const sh = this.popup.querySelector('.shop'); if (sh) sh.scrollTop = st;
+    };
+    render();
+  }
 
   pieceMenu() {
     const g = this.g;
