@@ -6,6 +6,7 @@ import { sfx } from './audio.js';
 
 const GMULT = { twig: 4, wood: 1.6, stone: 1, metal: 0.6 };
 
+export const ENT_HP = { wall_high_wood: 500, wall_high_stone: 1500, barricade: 250, autoturret: 400, ladder: 150, beartrap: 150 };
 export class Explosives {
   constructor(game) {
     this.g = game;
@@ -24,6 +25,9 @@ export class Explosives {
     let m;
     if (id === 'bomb_can') m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 8), this.mats.can);
     else if (id === 'satchel') m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.14), this.mats.bag);
+    else if (id === 'rocket') m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 8).rotateX(Math.PI / 2), this.mats.can);
+    else if (id === 'grenade') m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), this.mats.bag);
+    else if (id === '_blast') m = new THREE.Object3D();
     else m = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.2), this.mats.c4);
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.04), this.mats.led); led.position.y = 0.11;
     g.add(m, led); g.led = led;
@@ -32,12 +36,18 @@ export class Explosives {
   }
   // Atış
   throw(from, vel, id, owner = 'player') {
-    const T = ITEMS[id].throw;
+    const T = ITEMS[id] ? ITEMS[id].throw || ITEMS[id].proj : null;
     const e = { id, T, p: from.clone(), v: vel.clone(), fuse: T.fuse * (0.85 + Math.random() * 0.3), stuck: false, owner, mesh: this.mesh(id) };
     e.mesh.position.copy(e.p);
     this.list.push(e);
     sfx('swing');
     return e;
+  }
+  // Anında patlama (mayın vb.)
+  blast(pt, T, owner = 'trap') {
+    const e = { id: '_blast', T, p: pt.clone(), v: new THREE.Vector3(), fuse: 0, stuck: true, owner, mesh: this.mesh('_blast') };
+    e.mesh.led = e.mesh.led || new THREE.Object3D();
+    this.explode(e);
   }
   // Yapıya yapıştır (haydutlar kullanır)
   plant(pt, id) {
@@ -51,21 +61,30 @@ export class Explosives {
       e.fuse -= dt;
       e.mesh.led.visible = Math.sin(e.fuse * (e.fuse < 1.5 ? 30 : 10)) > 0;
       if (!e.stuck) {
-        e.v.y -= 14 * dt;
+        e.v.y -= 14 * dt * (e.T.grav != null ? e.T.grav : 1);
+        if (e.T.impact) {
+          if (Math.random() < 0.6) g.particles.burst(e.p.clone(), '#c8c0b0', 1);
+          // hayvana çarpma
+          const an = g.animals.list.find((a) => !a.dead && Math.hypot(a.x - e.p.x, a.z - e.p.z) < a.D.r + 0.3 && e.p.y > a.y && e.p.y < a.y + a.D.h + 0.2);
+          if (an) { this.explode(e); continue; }
+        }
         const step = e.v.clone().multiplyScalar(dt), L = step.length();
         if (L > 0) {
           const d = step.clone().divideScalar(L);
           const hb = g.building.rayCast(e.p, d, L) || g.monuments.rayCast(e.p, d, L);
+          if (hb && e.T.impact) { e.p.copy(hb.point).addScaledVector(hb.n, 0.1); this.explode(e); continue; }
           if (hb) {
             e.p.copy(hb.point).addScaledVector(hb.n, 0.08);
             if (e.T.stick) { e.stuck = true; e.v.set(0, 0, 0); sfx('thud', 0.4); }
             else { const n = hb.n; const dot = e.v.dot(n); e.v.addScaledVector(n, -2 * dot).multiplyScalar(0.35); }
           } else e.p.add(step);
           const h = g.world.heightAt(e.p.x, e.p.z);
+          if (e.T.impact && (e.p.y < h + 0.08 || e.p.y < -0.2)) { e.p.y = Math.max(e.p.y, h + 0.1); this.explode(e); continue; }
           if (e.p.y < h + 0.08) { e.p.y = h + 0.08; e.v.y = Math.abs(e.v.y) * 0.25; e.v.x *= 0.6; e.v.z *= 0.6; if (e.T.stick || e.v.length() < 0.5) { e.stuck = true; } }
         }
         e.mesh.position.copy(e.p);
-        e.mesh.rotation.x += dt * 6;
+        if (e.T.impact) e.mesh.lookAt(e.p.x + e.v.x, e.p.y + e.v.y, e.p.z + e.v.z);
+        else e.mesh.rotation.x += dt * 6;
       }
       if (e.fuse <= 0) {
         if (e.T.dud && Math.random() < e.T.dud) { e.fuse = 2 + Math.random() * 2; e.T = Object.assign({}, e.T, { dud: 0 }); g.hud.notify('💨 Fitil söndü… yeniden tutuşuyor!', 'warn'); continue; }
@@ -107,6 +126,15 @@ export class Explosives {
       sfx('break');
       g.particles.burst(P, '#a08458', 16);
       if (e.owner === 'raider') g.hud.notify(`💥 Baskıncılar ${broken.length + extra.length} yapı parçanı yıktı!`, 'warn');
+    }
+    // savunma yapıları (yüksek duvar, barikat, taret)
+    for (const en of g.ents.list.slice()) {
+      const mx = ENT_HP[en.type]; if (!mx) continue;
+      const d = Math.hypot(en.x - P.x, en.z - P.z);
+      if (d > T.r + 2) continue;
+      if (en.hp == null) en.hp = mx;
+      en.hp -= T.build * Math.max(0.25, 1 - Math.max(0, d - 2) / T.r);
+      if (en.hp <= 0) { g.ents.remove(en); g.particles.burst(new THREE.Vector3(en.x, en.y + 1, en.z), '#8a7a60', 16); sfx('break'); }
     }
     // canlılar
     for (const a of g.animals.list) {

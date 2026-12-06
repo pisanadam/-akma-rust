@@ -12,6 +12,7 @@ const CRATE = [
   [1, 'blade', 1, 1], [1, 'rope', 1, 2], [0.8, 'seed_corn', 3, 6], [0.6, 'seed_pumpkin', 2, 4], [1, 'tarp', 1, 1], [0.8, 'gunpowder', 10, 30], [0.6, 'medkit', 1, 1],
   [0.5, 'hatchet_metal', 1, 1], [0.5, 'pickaxe_metal', 1, 1], [0.6, 'bow', 1, 1], [0.5, 'machete', 1, 1],
   [0.5, 'hide_vest', 1, 1], [0.4, 'metal_mask', 1, 1], [0.35, 'pistol', 1, 1], [0.8, 'ammo_pistol', 6, 16], [0.2, 'shotgun', 1, 1], [0.5, 'ammo_shell', 4, 8], [0.12, 'rifle', 1, 1], [0.3, 'bomb_can', 1, 2], [0.1, 'satchel', 1, 1], [0.03, 'c4', 1, 1], [0.4, 'ammo_rifle', 3, 8],
+  [0.3, 'revolver', 1, 1], [0.3, 'crossbow', 1, 1], [0.12, 'smg', 1, 1], [0.05, 'ak', 1, 1], [0.04, 'sniper', 1, 1], [0.03, 'rocket_launcher', 1, 1], [0.06, 'rocket', 1, 2], [0.3, 'grenade', 1, 2], [0.2, 'beartrap', 1, 1], [0.15, 'landmine', 1, 2],
 ];
 const BANDIT = [
   [3, 'ammo_pistol', 4, 10], [3, 'scrap', 5, 10], [2, 'metal_frag', 15, 30], [2, 'can_beans', 1, 1], [2, 'bandage', 1, 2],
@@ -22,6 +23,7 @@ export const RECYCLE = {
   pipe: { scrap: 5, metal_frag: 5 }, spring: { scrap: 10, metal_frag: 10 }, sewing: { cloth: 10, rope: 1 },
   hatchet_metal: { metal_frag: 35 }, pickaxe_metal: { metal_frag: 60 }, machete: { metal_frag: 25, scrap: 2 },
   pistol: { metal_frag: 35, pipe: 1 }, shotgun: { metal_frag: 50, pipe: 1 }, rifle: { metal_frag: 75, gears: 1 },
+  revolver: { metal_frag: 50, pipe: 1 }, smg: { metal_frag: 120, spring: 1 }, ak: { metal_frag: 200, gears: 1, spring: 1 }, sniper: { metal_frag: 160, gears: 1 }, rocket_launcher: { metal_frag: 250, pipe: 2 }, crossbow: { metal_frag: 30, rope: 1 },
   metal_mask: { metal_frag: 30 }, metal_plate: { metal_frag: 75 }, door_metal: { metal_frag: 75 },
 };
 export const LOOT = { bandit: [BANDIT, 2, 3], barrel: [BARREL, 2, 3], crate: [CRATE, 2, 4], elite: [CRATE, 4, 6] };

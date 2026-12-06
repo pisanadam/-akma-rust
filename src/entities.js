@@ -22,7 +22,24 @@ export const ENT = {
   boat: { n: 'Kayık', slots: 6, r: 1.3 },
   watercatch: { n: 'Yağmur Toplayıcı', slots: 3, r: 0.9 },
   cupboard: { n: 'Alet Dolabı', slots: 12, r: 0.7 },
+  workbench2: { n: 'Tezgâh Seviye 2', slots: 0, r: 1.0 },
+  workbench3: { n: 'Tezgâh Seviye 3', slots: 0, r: 1.0 },
+  beartrap: { n: 'Ayı Kapanı', slots: 0, r: 0.5 },
+  landmine: { n: 'Kara Mayını', slots: 0, r: 0.4 },
+  barricade: { n: 'Dikenli Barikat', slots: 0, r: 1.1 },
+  wall_high_wood: { n: 'Yüksek Ahşap Dış Duvar', slots: 0, r: 2.0, tall: 5.5 },
+  wall_high_stone: { n: 'Yüksek Taş Dış Duvar', slots: 0, r: 2.0, tall: 5.5 },
+  ladder: { n: 'Merdiven', slots: 0, r: 0.6, tall: 4.5 },
+  autoturret: { n: 'Otomatik Taret', slots: 6, r: 0.6 },
 };
+export const WB_TIER = { workbench: 1, workbench2: 2, workbench3: 3 };
+// Dikdörtgen çarpışma (yarı genişlik, yarı derinlik, yükseklik) — 90° adımlarla döner
+const RECT = { wall_high_wood: [2, 0.25, 5.5], wall_high_stone: [2, 0.3, 5.5], barricade: [1.0, 0.3, 1.1] };
+export function rectOf(e) {
+  const r = RECT[e.type]; if (!r) return null;
+  const q = Math.round((e.rot || 0) / (Math.PI / 2)) & 1;
+  return q ? [r[1], r[0], r[2]] : r;
+}
 
 export class Entities {
   constructor(scene) {
@@ -51,6 +68,14 @@ export class Entities {
       fruit: { seed_hemp: new THREE.MeshLambertMaterial({ color: '#9fcf5a' }), seed_corn: new THREE.MeshLambertMaterial({ color: '#e8c840' }), seed_pumpkin: new THREE.MeshLambertMaterial({ color: '#e07a20', flatShading: true }) },
       tarp: new THREE.MeshLambertMaterial({ color: '#4a6a8a', side: THREE.DoubleSide }),
       water: new THREE.MeshLambertMaterial({ color: '#3a7ab0', transparent: true, opacity: 0.8 }),
+      dark: new THREE.MeshLambertMaterial({ color: '#3a3c40', flatShading: true }),
+      blue: new THREE.MeshLambertMaterial({ color: '#3a6aa0', flatShading: true }),
+      red: new THREE.MeshLambertMaterial({ color: '#b84a2a', flatShading: true }),
+      lamp: new THREE.MeshBasicMaterial({ color: '#ffe08a' }),
+      olive: new THREE.MeshLambertMaterial({ color: '#56603e', flatShading: true }),
+      pale: new THREE.MeshLambertMaterial({ color: '#c8bca0', flatShading: true }),
+      stonew: hdMaterial({ color: '#8a867e', flatShading: true }),
+      redGlow: new THREE.MeshBasicMaterial({ color: '#ff3a2a' }),
     };
   }
 
@@ -99,6 +124,55 @@ export class Entities {
       const belt = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.9), M.ash); belt.position.set(-0.6, 0.5, 0.6);
       g.add(b, hop, lamp, belt);
       e.fire = lamp;
+    } else if (e.type === 'workbench2' || e.type === 'workbench3') {
+      const top = e.type === 'workbench2' ? M.metal : M.dark;
+      const t = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.9), top); t.position.y = 0.9; t.castShadow = true; g.add(t);
+      for (const [x, z] of [[-0.8, -0.38], [0.8, -0.38], [-0.8, 0.38], [0.8, 0.38]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.1), M.dark); l.position.set(x, 0.45, z); g.add(l); }
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.5), e.type === 'workbench2' ? M.blue : M.red); cab.position.set(0.45, 1.24, -0.15); cab.castShadow = true; g.add(cab);
+      const vise = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.25), M.dark); vise.position.set(-0.55, 1.06, 0.1); g.add(vise);
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.7), M.metal); sh.position.y = 0.3; g.add(sh);
+      if (e.type === 'workbench3') { const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.12), M.lamp); lamp.position.set(0.45, 1.56, -0.15); g.add(lamp); }
+    } else if (e.type === 'beartrap') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.05, 12), M.metal); base.position.y = 0.025; g.add(base);
+      const jaws = new THREE.Group();
+      for (const s of [-1, 1]) {
+        const j = new THREE.Group();
+        const arc = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 4, 10, Math.PI), M.metal); arc.rotation.y = s > 0 ? 0 : Math.PI; j.add(arc);
+        for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * Math.PI; const tt = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 4), M.metal); tt.position.set(Math.cos(a) * 0.34 * s, 0.04, Math.sin(a) * 0.34 * (s > 0 ? 1 : -1)); j.add(tt); }
+        j.userData.s = s; jaws.add(j);
+      }
+      jaws.position.y = 0.06; g.add(jaws); e.jaws = jaws;
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 8), M.dark); plate.position.y = 0.07; g.add(plate);
+    } else if (e.type === 'landmine') {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.09, 12), M.olive); b.position.y = 0.04; g.add(b);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 8), M.red); pin.position.y = 0.1; g.add(pin);
+    } else if (e.type === 'barricade') {
+      for (const x of [-0.8, 0, 0.8]) {
+        for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.6, 6), M.log); p.position.set(x, 0.55, 0); p.rotation.x = s * 0.7; p.castShadow = true; g.add(p);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 6), M.pale); tip.position.set(x, 0.55 + Math.cos(0.7) * 0.85, s * -Math.sin(0.7) * 0.85); tip.rotation.x = s * 0.7; g.add(tip); }
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 0.12), M.log); beam.position.y = 0.5; g.add(beam);
+    } else if (e.type === 'wall_high_wood') {
+      for (let i = 0; i < 9; i++) {
+        const x = -1.78 + i * 0.445;
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 5.5, 7), M.log); p.position.set(x, 2.75, 0); p.castShadow = true; p.receiveShadow = true; g.add(p);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.21, 0.45, 7), M.log); tip.position.set(x, 5.72, 0); g.add(tip);
+      }
+      for (const y of [1.3, 4.0]) { const b = new THREE.Mesh(new THREE.BoxGeometry(4, 0.22, 0.12), M.dark); b.position.set(0, y, -0.25); g.add(b); }
+    } else if (e.type === 'wall_high_stone') {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(4, 5.5, 0.6), M.stonew); w.position.y = 2.75; w.castShadow = true; w.receiveShadow = true; g.add(w);
+      for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.66), M.stonew); c.position.set(-1.6 + i * 0.8, 5.7, 0); g.add(c); }
+    } else if (e.type === 'ladder') {
+      for (const x of [-0.25, 0.25]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.07, 4.6, 0.07), M.log); r.position.set(x, 2.3, 0); r.castShadow = true; g.add(r); }
+      for (let y = 0.3; y < 4.5; y += 0.4) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 5), M.log); s.rotation.z = Math.PI / 2; s.position.set(0, y, 0); g.add(s); }
+    } else if (e.type === 'autoturret') {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.5, 8), M.dark); b.position.y = 0.25; b.castShadow = true; g.add(b);
+      const head = new THREE.Group(); head.position.y = 0.75;
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.55), M.metal); hb.castShadow = true; head.add(hb);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.6, 6).rotateX(Math.PI / 2), M.dark); bar.position.set(0, 0, -0.5); head.add(bar);
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.02), M.redGlow); eye.position.set(0.12, 0.08, -0.28); head.add(eye);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 6), M.dark); neck.position.y = 0.55; g.add(neck);
+      g.add(head); e.head = head; e.eye = eye;
     } else if (e.type === 'workbench') {
       const t = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.8), M.log); t.position.y = 0.85; t.castShadow = true;
       g.add(t);
@@ -211,8 +285,8 @@ export class Entities {
   rayCast(o, d, maxD) {
     let best = null;
     for (const e of this.list) {
-      const R = ENT[e.type].r;
-      const cy = e.y + 0.25;
+      const R = ENT[e.type].r, tall = ENT[e.type].tall;
+      const cy = tall ? Math.max(e.y + 0.3, Math.min(e.y + tall - 0.3, o.y)) : e.y + 0.25;
       const lx = e.x - o.x, ly = cy - o.y, lz = e.z - o.z;
       const tca = lx * d.x + ly * d.y + lz * d.z;
       const d2 = lx * lx + ly * ly + lz * lz - tca * tca;
@@ -225,8 +299,14 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9] };
+    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0] };
     for (const e of this.list) {
+      const rc = rectOf(e);
+      if (rc) {
+        if (Math.abs(e.x - x) > 5 || Math.abs(e.z - z) > 5) continue;
+        cb([e.x - rc[0], e.y, e.z - rc[1], e.x + rc[0], e.y + rc[2], e.z + rc[1]]);
+        continue;
+      }
       const s = S[e.type];
       if (!s) continue;
       if (Math.abs(e.x - x) > 3 || Math.abs(e.z - z) > 3) continue;
@@ -328,7 +408,7 @@ export class Entities {
 
   serialize() {
     return this.list.filter((e) => !e.mon).map((e) => ({
-      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, expire: e.expire, items: e.inv ? e.inv.toJSON() : undefined,
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, expire: e.expire, hp: e.hp, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }
 

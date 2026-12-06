@@ -232,3 +232,5 @@ body.ingame #hud{display:block}
 .cit i{display:block;height:34px}
 .cit i svg,.cit i img{width:34px;height:34px}
 .cit span{display:block;font-size:10px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scopeov{display:none;position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 34vh,#000 34.5vh)}
+#scopeov i{position:absolute;left:50%;top:50%;width:68vh;height:68vh;transform:translate(-50%,-50%);background:linear-gradient(#000,#000) center/100% 1px no-repeat,linear-gradient(#000,#000) center/1px 100% no-repeat}

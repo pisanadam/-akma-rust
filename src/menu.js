@@ -67,7 +67,7 @@ export class Menu {
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.9</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.10</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -215,6 +215,9 @@ export class Menu {
       <p><b>❤ Hayatta kalma:</b> Açlık ve susuzluk zamanla düşer. Mantar ye, denizde/kıyıda su iç. Bandaj sağlık verir. Ölürsen eşyaların bir çantada kalır; uyku tulumunda veya sahilde yeniden doğarsın.</p>
       <p><b>🦌 Avcılık:</b> Adada tavuk, geyik, yaban domuzu ve kurt yaşar. Tavuk ve geyik kaçar (eğilirsen fark etmeleri zorlaşır), domuz saldırırsan karşılık verir, kurtlar seni avlar (geceleri daha tehlikeli). <b>Av Yayı</b>: Vur tuşuna basılı tutarak ger, bırakınca at. <b>Tahta Mızrak</b> güçlü yakın dövüş silahıdır. Ölen hayvanın leşine vurarak <b>Çiğ Et</b> ve <b>Deri</b> topla, eti kamp ateşine koyup pişir.</p>
       <p><b>⚙️ Metal ve ganimet:</b> Yollardaki <b>varilleri</b> kır, <b>erzak sandıklarını</b> aç: hurda ve bileşen (halat, dişli, boru, yay...) çıkar. <b>Fırın</b>da metal cevherini <b>Metal Parçası</b>na erit. <b>Çalışma Tezgâhı</b> kur — yanındayken metal aletler, silahlar, mermi, zırh üretebilirsin.</p>
+      <p><b>🛠️ Tezgâh Seviyeleri:</b> Tezgâh 1 → 2 → 3. Hafif makineli, el bombası, metal zırh için Seviye 2; saldırı tüfeği, keskin nişancı, roket atar ve plastik patlayıcı için Seviye 3 gerekir.</p>
+      <p><b>🛡️ Savunma:</b> Ayı kapanı ve kara mayını üstüne basanı yaralar (sen de dahil!). Dikenli barikat ve yüksek dış duvarlar yolu keser. Otomatik taret içine koyduğun mermiyle kurt, ayı ve haydutlara ateş eder. Merdivene doğru yürüyerek tırman.</p>
+      <p><b>🎯 Dürbün:</b> Keskin nişancı tüfeğini tutarken Dürbün tuşu yakınlaştırır.</p>
       <p><b>🔫 Silahlar:</b> Tabanca, pompalı ve tüfek mermi kullanır; Vur'a basılı tut = ateş, <b>Doldur</b> tuşu (veya R) şarjörü doldurur.</p>
       <p><b>🏚️ Yapı bölgeleri:</b> Haritada (🗺️ / M) görünen <b>Terk Edilmiş Kamp</b> ve <b>Eski Radar İstasyonu</b>nda değerli sandıklar ve <b>Geri Dönüştürücü</b> var ama silahlı <b>haydutlar</b> korur. Eğilerek gizlen, siper al, zırh giy.</p>
       <p><b>🌱 Tarım:</b> Saksı Kutusu kur, elinde tohum tutarak Etkileşim ile ek. Olgunlaşınca hasat et. Kenevir toplarken tohum düşer; mısır ve kabak tohumu varillerden çıkar. Yağmur büyümeyi hızlandırır.</p>

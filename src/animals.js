@@ -303,6 +303,7 @@ export class Animals {
       }
       const dx = P.x - a.x, dz = P.z - a.z, dist = Math.hypot(dx, dz);
       if (dist > 140 && !a.raider) continue;
+      if (a.stunT > 0) { a.stunT -= dt; a.speed = 0; continue; }
       a.t -= dt; a.hurt -= dt; a.aggro -= dt; a.atk -= dt;
       const pAlive = !game.dead;
       let want = 'wander';
@@ -356,6 +357,7 @@ export class Animals {
           };
           this.building.boxesNear(nx, nz, 2, chk);
           game.monuments.boxesNear(nx, nz, D.r, chk);
+          game.ents.boxesNear(nx, nz, chk);
         }
         if (blocked) { a.t = 0; this.pickWander(a); a.yaw += Math.PI * 0.5; }
         else {

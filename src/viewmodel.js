@@ -136,6 +136,34 @@ export class ViewModel {
         g.rotation.set(0, 0, 0); g.position.set(-0.12, 0.02, 0);
         this.cache[id] = g; return g;
       }
+      case 'revolver': case 'smg': case 'ak': case 'sniper': case 'crossbow': case 'rocket_launcher': {
+        const dk = M.metal, wd = M.handle;
+        const B = (w, h, l, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); b.position.set(x, y, z); g.add(b); return b; };
+        if (id === 'revolver') {
+          B(0.035, 0.04, 0.22, dk, 0, 0.11, -0.08); const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.07, 8).rotateX(Math.PI / 2), dk); cyl.position.set(0, 0.095, 0.02); g.add(cyl);
+          const gr = B(0.035, 0.12, 0.05, wd, 0, 0.02, 0.07); gr.rotation.x = 0.3;
+        } else if (id === 'smg') {
+          B(0.045, 0.07, 0.45, dk, 0, 0.1, -0.15); B(0.03, 0.15, 0.05, dk, 0, -0.01, -0.12); const gr = B(0.035, 0.11, 0.05, dk, 0, 0.02, 0.05); gr.rotation.x = 0.25; B(0.035, 0.05, 0.18, dk, 0, 0.09, 0.15);
+        } else if (id === 'ak') {
+          B(0.045, 0.06, 0.6, dk, 0, 0.1, -0.2); B(0.05, 0.05, 0.22, wd, 0, 0.08, -0.32); B(0.045, 0.09, 0.28, wd, 0, 0.07, 0.2);
+          const mg = B(0.035, 0.16, 0.06, dk, 0, -0.02, -0.08); mg.rotation.x = -0.35; const gr = B(0.035, 0.1, 0.05, wd, 0, 0.02, 0.04); gr.rotation.x = 0.3;
+        } else if (id === 'sniper') {
+          B(0.04, 0.05, 0.85, dk, 0, 0.1, -0.3); B(0.05, 0.08, 0.35, M.handle, 0, 0.08, 0.15); const gr = B(0.035, 0.1, 0.05, wd, 0, 0.02, 0.04); gr.rotation.x = 0.3;
+          const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.3, 8).rotateX(Math.PI / 2), dk); sc.position.set(0, 0.16, -0.08); g.add(sc);
+        } else if (id === 'crossbow') {
+          B(0.05, 0.05, 0.5, wd, 0, 0.1, -0.12); const bw = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.012, 4, 12, Math.PI), dk); bw.rotation.x = Math.PI / 2; bw.position.set(0, 0.11, -0.3); g.add(bw);
+          const gr = B(0.035, 0.1, 0.05, wd, 0, 0.03, 0.06); gr.rotation.x = 0.3;
+        } else {
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 10).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4a5a3a', flatShading: true })); tube.position.set(0, 0.14, -0.15); g.add(tube);
+          B(0.035, 0.12, 0.05, dk, 0, 0.03, -0.05); B(0.035, 0.1, 0.05, dk, 0, 0.03, 0.12);
+        }
+        g.rotation.set(0, 0, 0); g.position.set(-0.12, 0.02, 0);
+        this.cache[id] = g; return g;
+      }
+      case 'grenade': case 'rocket': {
+        const m = id === 'grenade' ? new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: '#4a6a3a', flatShading: true })) : new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 8).rotateX(Math.PI / 2), M.metal);
+        m.position.set(0, 0.06, 0); g.add(m); break;
+      }
       case 'raw_meat': case 'cooked_meat': {
         const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.07, 0), new THREE.MeshLambertMaterial({ color: id === 'raw_meat' ? '#b8403a' : '#7a4524', flatShading: true }));
         m.scale.set(1.3, 0.8, 1); m.position.set(0, 0.06, 0); g.add(m); break;

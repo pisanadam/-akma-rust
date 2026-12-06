@@ -18,6 +18,7 @@ export const HUD_HTML = `
   <div class="bar water"><i>${ui('water')}</i><b></b><span></span></div>
 </div>
 <div id="topinfo"><span id="clock"></span> <span id="fps"></span></div>
+<div id="scopeov"><i></i></div>
 <div id="notes"></div>
 <div id="queue"></div>
 <div id="ammo"></div>
@@ -313,13 +314,13 @@ export class HUD {
         }
       }
       const r = RECIPES.find((x) => x.id === this.craftSel) || RECIPES[0];
-      const can = g.creative || (inv.has(r.cost, this.craftQty) && (!r.wb || g.nearWorkbench()));
+      const can = g.creative || (inv.has(r.cost, this.craftQty) && (!r.wb || g.nearWorkbench(r.wb)));
       const mulCost = {}; for (const k in r.cost) mulCost[k] = r.cost[k] * this.craftQty;
       right = `${tabs}<div class="craft"><div class="rlist">${list}</div><div class="rdet">
         <div class="iname">${ITEMS[r.id].i} ${ITEMS[r.id].n}</div>
         <div class="idesc">${ITEMS[r.id].d || ''}</div>
         <div class="cost">${costText(mulCost, inv)}</div>
-        ${r.wb ? `<div class="${g.nearWorkbench() ? 'ok' : 'no'} wbn">🛠️ Çalışma Tezgâhı gerekli${g.nearWorkbench() ? ' ✔' : ''}</div>` : ''}
+        ${r.wb ? `<div class="${g.nearWorkbench(r.wb) ? 'ok' : 'no'} wbn">🛠️ ${r.wb > 1 ? 'Tezgâh Seviye ' + r.wb : 'Çalışma Tezgâhı'} gerekli${g.nearWorkbench(r.wb) ? ' ✔' : ''}</div>` : ''}
         <div class="muted">Süre: ${r.t * this.craftQty} sn${r.out ? ` · ${r.out * this.craftQty} adet` : ''}</div>
         <div class="qty"><button data-a="q-">−</button><b>${this.craftQty}</b><button data-a="q+">+</button></div>
         <button class="craftbtn ${can ? 'green' : 'off'}" data-a="craft">ÜRET</button>
