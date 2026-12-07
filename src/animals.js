@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { sfx } from './audio.js';
 import { rollLoot } from './loot.js';
 
+const SCI_MON = { tunnel: 1, water: 1, launch: 1, oilrig: 1 };
 export const ANIMALS = {
   chicken: { n: 'Tavuk', hp: 25, walk: 1.1, run: 4.4, r: 0.32, h: 0.5, behave: 'flee', sense: 9, loot: { raw_meat: 2, cloth: 4, animal_fat: 2 }, hits: 2, w: 3 },
   deer: { n: 'Geyik', hp: 70, walk: 1.6, run: 8.2, r: 0.6, h: 1.5, behave: 'flee', sense: 20, loot: { raw_meat: 6, leather: 20, animal_fat: 10 }, hits: 5, w: 3 },
   boar: { n: 'Yaban Domuzu', hp: 90, walk: 1.3, run: 6.2, r: 0.6, h: 0.95, behave: 'defend', sense: 5, dmg: 12, loot: { raw_meat: 5, leather: 15, animal_fat: 12 }, hits: 5, w: 3 },
   bandit: { n: 'Haydut', hp: 120, walk: 1.5, run: 4.2, r: 0.4, h: 1.8, behave: 'bandit', sense: 38, dmg: 9, loot: {}, hits: 1, w: 0 },
+  scientist: { n: 'Bilim Adamı', hp: 170, walk: 1.5, run: 4.4, r: 0.4, h: 1.8, behave: 'bandit', sense: 48, dmg: 12, loot: {}, hits: 1, w: 0, acc: 1.15 },
+  horse: { n: 'Yabani At', hp: 150, walk: 1.6, run: 9, r: 0.7, h: 1.7, behave: 'flee', sense: 14, loot: { raw_meat: 10, leather: 25, animal_fat: 15, horse_dung: 3 }, hits: 6, w: 1.5 },
   bear: { n: 'Ayı', hp: 220, walk: 1.3, run: 6.8, r: 0.85, h: 1.45, behave: 'hunt', sense: 13, dmg: 24, loot: { raw_meat: 12, leather: 35, animal_fat: 25 }, hits: 7, w: 1 },
   wolf: { n: 'Kurt', hp: 75, walk: 1.8, run: 7.4, r: 0.55, h: 0.95, behave: 'hunt', sense: 22, dmg: 11, loot: { raw_meat: 3, leather: 12, animal_fat: 8 }, hits: 4, w: 2 },
 };
@@ -29,7 +32,7 @@ function leg(parent, x, y, z, w, len, c) {
   return p;
 }
 
-function buildModel(type) {
+export function buildModel(type) {
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
   const legs = [];
@@ -80,6 +83,26 @@ function buildModel(type) {
     box(body, 0.1, 0.08, 0.05, '#111', 0, 1.22, 1.38);
     for (const s of [-1, 1]) { box(body, 0.14, 0.14, 0.1, d, s * 0.2, 1.55, 0.95); box(body, 0.06, 0.06, 0.04, '#111', s * 0.13, 1.35, 1.2); }
     for (const [x, z] of [[-0.28, 0.55], [0.28, 0.55], [-0.28, -0.55], [0.28, -0.55]]) legs.push(leg(g, x, 0.72, z, 0.26, 0.72, d));
+  } else if (type === 'scientist') {
+    const cl = '#3a68a8', vz = '#1c2228';
+    box(body, 0.52, 0.66, 0.3, cl, 0, 1.28, 0);
+    box(body, 0.54, 0.1, 0.32, '#2a3a5a', 0, 0.98, 0);
+    box(body, 0.3, 0.3, 0.3, cl, 0, 1.77, 0);
+    box(body, 0.22, 0.12, 0.04, vz, 0, 1.8, 0.15);
+    box(body, 0.2, 0.22, 0.18, '#3a3c40', 0, 1.3, -0.22);
+    box(body, 0.13, 0.13, 0.5, cl, 0.22, 1.42, 0.22, 0);
+    box(body, 0.13, 0.13, 0.45, cl, -0.18, 1.42, 0.3, 0);
+    box(body, 0.07, 0.11, 0.55, '#222', 0.08, 1.48, 0.6);
+    for (const x of [-0.13, 0.13]) legs.push(leg(g, x, 0.95, 0, 0.18, 0.95, '#2e4a78'));
+  } else if (type === 'horse') {
+    const c = ['#6a4026', '#2a2420', '#a07a50', '#d8d0c0'][Math.floor(Math.random() * 4)], m = '#1a1410';
+    box(body, 0.6, 0.7, 1.7, c, 0, 1.35, 0);
+    box(body, 0.32, 0.75, 0.38, c, 0, 1.85, 0.85, -0.6);
+    box(body, 0.3, 0.3, 0.6, c, 0, 2.15, 1.15, 0.3);
+    box(body, 0.06, 0.4, 0.45, m, 0, 1.98, 0.72, -0.6);
+    box(body, 0.1, 0.55, 0.12, m, 0, 1.2, -0.95, 0.3);
+    for (const s of [-1, 1]) box(body, 0.06, 0.06, 0.04, '#111', s * 0.14, 2.2, 1.38);
+    for (const [x, z] of [[-0.2, 0.65], [0.2, 0.65], [-0.2, -0.65], [0.2, -0.65]]) legs.push(leg(g, x, 1.05, z, 0.14, 1.05, c));
   } else if (type === 'bandit') {
     const cl = '#3d4034', sk = '#b98a68';
     box(body, 0.5, 0.65, 0.28, cl, 0, 1.28, 0);
@@ -112,7 +135,7 @@ export class Animals {
 
   spawn(game, near) {
     const night = game.isNight();
-    const w = { chicken: 3, deer: 3, boar: 3, wolf: night ? 4 : 2, bear: 0.8 };
+    const w = { chicken: 3, deer: 3, boar: 3, wolf: night ? 4 : 2, bear: 0.8, horse: 1.5 };
     let tot = 0; for (const k in w) tot += w[k];
     let r = Math.random() * tot, type = 'chicken';
     for (const k in w) { r -= w[k]; if (r <= 0) { type = k; break; } }
@@ -133,13 +156,23 @@ export class Animals {
   }
 
   spawnBandit(mon, spot) {
-    const D = ANIMALS.bandit, m = buildModel('bandit');
-    const x = mon.x + spot.x, z = mon.z + spot.z, h = Math.max(this.world.heightAt(x, z), mon.type !== 'camp' ? mon.y : -99);
-    const an = { type: 'bandit', D, x, y: h, z, yaw: Math.random() * 6.28, hp: D.hp, state: 'wander', t: 0, tx: x, tz: z, speed: 0, phase: 0, atk: 1, hurt: 0, aggro: 0, dead: false, deadT: 0, home: mon, spot, ...m };
+    const kind = SCI_MON[mon.type] ? 'scientist' : 'bandit';
+    const D = ANIMALS[kind], m = buildModel(kind);
+    const x = mon.x + spot.x, z = mon.z + spot.z, h = mon.deck ? mon.y : Math.max(this.world.heightAt(x, z), mon.type !== 'camp' ? mon.y : -99);
+    const an = { type: kind, D, x, y: h, z, yaw: Math.random() * 6.28, hp: D.hp, state: 'wander', t: 0, tx: x, tz: z, speed: 0, phase: 0, atk: 1, hurt: 0, aggro: 0, dead: false, deadT: 0, home: mon, spot, ...m };
     an.g.position.set(x, h, z);
     this.scene.add(an.g);
     this.list.push(an);
     spot.alive = an;
+  }
+
+  spawnScientist(x, y, z, home) {
+    const D = ANIMALS.scientist, m = buildModel('scientist');
+    const an = { type: 'scientist', D, x, y, z, yaw: Math.random() * 6.28, hp: D.hp, state: 'wander', t: 0, tx: x, tz: z, speed: 0, phase: 0, atk: 1, hurt: 0, aggro: 0, dead: false, deadT: 0, home, ...m };
+    an.g.position.set(x, y, z);
+    this.scene.add(an.g);
+    this.list.push(an);
+    return an;
   }
 
   spawnRaider(x, z, home) {
@@ -178,7 +211,7 @@ export class Animals {
       else { a.strafe = (a.strafe || 0) - dt; if (a.strafe <= 0) { a.strafe = 1.5 + Math.random() * 2; const ang = Math.random() * 6.28; a.tx = a.x + Math.cos(ang) * 4; a.tz = a.z + Math.sin(ang) * 4; } tx = a.tx; tz = a.tz; speed = a.D.walk; }
       if (a.atk <= 0) {
         a.atk = 0.9 + Math.random() * 0.8;
-        let p = Math.max(0.1, Math.min(0.55, 0.65 - dist / 55));
+        let p = Math.max(0.1, Math.min(0.55, 0.65 - dist / 55)) * (a.D.acc || 1);
         if (game.crouch) p *= 0.8;
         if (game.vel.lengthSq() > 9) p *= 0.75;
         const hit = Math.random() < p;
@@ -220,13 +253,15 @@ export class Animals {
   damage(a, amt, game) {
     if (a.dead) return;
     a.hp -= amt; a.hurt = 6; a.aggro = 12;
-    if (a.type === 'bandit') { a.aggro = 25; a.lastSeen = 6; } else sfx(a.type === 'wolf' ? 'growl' : 'squeal');
-    if (a.hp <= 0 && a.type === 'bandit') {
+    const human = a.D.behave === 'bandit';
+    if (human) { a.aggro = 25; a.lastSeen = 6; } else if (a.type !== 'horse') sfx(a.type === 'wolf' ? 'growl' : 'squeal');
+    if (a.hp <= 0 && human) {
       a.dead = true; a.deadT = 0; a.speed = 0;
-      const e = game.ents.add({ type: 'bag', x: a.x, y: a.y, z: a.z, rot: 0, expire: game.time.total + 900 });
-      for (const [id, n] of rollLoot('bandit')) e.inv.add(id, n);
+      const e = game.ents.add({ type: 'bag', x: a.x, y: a.y, z: a.z, rot: 0, expire: game.time.total + 900, mon: !!(a.home && a.home.moving) });
+      if (a.home && a.home.moving) a.home.carry.push(e);
+      for (const [id, n] of rollLoot(a.type === 'scientist' ? 'scientist' : 'bandit')) e.inv.add(id, n);
       if (a.spot) { a.spot.alive = null; a.spot.respawnAt = game.time.total + 300; }
-      game.hud.notify('💀 Haydut öldürüldü! Çantasını yağmala.');
+      game.hud.notify(a.type === 'scientist' ? '💀 Bilim adamı öldürüldü! Çantasını yağmala.' : '💀 Haydut öldürüldü! Çantasını yağmala.');
       return;
     }
     if (a.hp <= 0) {
@@ -283,11 +318,11 @@ export class Animals {
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 2;
-      for (const a of this.list.slice()) if ((a.type !== 'bandit' && Math.hypot(a.x - P.x, a.z - P.z) > 170) || (a.dead && a.deadT > (a.type === 'bandit' ? 3 : 300))) this.remove(a);
+      for (const a of this.list.slice()) if ((a.D.behave !== 'bandit' && Math.hypot(a.x - P.x, a.z - P.z) > 170) || (a.dead && a.deadT > (a.D.behave === 'bandit' ? 3 : 300))) this.remove(a);
       for (const m of game.monuments.list) for (const sp of m.spots || []) {
         if (!sp.alive && game.time.total >= (sp.respawnAt || 0) && Math.hypot(m.x - P.x, m.z - P.z) > 70) this.spawnBandit(m, sp);
       }
-      const alive = this.list.filter((a) => !a.dead && a.type !== 'bandit').length;
+      const alive = this.list.filter((a) => !a.dead && a.D.behave !== 'bandit').length;
       if (alive < this.max) this.spawn(game, this.list.length === 0);
     }
     const night = game.isNight();
@@ -302,7 +337,7 @@ export class Animals {
         continue;
       }
       const dx = P.x - a.x, dz = P.z - a.z, dist = Math.hypot(dx, dz);
-      if (dist > 140 && !a.raider) continue;
+      if (dist > 140 && !a.raider && !(a.home && a.home.moving)) continue;
       if (a.stunT > 0) { a.stunT -= dt; a.speed = 0; continue; }
       a.t -= dt; a.hurt -= dt; a.aggro -= dt; a.atk -= dt;
       const pAlive = !game.dead;
@@ -350,7 +385,8 @@ export class Animals {
         const mvA = bt && bt.faceFixed ? Math.atan2(tx - a.x, tz - a.z) : a.yaw;
         const nx = a.x + Math.sin(mvA) * a.speed * dt, nz = a.z + Math.cos(mvA) * a.speed * dt;
         const nh = this.world.heightAt(nx, nz);
-        let blocked = nh < 0.3;
+        const dk = a.home && a.home.deck;
+        let blocked = dk ? !dk(nx, nz) : nh < 0.3;
         if (!blocked) {
           const chk = (b) => {
             if (!blocked && b[4] > a.y + 0.5 && b[1] < a.y + D.h && nx + D.r > b[0] && nx - D.r < b[3] && nz + D.r > b[2] && nz - D.r < b[5]) blocked = true;
@@ -369,7 +405,7 @@ export class Animals {
           });
         }
       }
-      a.y = this.world.heightAt(a.x, a.z);
+      a.y = a.home && a.home.deck && a.home.deck(a.x, a.z) ? a.home.deckY(a.x, a.z) : this.world.heightAt(a.x, a.z);
       if (a.home && a.home.type === 'radar' && Math.hypot(a.x - a.home.x, a.z - a.home.z) < a.home.R) a.y = Math.max(a.y, a.home.y + 0.05);
       a.phase += a.speed * dt * (a.type === 'chicken' ? 9 : 3.2);
       const amp = Math.min(0.7, a.speed * 0.25);

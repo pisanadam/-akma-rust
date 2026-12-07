@@ -204,7 +204,10 @@ export class HUD {
       if (e.type === 'bag') icon('backpack', X(e.x), Z(e.z), 16);
       if (e.type === 'airdrop') icon('plane', X(e.x), Z(e.z), 24);
       if (e.type === 'boat') icon('boat', X(e.x), Z(e.z));
+      if (e.type === 'minicopter' || e.type === 'car') icon(e.type, X(e.x), Z(e.z));
     }
+    if (g.sea && g.sea.ship) { const s = g.sea.ship; icon('boat', X(s.cx), Z(s.cz), 30); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); c.fillText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); }
+    if (g.rail && g.rail.path) { c.strokeStyle = '#3a2a1a'; c.lineWidth = 2 * devicePixelRatio; c.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); c.beginPath(); g.rail.path.forEach((p, i) => (i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z)))); c.stroke(); c.setLineDash([]); }
     for (const m of g.monuments ? g.monuments.list : []) { icon('monument', X(m.x), Z(m.z), 24); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); c.fillText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); }
     c.save(); c.translate(X(g.pos.x), Z(g.pos.z)); c.rotate(-g.yaw);
     const s = 9 * devicePixelRatio;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Inventory, ITEMS } from './items.js';
 import { boxTexture, hdMaterial } from './textures.js';
-import { arrowMesh } from './animals.js';
+import { arrowMesh, buildModel } from './animals.js';
 import { RECYCLE } from './loot.js';
 
 export const ENT = {
@@ -116,6 +116,7 @@ export class Entities {
       blueGlow: new THREE.MeshBasicMaterial({ color: '#4ab0ff' }),
       bpaper: new THREE.MeshLambertMaterial({ color: '#3a6ad0' }),
       cage: new THREE.MeshLambertMaterial({ color: '#6a5a40', wireframe: true }),
+      carPaint: new THREE.MeshLambertMaterial({ color: '#2a5a8a', flatShading: true }),
     };
   }
 
@@ -300,6 +301,29 @@ export class Entities {
       const sc = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.02), M.blueGlow); sc.position.set(0.3, 1.1, -0.27); g.add(sc);
       const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.35, 8), M.pale); mic.position.set(-0.4, 1.05, 0); g.add(mic);
       const paper = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.01, 0.4), M.bpaper); paper.position.set(-0.1, 0.9, 0.1); g.add(paper);
+    } else if (e.type === 'workcart') {
+      const Y = M.heli;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 4.6), M.dark); base.position.y = 0.55; base.castShadow = true; g.add(base);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.9, 1.8), Y); cab.position.set(0, 1.25, 1.2); cab.castShadow = true; g.add(cab);
+      for (const [x, z] of [[-0.95, 0.35], [0.95, 0.35], [-0.95, 2.05], [0.95, 2.05]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.4, 0.1), M.dark); p.position.set(x, 2.35, z); g.add(p); }
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 2.2), Y); roof.position.set(0, 3.1, 1.2); g.add(roof);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 2.2), Y); hood.position.set(0, 1.25, -1.1); g.add(hood);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.9, 8), M.dark); st.position.set(0.4, 2.1, -1.6); g.add(st);
+      e.wheels = [];
+      for (const z of [-1.5, 1.5]) for (const x of [-0.62, 0.62]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 10).rotateZ(Math.PI / 2), M.metal); w.position.set(x, 0.35, z); g.add(w); e.wheels.push(w); }
+    } else if (e.type === 'car') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 4.0), M.carPaint); body.position.y = 0.75; body.castShadow = true; g.add(body);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.65, 1.9), M.carPaint); cab.position.set(0, 1.42, 0.3); cab.castShadow = true; g.add(cab);
+      for (const [x, z, sx, sz] of [[0, -0.66, 1.5, 0.04], [0, 1.26, 1.5, 0.04], [-0.81, 0.3, 0.04, 1.7], [0.81, 0.3, 0.04, 1.7]]) { const w = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.5, sz), M.glass); w.position.set(x, 1.45, z); g.add(w); }
+      for (const x of [-0.6, 0.6]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.15, 0.04), M.lamp); l.position.set(x, 0.85, -2.01); g.add(l); const r = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.04), M.redGlow); r.position.set(x, 0.85, 2.01); g.add(r); }
+      e.wheels = [];
+      for (const z of [-1.3, 1.3]) for (const x of [-0.85, 0.85]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12).rotateZ(Math.PI / 2), M.dark); w.position.set(x, 0.38, z); g.add(w); e.wheels.push(w); }
+    } else if (e.type === 'horse') {
+      const m = buildModel('horse');
+      m.g.rotation.y = Math.PI; g.add(m.g);
+      const sd = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.7), M.log); sd.position.set(0, 1.74, 0.05); g.add(sd);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.3, 0.5), M.red); bl.position.set(0, 1.6, 0.05); g.add(bl);
+      e.legs = m.legs; e.body = m.body;
     } else if (e.type === 'fish_trap') {
       const cg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 8, 1, true), M.cage); cg.rotation.z = Math.PI / 2; cg.position.y = -0.15; g.add(cg);
       const fl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.3), M.log); fl.position.y = 0.06; g.add(fl);
@@ -486,7 +510,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { generator: [0.55, 0.8], battery: [0.4, 1.0], electric_furnace: [0.45, 1.1], water_purifier: [0.4, 1.2], refinery: [0.6, 1.6], research_table: [0.8, 0.9], heater: [0.35, 0.6], cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0], large_furnace: [1.0, 3.0], bbq: [0.45, 0.9], bed: [0.6, 0.55], table: [0.6, 0.85], locker: [0.45, 1.95], fridge: [0.4, 1.8], sam_site: [0.9, 1.3] };
+    const S = { workcart: [1.1, 3.0], car: [1.0, 1.6], generator: [0.55, 0.8], battery: [0.4, 1.0], electric_furnace: [0.45, 1.1], water_purifier: [0.4, 1.2], refinery: [0.6, 1.6], research_table: [0.8, 0.9], heater: [0.35, 0.6], cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0], large_furnace: [1.0, 3.0], bbq: [0.45, 0.9], bed: [0.6, 0.55], table: [0.6, 0.85], locker: [0.45, 1.95], fridge: [0.4, 1.8], sam_site: [0.9, 1.3] };
     for (const e of this.list) {
       const rc = rectOf(e);
       if (rc) {
@@ -558,6 +582,18 @@ export class Entities {
           if (e.fire.material) e.fire.material = Math.sin(t * 9) > 0 ? this.mats.fire : this.mats.fire2;
         }
         e.fire.visible = !!e.on;
+        continue;
+      }
+      if (e.type === 'horse') {
+        e.acc = (e.acc || 0) + dt;
+        if (e.acc >= 60) {
+          e.acc = 0;
+          const food = ['corn', 'berry', 'pumpkin', 'mushroom', 'seed_hemp'].find((k) => e.inv.count(k) > 0);
+          if (food && (e.hp ?? 150) < 150) { e.inv.remove(food, 1); e.hp = Math.min(150, (e.hp ?? 150) + 30); }
+          e.dungT = (e.dungT || 0) + 1;
+          if (e.dungT >= 5) { e.dungT = 0; e.inv.add('horse_dung', 1); }
+          if (game) game.onContainerChanged(e);
+        }
         continue;
       }
       if (e.type === 'wind_turbine') { e.rotor.rotation.z += dt * (game && game.power ? 1 + game.power.windK(e) * 5 : 1); continue; }

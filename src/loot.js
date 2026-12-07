@@ -29,7 +29,11 @@ export const RECYCLE = {
   double_barrel: { metal_frag: 60, pipe: 1 }, semi_rifle: { metal_frag: 120, spring: 1 }, thompson: { metal_frag: 120, spring: 1 }, python: { metal_frag: 80, pipe: 1 }, lmg: { metal_frag: 300, gears: 2, spring: 1 }, blueprint: { scrap: 20 },
   metal_mask: { metal_frag: 30 }, metal_plate: { metal_frag: 75 }, door_metal: { metal_frag: 75 },
 };
-export const LOOT = { bandit: [BANDIT, 2, 3], barrel: [BARREL, 2, 3], crate: [CRATE, 2, 4], elite: [CRATE, 4, 6] };
+const SCIENTIST = [
+  [3, 'ammo_rifle', 6, 16], [2, 'ammo_pistol', 8, 20], [3, 'scrap', 10, 25], [2, 'syringe', 1, 2], [1.5, 'medkit', 1, 1], [1, 'keycard', 1, 1],
+  [1, 'blueprint', 1, 1], [0.6, 'smg', 1, 1], [0.4, 'semi_rifle', 1, 1], [0.15, 'ak', 1, 1], [0.8, 'hazmat', 1, 1], [1, 'rad_pills', 1, 2], [1, 'can_beans', 1, 2],
+];
+export const LOOT = { scientist: [SCIENTIST, 2, 4], bandit: [BANDIT, 2, 3], barrel: [BARREL, 2, 3], crate: [CRATE, 2, 4], elite: [CRATE, 4, 6] };
 
 export function rollLoot(kind) {
   const [table, a, b] = LOOT[kind];
