@@ -67,7 +67,7 @@ export class Menu {
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.14</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.15</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -230,12 +230,14 @@ export class Menu {
       <p><b>🔬 Araştırma:</b> Yeni dünyalarda tezgâh eşyalarının tarifi kilitlidir (🔒). Üretim menüsünde tezgâh yanındayken hurdayla <b>Öğren</b>, Araştırma Masasında eşyanın kendisini + yarı fiyatına hurda vererek öğren, ya da bulduğun 📘 Planları kullan.</p>
       <p><b>🧑‍🔬 Bilim adamları:</b> Askerî Tüneller, Su Arıtma Tesisi, Fırlatma Üssü ve Petrol Platformunu mavi giysili, isabetli bilim adamları korur. Daha iyi ganimet bırakırlar. Fırlatma Üssü ve tüneller radyasyonludur.</p>
       <p><b>🛢️ Petrol Platformu:</b> Denizdeki dev platforma kayık ya da helikopterle git, bacaklarındaki merdivenlerle tırman. Üst katta kilitli askerî sandık var. Ham petrolü Rafineride yakıta çevir.</p>
-      <p><b>🚢 Kargo Gemisi:</b> Arada bir adanın açıklarından geçer ve ortada 4 dakika demir atar. Yan merdivenlerle güverteye çık, askerî sandıkları yağmala — gemi seni de taşır, gitmeden in!</p>
+      <p><b>🚢 Kargo Gemisi:</b> Arada bir adanın açıklarından geçer ve ortada 4 dakika demir atar. Yan merdivenlerle güverteye çık, askerî sandıkları yağmala — gemi seni de taşır, gitmeden in! Gemideyken kaydedersen yüklediğinde yine güvertede olursun.</p>
       <p><b>🚂 Tren:</b> İki uzak yapı bölgesi arasında ray hattı var (haritada kesik çizgi). Maden Trenine bin, ileri/geri sür.</p>
       <p><b>🐴 At ve 🚗 Araba:</b> Yabani atlara elinde Eyer tutarak (eğilip yavaşça yaklaş) Etkileşim ile eyerle. Atın heybesine yem koy, gübre bırakır (saksıya koy → 2 kat hızlı büyüme). Arabayı tezgâhta üret, Düşük Kalite Yakıtla sür.</p>
       <p><b>🔺 Üçgen Temel ve 🚪 Çift Kapı:</b> Yapı menüsündeki Üçgen Temeli kare temelin kenarına nişan alarak koy; dik kenarlarına duvar konur. Çift Kapı, Duvar Çerçevesine takılır.</p>
+      <p><b>🔺 Üçgen Tavan ve 🧱 Köşegen Duvar:</b> Köşegen Duvar, üçgen temelin/tavanın eğik kenarına konur. Üçgen Tavan; kare tavanın kenarına, üçgen üstündeki bir duvara ya da köşegen duvara nişan alınarak konur — üçgen odalar ve kuleler yapabilirsin.</p>
       <p><b>🗺️ Harita işaretleri:</b> Haritaya dokununca işaret koyarsın (8'e kadar); dünyada renkli ışık sütunu olarak görünür, üstte uzaklığı yazar. Tekrar dokun → kaldır.</p>
-      <p><b>❄️ Biyomlar:</b> Adanın kuzeyi karlı ve çok soğuktur (sıcak giyin, ateş/ısıtıcı yanına git), güneyi çöldür (gündüz sıcak, gece serin).</p>
+      <p><b>❄️ Biyomlar:</b> Adanın kuzeyi karlı ve çok soğuktur (sıcak giyin, ateş/ısıtıcı yanına git), güneyi çöldür (gündüz sıcak, gece serin). Karlı bölgedeki ağaçlar karla kaplıdır, çöldekiler kurumuştur.</p>
+      <p><b>🌦️ Hava Durumu:</b> Açık, bulutlu, yağmurlu, fırtınalı ya da sisli olabilir; gökyüzünde bulutlar süzülür. Fırtınada şimşek çakar, gök gürültüsü uzaklığa göre gecikir. Yağmurda zemin ıslanıp koyulaşır. Karlı bölgede yağmur yerine 🌨️ kar yağar (fırtınada tipi — çok soğuk!), çölde ise 🌪️ kum fırtınası görüşü azaltır.</p>
       <p><b>🎣 Balık Kapanı ve 🫐 Böğürtlen:</b> Kapanı suya koy, içine yem bırak. Böğürtlen tohumları varillerden çıkar.</p>
       <p><b>🎯 Dürbün:</b> Keskin nişancı tüfeğini tutarken Dürbün tuşu yakınlaştırır.</p>
       <p><b>🔫 Silahlar:</b> Tabanca, pompalı ve tüfek mermi kullanır; Vur'a basılı tut = ateş, <b>Doldur</b> tuşu (veya R) şarjörü doldurur.</p>

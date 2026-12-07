@@ -30,8 +30,10 @@ export const PIECES = {
   lowwall: { n: 'Korkuluk', i: '▬' },
   floorhole: { n: 'Delikli Tavan', i: '▭' },
   tri: { n: 'Üçgen Temel', i: '🔺' },
+  trifloor: { n: 'Üçgen Tavan', i: '🔺' },
+  diagwall: { n: 'Köşegen Duvar', i: '🧱' },
 };
-const PIECE_ICON = { tri: 'roof', wall: 'wall', wallframe: 'doorway', embrasure: 'window', lowwall: 'halfwall', floorhole: 'floor' };
+const PIECE_ICON = { tri: 'roof', trifloor: 'roof', diagwall: 'wall', wall: 'wall', wallframe: 'doorway', embrasure: 'window', lowwall: 'halfwall', floorhole: 'floor' };
 for (const k in PIECES) PIECES[k].i = ui(PIECE_ICON[k] || k);
 export const WALLISH = ['wall', 'doorway', 'window', 'halfwall', 'wallframe', 'embrasure', 'lowwall'];
 const FULLWALL = ['wall', 'doorway', 'window', 'wallframe', 'embrasure'];
@@ -47,11 +49,32 @@ export function doorName(p) { return p.t === 'door' ? (p.g === 'metal' ? 'Metal 
 
 export function pieceTop(p) {
   if (p.t === 'foundation' || p.t === 'tri') return p.y;
-  if (FLOORS.includes(p.t)) return p.y + FLOOR_T;
+  if (FLOORS.includes(p.t) || p.t === 'trifloor') return p.y + FLOOR_T;
   if (p.t === 'halfwall') return p.y + WALL_H / 2;
   if (p.t === 'lowwall') return p.y + 1.05;
   if (p.t === 'stairs') return p.y + WALL_H;
   return p.y + WALL_H;
+}
+
+// üçgen biçimli parçaların basamaklı kutuları (y0..y1 arası)
+function triBoxes(p, y0, y1) {
+  const [sx, sz] = triCorner(p), out = [], N = 6;
+  for (let k = 0; k < N; k++) {
+    const a0 = (k / N) * C, a1 = ((k + 1) / N) * C, ext = C - a1 + C / N * 0.5;
+    const x0 = p.x + sx * HC - sx * a0, x1 = p.x + sx * HC - sx * a1;
+    const z0 = p.z + sz * HC, z1 = p.z + sz * HC - sz * Math.min(C, ext);
+    out.push([Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1)]);
+  }
+  return out;
+}
+// köşegen duvar: hipotenüs boyunca küçük kutular
+function diagBoxes(p) {
+  const [sx, sz] = triCorner(p), out = [], N = 8, h = 0.17;
+  for (let k = 0; k < N; k++) {
+    const t = (k + 0.5) / N, x = p.x + (-sx + 2 * sx * t) * HC, z = p.z + (sz - 2 * sz * t) * HC;
+    out.push([x - h, p.y, z - h, x + h, p.y + WALL_H, z + h]);
+  }
+  return out;
 }
 
 function wallBox(p, a0, a1, y0, y1, th = 0.12) {
@@ -74,17 +97,9 @@ export function rayBoxesOf(p) {
 export function boxesOf(p) {
   switch (p.t) {
     case 'foundation': return [[p.x - HC, p.yb, p.z - HC, p.x + HC, p.y, p.z + HC]];
-    case 'tri': {
-      // köşegenin içinde kalan basamaklı kutular
-      const [sx, sz] = triCorner(p), out = [], N = 6;
-      for (let k = 0; k < N; k++) {
-        const a0 = (k / N) * C, a1 = ((k + 1) / N) * C, ext = C - a1 + C / N * 0.5;
-        const x0 = p.x + sx * HC - sx * a0, x1 = p.x + sx * HC - sx * a1;
-        const z0 = p.z + sz * HC, z1 = p.z + sz * HC - sz * Math.min(C, ext);
-        out.push([Math.min(x0, x1), p.yb, Math.min(z0, z1), Math.max(x0, x1), p.y, Math.max(z0, z1)]);
-      }
-      return out;
-    }
+    case 'tri': return triBoxes(p, p.yb, p.y);
+    case 'trifloor': return triBoxes(p, p.y, p.y + FLOOR_T);
+    case 'diagwall': return diagBoxes(p);
     case 'double': return p.open ? [] : [wallBox(p, -1.3, 1.3, 0, 2.6, 0.06)];
     case 'floor': case 'roof': return [[p.x - HC, p.y, p.z - HC, p.x + HC, p.y + FLOOR_T, p.z + HC]];
     case 'window': return [wallBox(p, -HC, -0.6, 0, WALL_H), wallBox(p, 0.6, HC, 0, WALL_H), wallBox(p, -0.6, 0.6, 0, 1.1), wallBox(p, -0.6, 0.6, 2.0, WALL_H)];
@@ -173,14 +188,22 @@ export class Building {
       pivot.add(leaf, hand);
       pivot.rotation.y = p.open ? (p.o === 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
       g.add(pivot);
-    } else if (p.t === 'tri') {
+    } else if (p.t === 'tri' || p.t === 'trifloor') {
       const [sx, sz] = triCorner(p);
       const sh = new THREE.Shape();
       sh.moveTo(sx * HC, -sz * HC); sh.lineTo(-sx * HC, -sz * HC); sh.lineTo(sx * HC, sz * HC); sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: p.y - p.yb, bevelEnabled: false });
+      const y0 = p.t === 'tri' ? p.yb : p.y, y1 = p.t === 'tri' ? p.y : p.y + FLOOR_T;
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(geo, this.mats[p.g] || this.mats.twig);
-      m.position.set(p.x, p.yb, p.z); m.castShadow = true; m.receiveShadow = true;
+      m.position.set(p.x, y0, p.z); m.castShadow = true; m.receiveShadow = true;
+      g.add(m);
+    } else if (p.t === 'diagwall') {
+      const [sx, sz] = triCorner(p);
+      const m = new THREE.Mesh(this.boxGeo, this.mats[p.g] || this.mats.twig);
+      m.scale.set(C * Math.SQRT2 + 0.12, WALL_H, 0.24);
+      m.rotation.y = Math.atan2(sz, sx);
+      m.position.set(p.x, p.y + WALL_H / 2, p.z); m.castShadow = true; m.receiveShadow = true;
       g.add(m);
     } else if (p.t === 'double') {
       const mat = p.g === 'metal' ? this.mats.doorMetal : this.mats.door;
@@ -324,13 +347,22 @@ export class Building {
     if (WALLISH.includes(p.t)) {
       const cells = p.o === 0 ? [[p.x, p.z - HC], [p.x, p.z + HC]] : [[p.x - HC, p.z], [p.x + HC, p.z]];
       for (const [cx, cz] of cells) {
-        if (this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor' || q.t === 'floorhole' || (q.t === 'tri' && this.triLeg(q, p))) && near(q.x, cx) && near(q.z, cz) && near(pieceTop(q), p.y, 0.1))) return true;
+        if (this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor' || q.t === 'floorhole' || ((q.t === 'tri' || q.t === 'trifloor') && this.triLeg(q, p))) && near(q.x, cx) && near(q.z, cz) && near(pieceTop(q), p.y, 0.1))) return true;
       }
       return this.pieces.some((q) => FULLWALL.includes(q.t) && q.o === p.o && near(q.x, p.x) && near(q.z, p.z) && near(q.y + WALL_H, p.y, 0.1));
     }
     if (FLOORS.includes(p.t)) {
       if (this.wallsAround(p.x, p.z, p.y) > 0) return true;
       return this.pieces.some((q) => FLOORS.includes(q.t) && near(q.y, p.y, 0.1) && Math.abs(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) - C) < 0.1);
+    }
+    if (p.t === 'trifloor') {
+      // dik kenarlarındaki bir duvar, altındaki köşegen duvar ya da bitişik bir tavan taşır
+      if (this.pieces.some((q) => FULLWALL.includes(q.t) && near(q.y + WALL_H, p.y, 0.1) && this.triLeg(p, q))) return true;
+      if (this.pieces.some((q) => q.t === 'diagwall' && near(q.x, p.x) && near(q.z, p.z) && near(q.y + WALL_H, p.y, 0.1))) return true;
+      return this.pieces.some((q) => (FLOORS.includes(q.t) || q.t === 'trifloor') && q !== p && near(q.y, p.y, 0.1) && Math.abs(Math.abs(q.x - p.x) + Math.abs(q.z - p.z) - C) < 0.1);
+    }
+    if (p.t === 'diagwall') {
+      return this.pieces.some((q) => ((q.t === 'tri' || q.t === 'trifloor') && near(pieceTop(q), p.y, 0.1)) || (q.t === 'diagwall' && near(q.y + WALL_H, p.y, 0.1)) ? near(q.x, p.x) && near(q.z, p.z) && q.o === p.o : false);
     }
     if (p.t === 'stairs') {
       return this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor') && near(q.x, p.x) && near(q.z, p.z) && near(pieceTop(q), p.y, 0.1));
@@ -367,6 +399,27 @@ export class Building {
       if (minH > hp.y + 0.3) reason = 'Zemin çok yüksek';
       else if (minH < -0.8) reason = 'Su içine kurulamaz';
       else if (resBlock(cx, cz, HC * 0.7)) reason = 'Ağaç / kaya engelliyor';
+    } else if (type === 'trifloor') {
+      if (hp && (hp.t === 'floor' || hp.t === 'floorhole')) {
+        // kare tavanın kenarına bitişik
+        let dx, dz;
+        if (Math.abs(hit.n.y) < 0.5) { dx = Math.round(hit.n.x); dz = Math.round(hit.n.z); } else [dx, dz] = domDir();
+        let sx, sz;
+        if (dx !== 0) { sx = -dx; sz = hit.point.z >= hp.z ? 1 : -1; } else { sz = -dz; sx = hit.point.x >= hp.x ? 1 : -1; }
+        p = { t: 'trifloor', x: hp.x + dx * C, z: hp.z + dz * C, y: hp.y, o: TRI_C.findIndex((c) => c[0] === sx && c[1] === sz) };
+      } else if (hp && hp.t === 'diagwall') {
+        p = { t: 'trifloor', x: hp.x, z: hp.z, y: hp.y + WALL_H, o: hp.o };
+      } else if (hp && FULLWALL.includes(hp.t)) {
+        // altında, bu duvarın dik kenarında durduğu bir üçgen var mı
+        const q = this.pieces.find((q) => (q.t === 'tri' || q.t === 'trifloor') && near(pieceTop(q), hp.y, 0.1) && this.triLeg(q, hp));
+        if (!q) return null;
+        p = { t: 'trifloor', x: q.x, z: q.z, y: hp.y + WALL_H, o: q.o };
+      } else return null;
+      if (this.find((q) => q.t === 'trifloor' && near(q.x, p.x) && near(q.z, p.z) && near(q.y, p.y, 0.1) && q.o === p.o)) reason = 'Burada zaten var';
+    } else if (type === 'diagwall') {
+      if (hp && (hp.t === 'tri' || hp.t === 'trifloor')) p = { t: 'diagwall', x: hp.x, z: hp.z, y: pieceTop(hp), o: hp.o };
+      else if (hp && hp.t === 'diagwall') p = { t: 'diagwall', x: hp.x, z: hp.z, y: hp.y + WALL_H, o: hp.o };
+      else return null;
     } else if (type === 'foundation') {
       let cx, cz, top = null;
       if (hp && hp.t === 'foundation') {
@@ -393,11 +446,11 @@ export class Building {
       else if (minH < -0.8) reason = 'Su içine kurulamaz';
       else if (resBlock(cx, cz, HC)) reason = 'Ağaç / kaya engelliyor';
     } else if (WALLISH.includes(type)) {
-      if (hp && hp.t === 'tri' && hit.n.y > 0.5) {
-        const [sx, sz] = triCorner(hp), lx = hit.point.x - hp.x, lz = hit.point.z - hp.z;
+      if (hp && (hp.t === 'tri' || hp.t === 'trifloor') && hit.n.y > 0.5) {
+        const [sx, sz] = triCorner(hp), lx = hit.point.x - hp.x, lz = hit.point.z - hp.z, top = pieceTop(hp);
         // dik kenarlardan hangisine daha yakın
-        if (Math.abs(lx - sx * HC) < Math.abs(lz - sz * HC)) p = { t: type, x: hp.x + sx * HC, z: hp.z, y: hp.y, o: 1 };
-        else p = { t: type, x: hp.x, z: hp.z + sz * HC, y: hp.y, o: 0 };
+        if (Math.abs(lx - sx * HC) < Math.abs(lz - sz * HC)) p = { t: type, x: hp.x + sx * HC, z: hp.z, y: top, o: 1 };
+        else p = { t: type, x: hp.x, z: hp.z + sz * HC, y: top, o: 0 };
       } else if (hp && (hp.t === 'foundation' || hp.t === 'floor' || hp.t === 'floorhole') && hit.n.y > 0.5) {
         const top = pieceTop(hp), lx = hit.point.x - hp.x, lz = hit.point.z - hp.z;
         if (Math.abs(lx) > Math.abs(lz)) p = { t: type, x: hp.x + Math.sign(lx) * HC, z: hp.z, y: top, o: 1 };

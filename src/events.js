@@ -1,4 +1,4 @@
-// Dünya olayları: hava durumu (yağmur, sis) ve yardım kargosu (paraşütlü sandık)
+// Dünya olayları: hava durumu (yağmur, kar, kum fırtınası, sis, bulut, şimşek) ve yardım kargosu (paraşütlü sandık)
 import * as THREE from 'three';
 import { rollLoot } from './loot.js';
 import { sfx } from './audio.js';
@@ -8,6 +8,7 @@ export class Weather {
     this.scene = scene;
     this.state = 'clear'; this.k = 0; this.target = 0; this.t = 240;
     this.fogK = 0; this.fogTarget = 0;
+    this.snowK = 0; this.sandK = 0; this.wet = 0; this.cover = 0.25; this.windA = Math.random() * 6.28;
     const N = 1400;
     const pos = new Float32Array(N * 6);
     for (let i = 0; i < N; i++) {
@@ -19,36 +20,192 @@ export class Weather {
     this.rain.frustumCulled = false;
     scene.add(this.rain);
     this.N = N;
+    // kar taneleri ve kum zerreleri: kamerayı izleyen nokta bulutları
+    // yumuşak yuvarlak tane dokusu
+    const cv = document.createElement('canvas'); cv.width = cv.height = 16;
+    const cx = cv.getContext('2d'), gr = cx.createRadialGradient(8, 8, 0, 8, 8, 8);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = gr; cx.fillRect(0, 0, 16, 16);
+    const dot = new THREE.CanvasTexture(cv);
+    const pts = (n, w, h, color, size) => {
+      const p = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * w, Math.random() * h, (Math.random() - 0.5) * w], i * 3);
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(p, 3));
+      const m = new THREE.Points(gg, new THREE.PointsMaterial({ color, size, map: dot, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false }));
+      m.frustumCulled = false; m.visible = false; scene.add(m);
+      return m;
+    };
+    const pr = Math.min(2, window.devicePixelRatio || 1);
+    this.snow = pts(1600, 44, 24, '#f4f8ff', 4 * pr);
+    this.sand = pts(1800, 44, 14, '#d2a464', 2.5 * pr);
+    // şimşek
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(40 * 3), 3));
+    this.bolt = new THREE.Line(bg, new THREE.LineBasicMaterial({ color: '#f4f6ff', transparent: true, fog: false }));
+    this.bolt.frustumCulled = false; this.bolt.visible = false; scene.add(this.bolt);
+    this.boltT = 0; this.thunder = [];
+    // bulutlar: yassı küre kümeleri
+    const NC = 26, PUFF = 4;
+    const cg = new THREE.IcosahedronGeometry(1, 1);
+    this.cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.88, fog: false, depthWrite: false });
+    this.clouds = new THREE.InstancedMesh(cg, this.cloudMat, NC * PUFF);
+    this.clouds.frustumCulled = false; this.clouds.renderOrder = -1;
+    scene.add(this.clouds);
+    this.cl = [];
+    for (let i = 0; i < NC; i++) {
+      const c = { x: Math.random() * 2 - 1, z: Math.random() * 2 - 1, th: (i + Math.random() * 0.8) / NC, s: 0, size: 0.7 + Math.random() * 0.8, puffs: [] };
+      for (let j = 0; j < PUFF; j++) c.puffs.push([(Math.random() - 0.5) * 22, (Math.random() - 0.3) * 3, (Math.random() - 0.5) * 12, 7 + Math.random() * 7]);
+      this.cl.push(c);
+    }
+    this.cOff = 0;
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._v = new THREE.Vector3(); this._s = new THREE.Vector3();
   }
   set(state) {
     this.state = state;
     this.target = state === 'rain' ? 1 : state === 'storm' ? 1 : 0;
     this.fogTarget = state === 'fog' ? 1 : state === 'rain' ? 0.35 : state === 'storm' ? 0.5 : state === 'cloudy' ? 0.15 : 0;
   }
-  label() { return { clear: '☀️ Açık', cloudy: '☁️ Bulutlu', rain: '🌧️ Yağmurlu', storm: '⛈️ Fırtına', fog: '🌫️ Sisli' }[this.state]; }
+  // yağış türü: oyuncunun bulunduğu bölgeye göre
+  kind() { return this.snowK > 0.5 ? 'snow' : this.sandK > 0.5 ? 'sand' : 'rain'; }
+  label() {
+    const s = this.state, k = this.kind();
+    if (s === 'rain') return k === 'snow' ? '🌨️ Kar' : k === 'sand' ? '🌪️ Kum Fırtınası' : '🌧️ Yağmurlu';
+    if (s === 'storm') return k === 'snow' ? '🌨️ Tipi' : k === 'sand' ? '🌪️ Şiddetli Kum Fırtınası' : '⛈️ Fırtına';
+    return { clear: '☀️ Açık', cloudy: '☁️ Bulutlu', fog: '🌫️ Sisli' }[s];
+  }
+  // kum fırtınası sisi (0..1)
+  dust() { return this.k * this.sandK; }
+
+  strike(game) {
+    const cam = game.camera.position, a = Math.random() * Math.PI * 2;
+    const far = game.camera.far, d = 40 + Math.random() * Math.min(170, far * 0.75);
+    const x = cam.x + Math.cos(a) * d, z = cam.z + Math.sin(a) * d;
+    const gy = Math.max(0, game.world.heightAt(x, z)), top = gy + Math.min(110, far * 0.6);
+    const p = this.bolt.geometry.attributes.position;
+    let bx = x + (Math.random() - 0.5) * 20, bz = z + (Math.random() - 0.5) * 20;
+    for (let i = 0; i < 40; i++) {
+      const t = i / 39, y = top + (gy - top) * t;
+      bx += (Math.random() - 0.5) * 5; bz += (Math.random() - 0.5) * 5;
+      const k = t * t; p.setXYZ(i, bx + (x - bx) * k, y, bz + (z - bz) * k);
+    }
+    p.needsUpdate = true;
+    this.bolt.visible = true; this.boltT = 0.3;
+    game.lightning = Math.max(game.lightning || 0, 0.38 * (1 - d / 260));
+    game.flashT = 0.12;
+    this.thunder.push({ t: d / 110, m: Math.max(0.25, 1 - d / 240) });
+  }
+
   update(dt, game) {
+    const cam = game.camera.position;
     this.t -= dt;
+    const bm = game.world.biome(cam.x, cam.z);
+    this.snowK += (bm.snow - this.snowK) * Math.min(1, dt * 0.5);
+    this.sandK += (bm.desert - this.sandK) * Math.min(1, dt * 0.5);
     if (this.t <= 0) {
       this.t = 180 + Math.random() * 300;
       const r = Math.random();
       const next = r < 0.4 ? 'clear' : r < 0.62 ? 'cloudy' : r < 0.82 ? 'rain' : r < 0.9 ? 'storm' : 'fog';
-      if (next !== this.state) { this.set(next); if (next === 'rain' || next === 'storm') game.hud.notify('🌧️ Yağmur başladı — üşüyebilirsin'); if (next === 'fog') game.hud.notify('🌫️ Sis çöktü'); }
+      if (next !== this.state) {
+        this.set(next);
+        const k = this.kind();
+        if (next === 'rain' || next === 'storm') game.hud.notify(k === 'snow' ? (next === 'storm' ? '🌨️ Tipi başladı — çok soğuk, sığınak bul!' : '🌨️ Kar yağmaya başladı — üşüyebilirsin') : k === 'sand' ? '🌪️ Kum fırtınası yaklaşıyor — görüş azalacak' : next === 'storm' ? '⛈️ Fırtına başladı — şimşekler çakıyor' : '🌧️ Yağmur başladı — üşüyebilirsin');
+        if (next === 'fog') game.hud.notify('🌫️ Sis çöktü');
+      }
     }
     this.k += (this.target - this.k) * Math.min(1, dt * 0.25);
     this.fogK += (this.fogTarget - this.fogK) * Math.min(1, dt * 0.2);
-    this.rain.material.opacity = this.k * 0.55;
-    this.rain.visible = this.k > 0.02;
+    this.windA += (Math.random() - 0.5) * dt * 0.05;
+    const wx = Math.cos(this.windA), wz = Math.sin(this.windA), storm = this.state === 'storm';
+    // ıslaklık: yağmurda zemin koyulaşır, sonra yavaşça kurur
+    const rainK = this.k * (1 - this.snowK) * (1 - this.sandK);
+    this.wet += ((rainK > 0.3 ? 1 : 0) - this.wet) * Math.min(1, dt * (rainK > 0.3 ? 0.03 : 0.008));
+    // yağmur
+    this.rain.material.opacity = rainK * 0.55;
+    this.rain.visible = rainK > 0.02;
     if (this.rain.visible) {
-      const p = this.rain.geometry.attributes.position.array, sp = (this.state === 'storm' ? 34 : 24) * dt;
+      const p = this.rain.geometry.attributes.position.array, sp = (storm ? 34 : 24) * dt;
       for (let i = 0; i < this.N; i++) {
         const o = i * 6;
         p[o + 1] -= sp; p[o + 4] -= sp;
         if (p[o + 1] < 0) { const y = 30 + Math.random() * 2; p[o + 1] = y; p[o + 4] = y - 0.7; }
       }
       this.rain.geometry.attributes.position.needsUpdate = true;
-      this.rain.position.set(game.camera.position.x, game.camera.position.y - 10, game.camera.position.z);
-      if (this.state === 'storm' && Math.random() < dt * 0.06) { game.flashT = 0.15; game.lightning = 0.25; sfx('thud', 0.8); }
+      this.rain.position.set(cam.x, cam.y - 10, cam.z);
     }
+    // kar: yavaş, savrulan taneler (tipide yatay)
+    const snowA = this.k * this.snowK;
+    this.snow.visible = snowA > 0.02;
+    if (this.snow.visible) {
+      this.snow.material.opacity = Math.min(0.95, snowA * 1.1);
+      this.snow.material.size = Math.max(1.5, game.renderer.domElement.height / 140);
+      const p = this.snow.geometry.attributes.position.array, T = game.time.total, side = storm ? 7 : 1.2;
+      for (let i = 0; i < p.length; i += 3) {
+        p[i + 1] -= (storm ? 3.5 : 1.6) * dt;
+        p[i] += (wx * side + Math.sin(T * 1.3 + i) * 0.4) * dt; p[i + 2] += (wz * side + Math.cos(T * 1.1 + i) * 0.4) * dt;
+        if (p[i + 1] < 0) p[i + 1] += 24;
+        if (p[i] > 22) p[i] -= 44; else if (p[i] < -22) p[i] += 44;
+        if (p[i + 2] > 22) p[i + 2] -= 44; else if (p[i + 2] < -22) p[i + 2] += 44;
+      }
+      this.snow.geometry.attributes.position.needsUpdate = true;
+      this.snow.position.set(cam.x, cam.y - 8, cam.z);
+    }
+    // kum: yatay savrulan zerreler
+    const sandA = this.dust();
+    this.sand.visible = sandA > 0.02;
+    if (this.sand.visible) {
+      this.sand.material.opacity = Math.min(0.85, sandA);
+      this.sand.material.size = Math.max(1, game.renderer.domElement.height / 220);
+      const p = this.sand.geometry.attributes.position.array, sp = storm ? 22 : 14;
+      for (let i = 0; i < p.length; i += 3) {
+        p[i] += wx * sp * dt; p[i + 2] += wz * sp * dt; p[i + 1] += Math.sin(i + game.time.total * 3) * dt * 0.8;
+        if (p[i] > 22) p[i] -= 44; else if (p[i] < -22) p[i] += 44;
+        if (p[i + 2] > 22) p[i + 2] -= 44; else if (p[i + 2] < -22) p[i + 2] += 44;
+        if (p[i + 1] < 0) p[i + 1] += 14; else if (p[i + 1] > 14) p[i + 1] -= 14;
+      }
+      this.sand.geometry.attributes.position.needsUpdate = true;
+      this.sand.position.set(cam.x, cam.y - 5, cam.z);
+    }
+    // şimşek (kum fırtınasında yok)
+    if (storm && this.k > 0.5 && this.sandK < 0.5 && Math.random() < dt * (this.snowK > 0.5 ? 0.02 : 0.09)) this.strike(game);
+    if (this.boltT > 0) {
+      this.boltT -= dt;
+      this.bolt.material.opacity = this.boltT > 0.2 ? 1 : Math.random() < 0.5 ? 0.9 : 0.15;
+      if (this.boltT <= 0) this.bolt.visible = false;
+    }
+    for (const th of this.thunder) { th.t -= dt; if (th.t <= 0) sfx('thunder', th.m); }
+    this.thunder = this.thunder.filter((th) => th.t > 0);
+    this.updateClouds(dt, game);
+  }
+
+  updateClouds(dt, game) {
+    const cam = game.camera.position, far = game.camera.far;
+    const coverT = { clear: 0.22, cloudy: 0.85, rain: 1, storm: 1, fog: 0.55 }[this.state] * (1 - this.sandK * 0.7);
+    this.cover += (coverT - this.cover) * Math.min(1, dt * 0.05);
+    const hRel = Math.min(70, far * 0.45), Y = Math.max(cam.y + hRel, 60);
+    const R = Math.sqrt(Math.max(400, (far * 0.95) ** 2 - (Y - cam.y) ** 2));
+    const sp = (this.state === 'storm' ? 6 : 2.5) / R;
+    this.cOff += sp * dt;
+    // renk: gündüz beyaz, fırtınada koyu gri, gece karanlık
+    const dl = game.dayLight ?? 1, dark = Math.min(0.85, this.k * 0.75 + (this.state === 'storm' ? 0.15 : 0));
+    this.cloudMat.color.setRGB(1, 1, 1).lerp(new THREE.Color('#5a6068'), dark).multiplyScalar(0.18 + dl * 0.82);
+    if (game.skyCol) this.cloudMat.color.lerp(game.skyCol, 0.18 + this.sandK * 0.4);
+    if (game.lightning > 0) this.cloudMat.color.lerp(new THREE.Color('#ffffff'), game.lightning * 1.6);
+    let n = 0;
+    const wx = Math.cos(this.windA), wz = Math.sin(this.windA);
+    for (const c of this.cl) {
+      c.s += ((c.th < this.cover ? 1 : 0) - c.s) * Math.min(1, dt * 0.08);
+      let ux = c.x + wx * this.cOff - (cam.x / R), uz = c.z + wz * this.cOff - (cam.z / R);
+      ux = ((ux + 1) % 2 + 2) % 2 - 1; uz = ((uz + 1) % 2 + 2) % 2 - 1;
+      // kenarlarda küçülerek kaybolsun
+      const edge = Math.max(0, 1 - Math.max(0, Math.hypot(ux, uz) - 0.7) / 0.3);
+      const sc = c.s * edge * c.size * (R / 160 + 0.4);
+      for (const p of c.puffs) {
+        this._v.set(cam.x + ux * R + p[0] * sc, Y + p[1] * sc * 0.6 + c.size * 6, cam.z + uz * R + p[2] * sc);
+        this._s.set(p[3] * sc, p[3] * sc * 0.42, p[3] * sc * 0.8);
+        if (sc < 0.01) this._s.set(0, 0, 0);
+        this.clouds.setMatrixAt(n++, this._m.compose(this._v, this._q, this._s));
+      }
+    }
+    this.clouds.instanceMatrix.needsUpdate = true;
   }
 }
 

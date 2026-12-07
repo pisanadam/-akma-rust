@@ -161,6 +161,7 @@ export class Game {
     this.sea = new CargoShip(this);
     this.rail = new Railway(this);
     if (data && data.nextCargo) this.sea.next = data.nextCargo;
+    if (data && data.cargo) { try { this.sea.start(data.cargo); } catch (e) { console.warn('kargo yüklenemedi', e); this.sea.ship = null; } }
     if (data && data.nextHeli) this.attackHeli.next = data.nextHeli;
     if (data && data.nextRaid) this.raids.next = data.nextRaid;
     if (data && data.weather) { this.weather.set(data.weather); this.airdrops.next = data.nextDrop || this.airdrops.next; }
@@ -226,7 +227,7 @@ export class Game {
       queue: this.craftQueue,
       buildType: this.buildType,
       learned: [...this.learned], markers: this.markers,
-      weather: this.weather.state, nextDrop: this.airdrops.next, nextRaid: this.raids.next, nextHeli: this.attackHeli.next, nextCargo: this.sea ? (this.sea.ship ? this.sea.next + 600 : this.sea.next) : 0,
+      weather: this.weather.state, nextDrop: this.airdrops.next, nextRaid: this.raids.next, nextHeli: this.attackHeli.next, nextCargo: this.sea ? this.sea.next : 0, cargo: this.sea ? this.sea.serialize() : null,
     };
   }
 
@@ -851,7 +852,7 @@ export class Game {
       this.building.showGhost(pl);
       if (pl && !pl.ok) this.hud.setHint(pl.reason);
       else if (pl) this.hud.setHint(`${DOORLIKE[type] ? ITEMS[it.id].n : PIECES[type].n}${d.plan ? ' · ' + GRADES.twig.cost.wood + ' Odun' : ''}`);
-      else this.hud.setHint(d.plan ? (type === 'tri' ? 'Kare temelin kenarına nişan al' : type === 'foundation' ? 'Zemine nişan al' : type === 'floor' ? 'Duvar üstüne / tavana nişan al' : 'Temel veya tavana nişan al') : { doorway: 'Kapı çerçevesine', wallframe: 'Duvar çerçevesine', window: 'Pencereli duvara' }[DOORLIKE[type]] + ' nişan al');
+      else this.hud.setHint(d.plan ? (type === 'tri' ? 'Kare temelin kenarına nişan al' : type === 'trifloor' ? 'Tavanın kenarına, üçgen üstündeki duvara ya da köşegen duvara nişan al' : type === 'diagwall' ? 'Üçgen temel / tavana nişan al' : type === 'foundation' ? 'Zemine nişan al' : type === 'floor' ? 'Duvar üstüne / tavana nişan al' : 'Temel veya tavana nişan al') : { doorway: 'Kapı çerçevesine', wallframe: 'Duvar çerçevesine', window: 'Pencereli duvara' }[DOORLIKE[type]] + ' nişan al');
       return;
     }
     this.building.hideGhost();
@@ -1734,7 +1735,7 @@ export class Game {
     t += bm.desert * (hh > 7 && hh < 19 ? 12 : -4);
     if (this.inWater || this.pos.y < -0.3) t -= 8;
     for (const e of this.ents.list) if ((((e.type === 'campfire' || e.type === 'furnace' || e.type === 'large_furnace' || e.type === 'bbq' || e.type === 'lantern') && e.on) || ((e.type === 'heater' || e.type === 'electric_furnace') && e.powered)) && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 5) { t += 15; break; }
-    t -= this.weather.k * 6 + this.weather.fogK * 2;
+    t -= this.weather.k * (6 + this.weather.snowK * 6) * (1 - this.weather.sandK) + this.weather.fogK * 2;
     t += this.armor().warm;
     this.temp += (t - this.temp) * Math.min(1, dt * 0.5);
   }
@@ -1749,9 +1750,16 @@ export class Game {
     const vd = this.s.viewDist;
     const fk = this.weather.fogK;
     this.skyCol.lerp(new THREE.Color('#7d848a').multiplyScalar(0.35 + dayK * 0.65), Math.min(0.8, fk + this.weather.k * 0.4));
+    // kum fırtınası: turuncu yoğun toz; tipi: beyaz
+    const dust = this.weather.dust(), bliz = this.weather.k * this.weather.snowK * (this.weather.state === 'storm' ? 1 : 0.4);
+    if (dust > 0.01) this.skyCol.lerp(new THREE.Color('#c08a50').multiplyScalar(0.4 + dayK * 0.6), Math.min(0.9, dust));
+    if (bliz > 0.01) this.skyCol.lerp(new THREE.Color('#d8dee6').multiplyScalar(0.3 + dayK * 0.7), Math.min(0.7, bliz));
     this.scene.fog.color.copy(this.skyCol);
-    this.scene.fog.near = vd * 0.3 * (1 - fk * 0.85);
-    this.scene.fog.far = vd * (1 - fk * 0.7);
+    const fz = Math.min(0.92, Math.max(fk, dust * (this.weather.state === 'storm' ? 1 : 0.85), bliz * 0.8));
+    this.scene.fog.near = vd * 0.3 * (1 - fz * 0.85);
+    this.scene.fog.far = vd * (1 - fz * 0.7);
+    // yağmurdan ıslanmış zemin daha koyu
+    if (this.world.terrain) this.world.terrain.material.color.setScalar(1 - this.weather.wet * 0.26);
     this.lightning = Math.max(0, (this.lightning || 0) - 1 / 60);
     if (this.lightning > 0) this.skyCol.lerp(new THREE.Color('#e8eef8'), this.lightning * 2);
     const sunDir = new THREE.Vector3(Math.cos(a), Math.max(el, -1), 0.35).normalize();

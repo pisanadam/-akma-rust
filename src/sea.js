@@ -48,11 +48,20 @@ export class CargoShip {
     return opts.length ? opts[Math.floor(Math.random() * opts.length)] : null;
   }
 
-  start() {
-    const g = this.g, lane = this.pickLane();
+  // kayıt: gemi yoldaysa konumu, sandıkları ve kalan bilim adamı sayısı
+  serialize() {
+    const s = this.ship; if (!s) return null;
+    const g = this.g;
+    return { th: s.th, D: s.D, u: s.u, anchorT: s.anchorT, anchored: s.anchored,
+      crates: s.ents.map((e) => (g.ents.list.includes(e) && e.inv ? e.inv.toJSON() : null)),
+      sci: g.animals.list.filter((a) => a.home === s.home && !a.dead).length };
+  }
+
+  start(saved) {
+    const g = this.g, lane = saved || this.pickLane();
     if (!lane) return false;
     const L = g.world.ext / 2 - 25;
-    const s = this.ship = { th: lane.th, cos: Math.cos(lane.th), sin: Math.sin(lane.th), D: lane.D, u: -L, L, anchorT: 240, anchored: false, cx: 0, cz: 0 };
+    const s = this.ship = { th: lane.th, cos: Math.cos(lane.th), sin: Math.sin(lane.th), D: lane.D, u: saved ? saved.u : -L, L, anchorT: saved ? saved.anchorT : 240, anchored: saved ? !!saved.anchored : false, cx: 0, cz: 0 };
     this.place();
     // görsel
     const grp = new THREE.Group();
@@ -80,18 +89,23 @@ export class CargoShip {
     s.mesh = grp;
     s.boxes = PARTS.map((p) => { const b = this.boxOf(p); g.monuments.boxes.push(b); return b; });
     // sandıklar
-    s.ents = CRATES.map(([u, v, type]) => {
+    s.ents = [];
+    CRATES.forEach(([u, v, type], i) => {
+      const sv = saved && saved.crates ? saved.crates[i] : undefined;
+      if (sv === null) return; // yağmalanıp yok olmuş
       const p = this.w(u, v);
       const e = g.ents.add({ type, x: p.x, y: DECK, z: p.z, rot: s.th, mon: true, locked: type === 'lockedcrate' });
-      if (type === 'oilcrate') for (const [id, n] of rollLoot('elite')) e.inv.add(id, n);
+      if (sv && e.inv) e.inv.load(sv);
+      else if (type === 'oilcrate') for (const [id, n] of rollLoot('elite')) e.inv.add(id, n);
       e._u = u; e._v = v;
-      return e;
+      s.ents.push(e);
     });
     // bilim adamları
     const home = s.home = { type: 'cargo', x: s.cx, z: s.cz, R: 14, moving: true, carry: [], ship: s,
       deck: (x, z) => this.onDeck(x, z, 0.6), deckY: () => DECK };
-    s.sci = SCI.map(([u, v]) => { const p = this.w(u, v); return g.animals.spawnScientist(p.x, DECK, p.z, home); });
-    g.hud.notify('🚢 Kargo gemisi adanın açıklarından geçiyor! Güvertede askerî sandıklar ve bilim adamları var — yanlarındaki merdivenlerle çık.', 'big');
+    s.sci = SCI.slice(0, saved ? saved.sci ?? SCI.length : SCI.length).map(([u, v]) => { const p = this.w(u, v); return g.animals.spawnScientist(p.x, DECK, p.z, home); });
+    s.mesh.position.set(s.cx, 0, s.cz);
+    if (!saved) g.hud.notify('🚢 Kargo gemisi adanın açıklarından geçiyor! Güvertede askerî sandıklar ve bilim adamları var — yanlarındaki merdivenlerle çık.', 'big');
     return true;
   }
 

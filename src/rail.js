@@ -7,18 +7,24 @@ export class Railway {
     this.path = null;
     const W = game.world;
     const land = game.monuments.list.filter((m) => !m.sea);
-    let A = null, B = null, bd = 0;
-    for (const a of land) for (const b of land) { const d = Math.hypot(a.x - b.x, a.z - b.z); if (d > bd) { bd = d; A = a; B = b; } }
-    if (!A || bd < 120) return;
-    const dx = (B.x - A.x) / bd, dz = (B.z - A.z) / bd;
-    const x0 = A.x + dx * (A.R + 8), z0 = A.z + dz * (A.R + 8), x1 = B.x - dx * (B.R + 8), z1 = B.z - dz * (B.R + 8);
-    const L = Math.hypot(x1 - x0, z1 - z0), N = Math.max(2, Math.round(L / 3));
-    // yatay olarak hafif kıvrımlı rota
-    const pts = [];
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, wob = Math.sin(t * Math.PI * 2) * Math.min(25, L * 0.06) * Math.sin(t * Math.PI);
-      pts.push({ x: x0 + (x1 - x0) * t - dz * wob, z: z0 + (z1 - z0) * t + dx * wob, t: Math.max(0.8, W.heightAt(x0 + (x1 - x0) * t - dz * wob, z0 + (z1 - z0) * t + dx * wob)) });
+    // oyuncu yapıları (temeller) ve yerleştirilmiş eşyalar: hat bunlardan uzak geçmeli
+    const pieces = (game.building ? game.building.pieces : []).filter((p) => p.t === 'foundation' || p.t === 'tri');
+    const owned = game.ents.list.filter((e) => !e.mon);
+    const pairs = [];
+    for (let i = 0; i < land.length; i++) for (let j = i + 1; j < land.length; j++) { const d = Math.hypot(land[i].x - land[j].x, land[i].z - land[j].z); if (d >= 120) pairs.push([d, land[i], land[j]]); }
+    pairs.sort((a, b) => b[0] - a[0]);
+    let pts = null;
+    // en uzak çiftten başlayarak, kıvrım biçimini de değiştirip üslerden geçmeyen bir rota ara
+    for (const [bd, A, B] of pairs.slice(0, 8)) {
+      for (const wk of [1, -1, 2, -2, 0, 3, -3]) {
+        const cand = this.route(A, B, bd, wk);
+        const clash = cand.some((p) => pieces.some((q) => Math.abs(q.x - p.x) < 9 && Math.abs(q.z - p.z) < 9) || owned.some((e) => Math.abs(e.x - p.x) < 6 && Math.abs(e.z - p.z) < 6));
+        if (!clash) { pts = cand; break; }
+      }
+      if (pts) break;
     }
+    if (!pts) return;
+    const N = pts.length - 1;
     const mx = pts.map((p, i) => { let m = -1e9; for (let k = -4; k <= 4; k++) { const q = pts[Math.min(N, Math.max(0, i + k))]; m = Math.max(m, q.t); } return m; });
     pts.forEach((p, i) => { let s = 0, c = 0; for (let k = -6; k <= 6; k++) { s += mx[Math.min(N, Math.max(0, i + k))]; c++; } p.y = Math.max(s / c, p.t + 0.15); });
     let acc = 0;
@@ -28,6 +34,22 @@ export class Railway {
     this.cart = game.ents.add({ type: 'workcart', x: pts[2].x, y: pts[2].y, z: pts[2].z, rot: 0, mon: true });
     this.cart.s = pts[2].s; this.cart.v = 0;
     this.placeCart(this.cart);
+  }
+
+  route(A, B, bd, wk) {
+    const W = this.g.world;
+    const dx = (B.x - A.x) / bd, dz = (B.z - A.z) / bd;
+    const x0 = A.x + dx * (A.R + 8), z0 = A.z + dz * (A.R + 8), x1 = B.x - dx * (B.R + 8), z1 = B.z - dz * (B.R + 8);
+    const L = Math.hypot(x1 - x0, z1 - z0), N = Math.max(2, Math.round(L / 3));
+    // yatay olarak hafif kıvrımlı rota
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const wob = (Math.abs(wk) < 2 ? Math.sin(t * Math.PI * 2) * Math.sin(t * Math.PI) * wk : Math.sin(t * Math.PI) * Math.sign(wk) * (Math.abs(wk) - 1)) * Math.min(25, L * 0.06);
+      const x = x0 + (x1 - x0) * t - dz * wob, z = z0 + (z1 - z0) * t + dx * wob;
+      pts.push({ x, z, t: Math.max(0.8, W.heightAt(x, z)) });
+    }
+    return pts;
   }
 
   buildMesh() {

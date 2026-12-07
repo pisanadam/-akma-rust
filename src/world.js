@@ -38,6 +38,26 @@ function jitterGeo(geo, amt, seed) {
   return geo;
 }
 
+// Karlı malzeme: yukarı bakan yüzeyleri beyaza boyar (aynı malzemenin karlı kopyası)
+const SNOWY = new Map();
+function snowyMaterial(base) {
+  if (SNOWY.has(base)) return SNOWY.get(base);
+  const m = base.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying float vSnowN;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      #ifdef USE_INSTANCING
+        vSnowN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal).y;
+      #else
+        vSnowN = normalize(mat3(modelMatrix) * objectNormal).y;
+      #endif`);
+    sh.fragmentShader = 'varying float vSnowN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.97), smoothstep(-0.25, 0.45, vSnowN) * 0.88);`);
+  };
+  m.customProgramCacheKey = () => 'snowy';
+  SNOWY.set(base, m);
+  return m;
+}
+
 function pineGeo() {
   const r = mulberry32(7);
   const parts = [paint(new THREE.CylinderGeometry(0.13, 0.24, 3.2, 6).translate(0, 1.6, 0), '#4e3622', 0.2, r)];
@@ -334,7 +354,10 @@ export class World {
   buildInstances() {
     const byType = {};
     for (const r of this.res) {
-      const ck = `${Math.floor(r.x / CHUNK)},${Math.floor(r.z / CHUNK)}`;
+      // karlı bölgedeki ağaçlar ayrı (karlı) malzemeyle çizilir
+      const sn = RT[r.type].kind === 'tree' && this.biome(r.x, r.z).snow > 0.45;
+      if (RT[r.type].kind === 'tree') r.desert = this.biome(r.x, r.z).desert;
+      const ck = `${Math.floor(r.x / CHUNK)},${Math.floor(r.z / CHUNK)}${sn ? ',s' : ''}`;
       (byType[r.type] = byType[r.type] || {});
       (byType[r.type][ck] = byType[r.type][ck] || []).push(r);
     }
@@ -354,22 +377,25 @@ export class World {
       const T = RT[type];
       const useHD = hd && HDGEO[type];
       const geo = useHD ? HDGEO[type]() : T.geo();
-      const mat = useHD ? (T.kind === 'tree' ? treeM.mat : rockM) : this.mat;
+      const mat0 = useHD ? (T.kind === 'tree' ? treeM.mat : rockM) : this.mat;
       for (const ck in byType[type]) {
         const list = byType[type][ck];
+        const mat = ck.endsWith(',s') ? snowyMaterial(mat0) : mat0;
         const mesh = new THREE.InstancedMesh(geo, mat, list.length);
         if (useHD && T.kind === 'tree') mesh.customDepthMaterial = treeM.depth;
         list.forEach((r, i) => {
           r.im = mesh; r.ii = i;
           mesh.setMatrixAt(i, this.composeMatrix(r));
           mesh.setColorAt(i, col.setScalar(r.tint));
+          // çöldeki ağaçlar kurumuş, sarımsı
+          if (r.desert > 0.2) col.setRGB(r.tint * (1 + r.desert * 0.15), r.tint * (1 - r.desert * 0.1), r.tint * (1 - r.desert * 0.45)), mesh.setColorAt(i, col);
         });
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
         mesh.castShadow = !!T.shadow;
         mesh.receiveShadow = false;
-        const [cx, cz] = ck.split(',').map(Number);
+        const [cx, cz] = ck.split(',').slice(0, 2).map(Number);
         this.chunks.push({ mesh, cx: (cx + 0.5) * CHUNK, cz: (cz + 0.5) * CHUNK, kind: T.kind });
         this.scene.add(mesh);
       }

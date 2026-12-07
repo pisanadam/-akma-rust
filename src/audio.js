@@ -8,7 +8,7 @@ export function initAudio() {
   if (!ctx) {
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; }
     if (ctx) {
-      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
@@ -44,6 +44,7 @@ export function sfx(name, m = 1) {
     case 'stone': noise(0.1, 'highpass', 1800, 0.7); tone('triangle', 900, 500, 0.06, 0.25); break;
     case 'swing': noise(0.16, 'bandpass', 900, 0.25, 0.8); break;
     case 'thud': noise(0.12, 'lowpass', 300, 0.8); tone('sine', 90, 50, 0.12, 0.5); break;
+    case 'thunder': noise(2, 'lowpass', 160, 1.3); noise(0.5, 'lowpass', 700, 0.7); tone('sine', 55, 30, 1.6, 0.5); break;
     case 'pick': tone('sine', 520, 880, 0.09, 0.3); break;
     case 'craft': tone('square', 440, 440, 0.06, 0.12); tone('square', 660, 660, 0.08, 0.12, 0.07); break;
     case 'build': noise(0.2, 'lowpass', 500, 0.8); tone('sine', 120, 60, 0.18, 0.6); break;

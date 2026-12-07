@@ -65,6 +65,25 @@ export function pickMonuments(world, avoid = []) {
     out.push({ type, x, z, y: h, n: MON_TYPES[type].n, R });
     i++; k = 0;
   }
+  // bulunamayanlar için daha gevşek koşullarla ikinci arama (eski dünyalardaki yerleşimi bozmaz)
+  const rng4 = mulberry32((world.seed ^ 0x51a7c3) >>> 0), late = [];
+  for (const type of big) {
+    if (out.some((m) => m.type === type)) continue;
+    const R = MON_TYPES[type].r;
+    let best = null, bs = 1e9;
+    for (let k = 0; k < 3000; k++) {
+      const x = (rng4() - 0.5) * world.size * 0.88, z = (rng4() - 0.5) * world.size * 0.88, h = world.heightAt(x, z);
+      if (h < 2 || h > 36) continue;
+      let mn = 1e9, mx = -1e9;
+      for (let a = 0; a < 8; a++) for (const rr of [R * 0.5, R]) { const hh = world.heightAt(x + Math.cos(a * 0.785) * rr, z + Math.sin(a * 0.785) * rr); mn = Math.min(mn, hh); mx = Math.max(mx, hh); }
+      if (mn < 1 || mx - mn > 6) continue;
+      if (out.concat(late).some((m) => Math.hypot(m.x - x, m.z - z) < m.R + R + 15)) continue;
+      if (avoid.some((q) => Math.hypot(q.x - x, q.z - z) < R + 8)) continue;
+      const sc = mx - mn;
+      if (sc < bs) { bs = sc; best = { type, x, z, y: Math.max(h, (mn + mx) / 2), n: MON_TYPES[type].n, R }; if (sc < 4.5) break; }
+    }
+    if (best) late.push(best);
+  }
   // petrol platformu: denizde, adaya yakın derin su
   for (let k = 0; k < 2000; k++) {
     const a = rng3() * Math.PI * 2, r = world.ext * (0.3 + rng3() * 0.15);
@@ -78,7 +97,8 @@ export function pickMonuments(world, avoid = []) {
     out.push({ type: 'oilrig', x, z, y: 10, n: MON_TYPES.oilrig.n, R: 16, sea: true });
     break;
   }
-  return out;
+  // kayıt uyumu: sonradan bulunanlar listenin sonuna (ganimet sırası bozulmasın)
+  return out.concat(late);
 }
 
 export class Monuments {
