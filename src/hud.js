@@ -34,7 +34,7 @@ export const HUD_HTML = `
 <div class="mv btn sm" data-id="pause" data-btn="pause"><i>${ui('pause')}</i></div>
 <div class="mv btn sm" data-id="map" data-btn="map"><i>${ui('map')}</i></div>
 <div class="mv btn sm" data-id="full" data-btn="full" id="btn-full"><i>${ui('full')}</i></div>
-<div id="mapov"><canvas></canvas><div class="maplg">🗺️ Harita · ▲ Sen · 🛏️ Tulum · ■ Yapı · 🎒 Çanta — kapatmak için dokun</div></div>
+<div id="mapov"><canvas></canvas><div class="maplg">🗺️ Haritaya dokun: 📍 işaret koy / kaldır · Kenara dokun: kapat</div></div>
 `;
 
 const SIZES = { map: 52, joy: 150, attack: 92, use: 68, jump: 68, crouch: 58, piece: 60, inv: 52, craft: 52, pause: 46 };
@@ -67,6 +67,7 @@ const SHOP = [
   { id: 'cooked_meat', n: 4, p: 10 }, { id: 'water_bottle', n: 2, p: 8 }, { id: 'seed_corn', n: 5, p: 10 }, { id: 'seed_pumpkin', n: 5, p: 15 },
   { id: 'gears', n: 1, p: 30 }, { id: 'pipe', n: 1, p: 25 }, { id: 'spring', n: 1, p: 30 }, { id: 'tarp', n: 1, p: 25 }, { id: 'sewing', n: 1, p: 20 }, { id: 'rope', n: 1, p: 15 },
   { id: 'revolver', n: 1, p: 120 }, { id: 'crossbow', n: 1, p: 90 }, { id: 'hazmat', n: 1, p: 150 }, { id: 'smg', n: 1, p: 350 }, { id: 'beartrap', n: 2, p: 60 }, { id: 'minicopter', n: 1, p: 750 },
+  { id: 'blueprint', n: 1, p: 60 }, { id: 'saddle', n: 1, p: 60 }, { id: 'syringe', n: 2, p: 30 }, { id: 'solar_panel', n: 1, p: 120 }, { id: 'battery_small', n: 1, p: 80 }, { id: 'crude_oil', n: 20, p: 20 }, { id: 'seed_berry', n: 5, p: 10 },
 ];
 
 export class HUD {
@@ -182,7 +183,16 @@ export class HUD {
   toggleMap() {
     const m = this.$('#mapov');
     if (m.classList.toggle('show')) this.drawMap();
-    m.onpointerdown = (e) => { e.stopPropagation(); m.classList.remove('show'); };
+    m.onpointerdown = (e) => {
+      e.stopPropagation();
+      const cv = this.$('#mapov canvas');
+      if (e.target === cv) {
+        const r = cv.getBoundingClientRect(), W = this.g.world;
+        const x = ((e.clientX - r.left) / r.width - 0.5) * W.ext, z = ((e.clientY - r.top) / r.height - 0.5) * W.ext;
+        this.g.toggleMarker(x, z); this.drawMap(); return;
+      }
+      m.classList.remove('show');
+    };
   }
   drawMap() {
     const g = this.g, W = g.world, img = g.mapImage();
@@ -209,6 +219,13 @@ export class HUD {
     if (g.sea && g.sea.ship) { const s = g.sea.ship; icon('boat', X(s.cx), Z(s.cz), 30); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); c.fillText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); }
     if (g.rail && g.rail.path) { c.strokeStyle = '#3a2a1a'; c.lineWidth = 2 * devicePixelRatio; c.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); c.beginPath(); g.rail.path.forEach((p, i) => (i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z)))); c.stroke(); c.setLineDash([]); }
     for (const m of g.monuments ? g.monuments.list : []) { icon('monument', X(m.x), Z(m.z), 24); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); c.fillText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); }
+    (g.markers || []).forEach((mk, i) => {
+      const col = ['#ff5a3a', '#3ab0ff', '#ffd23a', '#5aff7a', '#d05aff', '#ffffff', '#ff9a3a', '#3affe0'][i % 8], s2 = 7 * devicePixelRatio;
+      c.fillStyle = col; c.strokeStyle = '#000'; c.lineWidth = 2;
+      c.beginPath(); c.arc(X(mk.x), Z(mk.z) - s2, s2, Math.PI, 0); c.lineTo(X(mk.x), Z(mk.z) + s2 * 0.4); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#000'; c.font = `bold ${Math.round(9 * devicePixelRatio)}px sans-serif`; c.fillText(String(i + 1), X(mk.x), Z(mk.z) - s2);
+    });
+    c.font = `${Math.round(14 * devicePixelRatio)}px sans-serif`;
     c.save(); c.translate(X(g.pos.x), Z(g.pos.z)); c.rotate(-g.yaw);
     const s = 9 * devicePixelRatio;
     c.fillStyle = '#ff5a3a'; c.strokeStyle = '#000'; c.lineWidth = 2;

@@ -184,7 +184,7 @@ export class World {
     const c = new THREE.Color();
     const sand = new THREE.Color('#c2b083'), wetSand = new THREE.Color('#8c7d5a'), grass = new THREE.Color('#5b6b2c'),
       grass2 = new THREE.Color('#6f7432'), dry = new THREE.Color('#8a7f4a'), dirt = new THREE.Color('#5e4b33'),
-      rock = new THREE.Color('#6f6a62'), snow = new THREE.Color('#e8ecef'), forest = new THREE.Color('#44562a');
+      rock = new THREE.Color('#6f6a62'), snow = new THREE.Color('#e8ecef'), forest = new THREE.Color('#44562a'), desertSand = new THREE.Color('#d4b97c');
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const k = j * N1 + i, x = -E / 2 + i * d, z = -E / 2 + j * d, h = H[k];
       pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
@@ -199,6 +199,11 @@ export class World {
         if (fv > 0.05) c.lerp(forest, Math.min(1, (fv - 0.05) * 5));
         if (nv > 0.25) c.lerp(dry, Math.min(1, (nv - 0.25) * 3));
         if (nv < -0.3) c.lerp(dirt, Math.min(1, (-0.3 - nv) * 3));
+      }
+      if (h >= 0.2) {
+        const bm = this.biome(x, z);
+        if (bm.snow > 0) c.lerp(snow, bm.snow * (h < 1.8 ? 0.6 : 0.88));
+        if (bm.desert > 0) c.lerp(desertSand, bm.desert * 0.85);
       }
       if (slope > 0.55) c.lerp(rock, Math.min(1, (slope - 0.55) * 2.5));
       if (h > 42 + nv * 6) c.lerp(snow, Math.min(1, (h - 42 - nv * 6) * 0.3));
@@ -262,6 +267,14 @@ export class World {
   }
 
   // ---- Kaynaklar ----
+  // Biyomlar: kuzey karlı, güney çöl (yumuşak geçişli)
+  biome(x, z) {
+    const E = this.ext, w = this.n3.fbm(x * 0.006 + 31, z * 0.006 - 17, 2) * E * 0.08;
+    const zz = z + w;
+    const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    return { snow: sm(-E * 0.12, -E * 0.24, zz), desert: sm(E * 0.14, E * 0.26, zz) };
+  }
+
   genResources(extra) {
     const rng = mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
     const A = this.size * this.size, dens = this.cfg.density || 1;

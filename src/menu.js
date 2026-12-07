@@ -67,7 +67,7 @@ export class Menu {
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.13</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.14</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -226,6 +226,17 @@ export class Menu {
       <p><b>🚁 Saldırı Helikopteri:</b> Arada bir adada devriye gezer; seni görürse etrafında dönüp ateş eder. Yapıların arkasına saklan ya da tüfek/roketle düşür — enkazında değerli sandıklar olur.</p>
       <p><b>🏗️ Yeni yapılar:</b> Duvar Çerçevesi (içine Garaj Kapısı takılır), Mazgallı Duvar (dar atış deliği), Korkuluk (balkon), Delikli Tavan (merdivenle kat çık). Pencereli duvara Panjur veya Parmaklık takabilirsin.</p>
       <p><b>🛋️ Eşyalar:</b> Büyük Fırın (4 kat hızlı), Mangal (3 parça birden pişirir), Fener (yakıtla yanar), Yatak (doğma noktası), Masa, Sandalye, Halı, Dolap, Buzdolabı. Savunma: Pompalı Tuzak ve saldırı helikopterini vuran Hava Savunma Sistemi.</p>
+      <p><b>⚡ Elektrik:</b> Güneş Paneli (gündüz), Rüzgâr Türbini (yükseğe koy) ya da Jeneratör (yakıtla) elektrik üretir. 16 m içindeki elektrikli eşyalara kablo kendiliğinden çekilir. Akü fazlayı depolar, gece verir. Lamba, Projektör, Isıtıcı, Elektrikli Fırın, Su Arıtıcı ve Otomatik Taret (40 m menzil) elektrikle çalışır. Elektrik Anahtarı şebekeyi açıp kapatır. Bakarak üretim/tüketim durumunu görürsün.</p>
+      <p><b>🔬 Araştırma:</b> Yeni dünyalarda tezgâh eşyalarının tarifi kilitlidir (🔒). Üretim menüsünde tezgâh yanındayken hurdayla <b>Öğren</b>, Araştırma Masasında eşyanın kendisini + yarı fiyatına hurda vererek öğren, ya da bulduğun 📘 Planları kullan.</p>
+      <p><b>🧑‍🔬 Bilim adamları:</b> Askerî Tüneller, Su Arıtma Tesisi, Fırlatma Üssü ve Petrol Platformunu mavi giysili, isabetli bilim adamları korur. Daha iyi ganimet bırakırlar. Fırlatma Üssü ve tüneller radyasyonludur.</p>
+      <p><b>🛢️ Petrol Platformu:</b> Denizdeki dev platforma kayık ya da helikopterle git, bacaklarındaki merdivenlerle tırman. Üst katta kilitli askerî sandık var. Ham petrolü Rafineride yakıta çevir.</p>
+      <p><b>🚢 Kargo Gemisi:</b> Arada bir adanın açıklarından geçer ve ortada 4 dakika demir atar. Yan merdivenlerle güverteye çık, askerî sandıkları yağmala — gemi seni de taşır, gitmeden in!</p>
+      <p><b>🚂 Tren:</b> İki uzak yapı bölgesi arasında ray hattı var (haritada kesik çizgi). Maden Trenine bin, ileri/geri sür.</p>
+      <p><b>🐴 At ve 🚗 Araba:</b> Yabani atlara elinde Eyer tutarak (eğilip yavaşça yaklaş) Etkileşim ile eyerle. Atın heybesine yem koy, gübre bırakır (saksıya koy → 2 kat hızlı büyüme). Arabayı tezgâhta üret, Düşük Kalite Yakıtla sür.</p>
+      <p><b>🔺 Üçgen Temel ve 🚪 Çift Kapı:</b> Yapı menüsündeki Üçgen Temeli kare temelin kenarına nişan alarak koy; dik kenarlarına duvar konur. Çift Kapı, Duvar Çerçevesine takılır.</p>
+      <p><b>🗺️ Harita işaretleri:</b> Haritaya dokununca işaret koyarsın (8'e kadar); dünyada renkli ışık sütunu olarak görünür, üstte uzaklığı yazar. Tekrar dokun → kaldır.</p>
+      <p><b>❄️ Biyomlar:</b> Adanın kuzeyi karlı ve çok soğuktur (sıcak giyin, ateş/ısıtıcı yanına git), güneyi çöldür (gündüz sıcak, gece serin).</p>
+      <p><b>🎣 Balık Kapanı ve 🫐 Böğürtlen:</b> Kapanı suya koy, içine yem bırak. Böğürtlen tohumları varillerden çıkar.</p>
       <p><b>🎯 Dürbün:</b> Keskin nişancı tüfeğini tutarken Dürbün tuşu yakınlaştırır.</p>
       <p><b>🔫 Silahlar:</b> Tabanca, pompalı ve tüfek mermi kullanır; Vur'a basılı tut = ateş, <b>Doldur</b> tuşu (veya R) şarjörü doldurur.</p>
       <p><b>🏚️ Yapı bölgeleri:</b> Haritada (🗺️ / M) görünen <b>Terk Edilmiş Kamp</b> ve <b>Eski Radar İstasyonu</b>nda değerli sandıklar ve <b>Geri Dönüştürücü</b> var ama silahlı <b>haydutlar</b> korur. Eğilerek gizlen, siper al, zırh giy.</p>

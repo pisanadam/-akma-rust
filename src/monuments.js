@@ -15,7 +15,7 @@ export const MON_TYPES = {
 };
 
 // Dünya üretiminde: yer seç
-export function pickMonuments(world) {
+export function pickMonuments(world, avoid = []) {
   const rng = mulberry32((world.seed ^ 0x51ed27) >>> 0);
   const out = [];
   const count = world.size < 400 ? 2 : world.size < 600 ? 3 : 4;
@@ -61,6 +61,7 @@ export function pickMonuments(world) {
     for (let a = 0; a < 8; a++) for (const rr of [R * 0.5, R]) { const hh = world.heightAt(x + Math.cos(a * 0.785) * rr, z + Math.sin(a * 0.785) * rr); mn = Math.min(mn, hh); mx = Math.max(mx, hh); }
     if (mx - mn > 4.5 || mn < 1.5) continue;
     if (out.some((m) => Math.hypot(m.x - x, m.z - z) < m.R + R + 40)) continue;
+    if (avoid.some((q) => Math.hypot(q.x - x, q.z - z) < R + 8)) continue; // eski kayıtlardaki üslerin üstüne kurulmasın
     out.push({ type, x, z, y: h, n: MON_TYPES[type].n, R });
     i++; k = 0;
   }

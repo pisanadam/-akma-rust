@@ -29,20 +29,24 @@ export const PIECES = {
   embrasure: { n: 'Mazgallı Duvar', i: '🧱' },
   lowwall: { n: 'Korkuluk', i: '▬' },
   floorhole: { n: 'Delikli Tavan', i: '▭' },
+  tri: { n: 'Üçgen Temel', i: '🔺' },
 };
-const PIECE_ICON = { wall: 'wall', wallframe: 'doorway', embrasure: 'window', lowwall: 'halfwall', floorhole: 'floor' };
+const PIECE_ICON = { tri: 'roof', wall: 'wall', wallframe: 'doorway', embrasure: 'window', lowwall: 'halfwall', floorhole: 'floor' };
 for (const k in PIECES) PIECES[k].i = ui(PIECE_ICON[k] || k);
 export const WALLISH = ['wall', 'doorway', 'window', 'halfwall', 'wallframe', 'embrasure', 'lowwall'];
 const FULLWALL = ['wall', 'doorway', 'window', 'wallframe', 'embrasure'];
 const FLOORS = ['floor', 'roof', 'floorhole'];
 // Kapı benzeri parçalar ve takıldıkları yer
-export const DOORLIKE = { door: 'doorway', garage: 'wallframe', shutter: 'window', bars: 'window' };
-export const OPENABLE = ['door', 'garage', 'shutter'];
-export const DOOR_NAMES = { garage: 'Garaj Kapısı', shutter: 'Ahşap Panjur', bars: 'Pencere Parmaklığı' };
+export const DOORLIKE = { door: 'doorway', garage: 'wallframe', shutter: 'window', bars: 'window', double: 'wallframe' };
+export const OPENABLE = ['door', 'garage', 'shutter', 'double'];
+export const DOOR_NAMES = { garage: 'Garaj Kapısı', shutter: 'Ahşap Panjur', bars: 'Pencere Parmaklığı', double: 'Çift Kapı' };
+// Üçgen temel: hücrenin köşegenle kesilmiş yarısı. o = dik açılı köşe (0:-x-z 1:+x-z 2:+x+z 3:-x+z)
+const TRI_C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+export function triCorner(p) { return TRI_C[p.o || 0]; }
 export function doorName(p) { return p.t === 'door' ? (p.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') : DOOR_NAMES[p.t] || p.t; }
 
 export function pieceTop(p) {
-  if (p.t === 'foundation') return p.y;
+  if (p.t === 'foundation' || p.t === 'tri') return p.y;
   if (FLOORS.includes(p.t)) return p.y + FLOOR_T;
   if (p.t === 'halfwall') return p.y + WALL_H / 2;
   if (p.t === 'lowwall') return p.y + 1.05;
@@ -60,6 +64,7 @@ const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 // Açık kapının kanadı: çarpışma yok ama nişan alınabilsin (kapatmak için)
 export function rayBoxesOf(p) {
   if (p.t === 'garage' && p.open) return [wallBox(p, -1.3, 1.3, 2.25, 2.75, 0.1)];
+  if (p.t === 'double' && p.open) return p.o === 0 ? [[p.x - 1.4, p.y, p.z, p.x - 1.25, p.y + 2.6, p.z + 1.3], [p.x + 1.25, p.y, p.z, p.x + 1.4, p.y + 2.6, p.z + 1.3]] : [[p.x, p.y, p.z - 1.4, p.x + 1.3, p.y + 2.6, p.z - 1.25], [p.x, p.y, p.z + 1.25, p.x + 1.3, p.y + 2.6, p.z + 1.4]];
   if (p.t === 'shutter' && p.open) return [wallBox(p, -0.6, 0.6, 1.1, 2.0, 0.05)];
   if (p.t !== 'door' || !p.open) return null;
   if (p.o === 0) return [[p.x - 0.65, p.y, p.z, p.x - 0.55, p.y + 2.2, p.z + 1.18]];
@@ -69,6 +74,18 @@ export function rayBoxesOf(p) {
 export function boxesOf(p) {
   switch (p.t) {
     case 'foundation': return [[p.x - HC, p.yb, p.z - HC, p.x + HC, p.y, p.z + HC]];
+    case 'tri': {
+      // köşegenin içinde kalan basamaklı kutular
+      const [sx, sz] = triCorner(p), out = [], N = 6;
+      for (let k = 0; k < N; k++) {
+        const a0 = (k / N) * C, a1 = ((k + 1) / N) * C, ext = C - a1 + C / N * 0.5;
+        const x0 = p.x + sx * HC - sx * a0, x1 = p.x + sx * HC - sx * a1;
+        const z0 = p.z + sz * HC, z1 = p.z + sz * HC - sz * Math.min(C, ext);
+        out.push([Math.min(x0, x1), p.yb, Math.min(z0, z1), Math.max(x0, x1), p.y, Math.max(z0, z1)]);
+      }
+      return out;
+    }
+    case 'double': return p.open ? [] : [wallBox(p, -1.3, 1.3, 0, 2.6, 0.06)];
     case 'floor': case 'roof': return [[p.x - HC, p.y, p.z - HC, p.x + HC, p.y + FLOOR_T, p.z + HC]];
     case 'window': return [wallBox(p, -HC, -0.6, 0, WALL_H), wallBox(p, 0.6, HC, 0, WALL_H), wallBox(p, -0.6, 0.6, 0, 1.1), wallBox(p, -0.6, 0.6, 2.0, WALL_H)];
     case 'halfwall': return [wallBox(p, -HC, HC, 0, WALL_H / 2)];
@@ -156,6 +173,29 @@ export class Building {
       pivot.add(leaf, hand);
       pivot.rotation.y = p.open ? (p.o === 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
       g.add(pivot);
+    } else if (p.t === 'tri') {
+      const [sx, sz] = triCorner(p);
+      const sh = new THREE.Shape();
+      sh.moveTo(sx * HC, -sz * HC); sh.lineTo(-sx * HC, -sz * HC); sh.lineTo(sx * HC, sz * HC); sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: p.y - p.yb, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, this.mats[p.g] || this.mats.twig);
+      m.position.set(p.x, p.yb, p.z); m.castShadow = true; m.receiveShadow = true;
+      g.add(m);
+    } else if (p.t === 'double') {
+      const mat = p.g === 'metal' ? this.mats.doorMetal : this.mats.door;
+      for (const s of [-1, 1]) {
+        const pivot = new THREE.Group();
+        if (p.o === 0) pivot.position.set(p.x + s * 1.3, p.y, p.z); else pivot.position.set(p.x, p.y, p.z + s * 1.3);
+        const leaf = new THREE.Mesh(this.boxGeo, mat), hand = new THREE.Mesh(this.boxGeo, this.mats.handle);
+        if (p.o === 0) { leaf.scale.set(1.28, 2.58, 0.08); leaf.position.set(-s * 0.65, 1.3, 0); hand.scale.set(0.08, 0.08, 0.2); hand.position.set(-s * 1.15, 1.2, 0); }
+        else { leaf.scale.set(0.08, 2.58, 1.28); leaf.position.set(0, 1.3, -s * 0.65); hand.scale.set(0.2, 0.08, 0.08); hand.position.set(0, 1.2, -s * 1.15); }
+        leaf.castShadow = true;
+        pivot.add(leaf, hand);
+        pivot.rotation.y = p.open ? (p.o === 0 ? s * Math.PI / 2 : -s * Math.PI / 2) : 0;
+        g.add(pivot);
+      }
+      if (p.lock && !p.open) { const lk = new THREE.Mesh(this.boxGeo, this.mats.lock); lk.scale.set(p.o === 0 ? 0.14 : 0.24, 0.2, p.o === 0 ? 0.24 : 0.14); lk.position.set(p.x + (p.o === 0 ? -0.3 : 0), p.y + 1.35, p.z + (p.o === 1 ? -0.3 : 0)); g.add(lk); }
     } else if (p.t === 'garage' || p.t === 'shutter' || p.t === 'bars') {
       const add = (b, m) => { const x = new THREE.Mesh(this.boxGeo, m); x.scale.set(b[3] - b[0], b[4] - b[1], b[5] - b[2]); x.position.set((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2); x.castShadow = true; g.add(x); };
       if (p.t === 'garage') {
@@ -196,8 +236,8 @@ export class Building {
   add(p) {
     p.id = p.id || this.nextId++;
     this.nextId = Math.max(this.nextId, p.id + 1);
-    if (!p.g) p.g = p.t === 'door' || p.t === 'shutter' ? 'wood' : DOORLIKE[p.t] ? 'metal' : 'twig';
-    p.hp = p.hp || (!DOORLIKE[p.t] && GRADES[p.g] ? GRADES[p.g].hp : { garage: 600, bars: 300, shutter: 150 }[p.t] || 200);
+    if (!p.g) p.g = p.t === 'door' || p.t === 'shutter' || p.t === 'double' ? 'wood' : DOORLIKE[p.t] ? 'metal' : 'twig';
+    p.hp = p.hp || (!DOORLIKE[p.t] && GRADES[p.g] ? GRADES[p.g].hp : { garage: 600, bars: 300, shutter: 150, double: p.g === 'metal' ? 500 : 250 }[p.t] || 200);
     p.boxes = boxesOf(p);
     p.rayBoxes = rayBoxesOf(p);
     this.makeMesh(p);
@@ -280,11 +320,11 @@ export class Building {
   }
 
   supported(p) {
-    if (p.t === 'foundation') return true;
+    if (p.t === 'foundation' || p.t === 'tri') return true;
     if (WALLISH.includes(p.t)) {
       const cells = p.o === 0 ? [[p.x, p.z - HC], [p.x, p.z + HC]] : [[p.x - HC, p.z], [p.x + HC, p.z]];
       for (const [cx, cz] of cells) {
-        if (this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor' || q.t === 'floorhole') && near(q.x, cx) && near(q.z, cz) && near(pieceTop(q), p.y, 0.1))) return true;
+        if (this.pieces.some((q) => (q.t === 'foundation' || q.t === 'floor' || q.t === 'floorhole' || (q.t === 'tri' && this.triLeg(q, p))) && near(q.x, cx) && near(q.z, cz) && near(pieceTop(q), p.y, 0.1))) return true;
       }
       return this.pieces.some((q) => FULLWALL.includes(q.t) && q.o === p.o && near(q.x, p.x) && near(q.z, p.z) && near(q.y + WALL_H, p.y, 0.1));
     }
@@ -298,13 +338,36 @@ export class Building {
     return false;
   }
 
+  // duvar, üçgenin dik kenarlarından birinde mi
+  triLeg(t, w) {
+    const [sx, sz] = triCorner(t);
+    if (w.o === 1) return near(w.x, t.x + sx * HC) && near(w.z, t.z);
+    return near(w.z, t.z + sz * HC) && near(w.x, t.x);
+  }
+
   // Nişan alınan noktaya göre yerleşim hesapla
   computePlacement(type, hit, look, player, world, resBlock) {
     const domDir = () => (Math.abs(look.x) > Math.abs(look.z) ? [Math.sign(look.x), 0] : [0, Math.sign(look.z)]);
     let p = null;
     let reason = '';
     const hp = hit && hit.piece;
-    if (type === 'foundation') {
+    if (type === 'tri') {
+      // kare temelin bir kenarına bitişik yarım hücre
+      if (!hp || hp.t !== 'foundation') return null;
+      let dx, dz;
+      if (Math.abs(hit.n.y) < 0.5) { dx = Math.round(hit.n.x); dz = Math.round(hit.n.z); } else [dx, dz] = domDir();
+      const cx = hp.x + dx * C, cz = hp.z + dz * C;
+      // dik açı ortak kenar üzerinde; nişanın yakın olduğu uca
+      let sx, sz;
+      if (dx !== 0) { sx = -dx; sz = hit.point.z >= hp.z ? 1 : -1; } else { sz = -dz; sx = hit.point.x >= hp.x ? 1 : -1; }
+      const o = TRI_C.findIndex((c) => c[0] === sx && c[1] === sz);
+      let minH = 1e9;
+      for (const [ox, oz] of [[sx * HC, sz * HC], [-sx * HC, sz * HC], [sx * HC, -sz * HC]]) minH = Math.min(minH, world.heightAt(cx + ox, cz + oz));
+      p = { t: 'tri', x: cx, z: cz, y: hp.y, yb: Math.min(hp.yb, minH - 0.6), o };
+      if (minH > hp.y + 0.3) reason = 'Zemin çok yüksek';
+      else if (minH < -0.8) reason = 'Su içine kurulamaz';
+      else if (resBlock(cx, cz, HC * 0.7)) reason = 'Ağaç / kaya engelliyor';
+    } else if (type === 'foundation') {
       let cx, cz, top = null;
       if (hp && hp.t === 'foundation') {
         let dx, dz;
@@ -330,7 +393,12 @@ export class Building {
       else if (minH < -0.8) reason = 'Su içine kurulamaz';
       else if (resBlock(cx, cz, HC)) reason = 'Ağaç / kaya engelliyor';
     } else if (WALLISH.includes(type)) {
-      if (hp && (hp.t === 'foundation' || hp.t === 'floor' || hp.t === 'floorhole') && hit.n.y > 0.5) {
+      if (hp && hp.t === 'tri' && hit.n.y > 0.5) {
+        const [sx, sz] = triCorner(hp), lx = hit.point.x - hp.x, lz = hit.point.z - hp.z;
+        // dik kenarlardan hangisine daha yakın
+        if (Math.abs(lx - sx * HC) < Math.abs(lz - sz * HC)) p = { t: type, x: hp.x + sx * HC, z: hp.z, y: hp.y, o: 1 };
+        else p = { t: type, x: hp.x, z: hp.z + sz * HC, y: hp.y, o: 0 };
+      } else if (hp && (hp.t === 'foundation' || hp.t === 'floor' || hp.t === 'floorhole') && hit.n.y > 0.5) {
         const top = pieceTop(hp), lx = hit.point.x - hp.x, lz = hit.point.z - hp.z;
         if (Math.abs(lx) > Math.abs(lz)) p = { t: type, x: hp.x + Math.sign(lx) * HC, z: hp.z, y: top, o: 1 };
         else p = { t: type, x: hp.x, z: hp.z + Math.sign(lz) * HC, y: top, o: 0 };

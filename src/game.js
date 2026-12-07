@@ -81,6 +81,8 @@ export class Game {
     this.creative = meta.mode === 'creative';
     this.research = !this.creative && !!meta.research;
     this.learned = new Set();
+    this.markers = [];
+    this.markerMeshes = [];
     this.flying = false;
 
     const scene = this.scene = new THREE.Scene();
@@ -110,7 +112,7 @@ export class Game {
     this.gfx = { hd: tq !== 'low', dense: tq === 'uhd', grass: this.s.grass || 0 };
     this.world = new World(scene, { seed: meta.seed, size: meta.size, density: meta.density, gfx: this.gfx });
     this.world.buildTerrain();
-    this.monuments = new Monuments(scene, this.world, pickMonuments(this.world));
+    this.monuments = new Monuments(scene, this.world, pickMonuments(this.world, (data && data.pieces) || []));
     this.world.genResources((w) => this.monuments.addLoot(w));
     this.monuments.build(this);
     this.building = new Building(scene);
@@ -180,6 +182,7 @@ export class Game {
     }
 
     this.hud = new HUD(this, document.getElementById('hud'), this.s);
+    this.syncMarkers();
     { const fb = document.getElementById('btn-full');
       if (fb) {
         if (!canFullscreen()) fb.style.display = 'none';
@@ -222,7 +225,7 @@ export class Game {
       ents: this.ents.serialize(),
       queue: this.craftQueue,
       buildType: this.buildType,
-      learned: [...this.learned],
+      learned: [...this.learned], markers: this.markers,
       weather: this.weather.state, nextDrop: this.airdrops.next, nextRaid: this.raids.next, nextHeli: this.attackHeli.next, nextCargo: this.sea ? (this.sea.ship ? this.sea.next + 600 : this.sea.next) : 0,
     };
   }
@@ -239,6 +242,7 @@ export class Game {
     this.flying = this.creative && !!p.flying;
     this.rads = p.rads || 0;
     this.learned = new Set((d.learned || []).filter((k) => ITEMS[k]));
+    this.markers = (d.markers || []).slice(0, 8);
     this.world.load(d.res);
     this.building.load(d.pieces);
     this.ents.load(d.ents);
@@ -305,7 +309,7 @@ export class Game {
       let col;
       if (h < -3) col = [28, 70, 90]; else if (h < 0) col = [45, 105, 120]; else if (h < 1.8) col = [194, 176, 131];
       else if (h > 42) col = [225, 230, 232]; else if (W.slopeAt(x, z) > 0.7) col = [110, 106, 98];
-      else { const f = W.n3.fbm(x * 0.012, z * 0.012, 3); col = f > 0.05 ? [58, 78, 40] : [95, 110, 50]; }
+      else { const f = W.n3.fbm(x * 0.012, z * 0.012, 3); col = f > 0.05 ? [58, 78, 40] : [95, 110, 50]; const bm = W.biome(x, z); if (bm.snow) col = col.map((v, q) => v + ([228, 234, 238][q] - v) * bm.snow * 0.85); if (bm.desert) col = col.map((v, q) => v + ([212, 185, 124][q] - v) * bm.desert * 0.85); }
       const sh = 1 + (W.heightAt(x - 2, z - 2) - h) * 0.04;
       const o = (j * N + i) * 4;
       im.data[o] = col[0] * sh; im.data[o + 1] = col[1] * sh; im.data[o + 2] = col[2] * sh; im.data[o + 3] = 255;
@@ -327,6 +331,23 @@ export class Game {
       if (d < m.R + 4) lv = Math.max(lv, k * (d < m.R * 0.7 ? 1 : 0.5));
     }
     return lv;
+  }
+
+  // Harita işaretleri: dünyada uzaktan görülen ışık sütunu
+  toggleMarker(x, z) {
+    const i = this.markers.findIndex((m) => Math.hypot(m.x - x, m.z - z) < this.world.ext * 0.03);
+    if (i >= 0) this.markers.splice(i, 1);
+    else { if (this.markers.length >= 8) this.markers.shift(); this.markers.push({ x: Math.round(x), z: Math.round(z) }); }
+    this.syncMarkers(); sfx('ui');
+  }
+  syncMarkers() {
+    for (const m of this.markerMeshes) this.scene.remove(m);
+    this.markerMeshes = this.markers.map((m, i) => {
+      const g = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 160, 8, 1, true), new THREE.MeshBasicMaterial({ color: ['#ff5a3a', '#3ab0ff', '#ffd23a', '#5aff7a', '#d05aff', '#ffffff', '#ff9a3a', '#3affe0'][i % 8], transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+      g.position.set(m.x, Math.max(0, this.world.heightAt(m.x, m.z)) + 80, m.z);
+      this.scene.add(g);
+      return g;
+    });
   }
 
   inMonument(x, z) { return this.monuments.list.some((m) => Math.hypot(m.x - x, m.z - z) < m.R + 6); }
@@ -593,7 +614,7 @@ export class Game {
       } else if (h.kind === 'piece') {
         const p = h.piece;
         const hd = this.held();
-        if ((p.t === 'door' || p.t === 'garage') && !p.lock && hd && hd.id === 'codelock') c = { type: 'lock', p, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
+        if ((p.t === 'door' || p.t === 'garage' || p.t === 'double') && !p.lock && hd && hd.id === 'codelock') c = { type: 'lock', p, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
         else if (OPENABLE.includes(p.t)) c = { type: 'door', p, label: p.open ? 'Kapat' : 'Aç', icon: '🚪', hint: doorName(p) + (p.lock ? ' · 🔒 Kilitli' : '') };
         else if (p.t === 'bars') c = { type: 'info', label: null, hint: 'Pencere Parmaklığı' };
         else c = { type: 'info', label: null, hint: `${PIECES[p.t].n} · ${GRADES[p.g].n}` };
@@ -604,7 +625,7 @@ export class Game {
       const o = this.camera.position, d = this.lookDir;
       let best = null, bt = 1e9;
       for (const p of this.building.pieces) {
-        if (p.t !== 'door' && p.t !== 'garage') continue;
+        if (p.t !== 'door' && p.t !== 'garage' && p.t !== 'double') continue;
         const vx = p.x - o.x, vy = p.y + 1.1 - o.y, vz = p.z - o.z;
         const t = vx * d.x + vy * d.y + vz * d.z;
         if (t < 0 || t > 3.6) continue;
@@ -614,7 +635,7 @@ export class Game {
       if (best) {
         const hd = this.held();
         if (!best.lock && hd && hd.id === 'codelock') c = { type: 'lock', p: best, label: 'Kilit Tak', icon: '🔐', hint: 'Kapıya şifreli kilit tak' };
-        else c = { type: 'door', p: best, label: best.open ? 'Kapat' : 'Aç', icon: '🚪', hint: (best.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') + (best.lock ? ' · 🔒 Kilitli' : '') };
+        else c = { type: 'door', p: best, label: best.open ? 'Kapat' : 'Aç', icon: '🚪', hint: doorName(best) + (best.lock ? ' · 🔒 Kilitli' : '') };
       }
     }
     if (this.boat) c = { type: 'unboard', label: 'İn', icon: '⬆️', hint: {
@@ -830,7 +851,7 @@ export class Game {
       this.building.showGhost(pl);
       if (pl && !pl.ok) this.hud.setHint(pl.reason);
       else if (pl) this.hud.setHint(`${DOORLIKE[type] ? ITEMS[it.id].n : PIECES[type].n}${d.plan ? ' · ' + GRADES.twig.cost.wood + ' Odun' : ''}`);
-      else this.hud.setHint(d.plan ? (type === 'foundation' ? 'Zemine nişan al' : type === 'floor' ? 'Duvar üstüne / tavana nişan al' : 'Temel veya tavana nişan al') : { doorway: 'Kapı çerçevesine', wallframe: 'Duvar çerçevesine', window: 'Pencereli duvara' }[DOORLIKE[type]] + ' nişan al');
+      else this.hud.setHint(d.plan ? (type === 'tri' ? 'Kare temelin kenarına nişan al' : type === 'foundation' ? 'Zemine nişan al' : type === 'floor' ? 'Duvar üstüne / tavana nişan al' : 'Temel veya tavana nişan al') : { doorway: 'Kapı çerçevesine', wallframe: 'Duvar çerçevesine', window: 'Pencereli duvara' }[DOORLIKE[type]] + ' nişan al');
       return;
     }
     this.building.hideGhost();
@@ -888,7 +909,7 @@ export class Game {
         this.building.add(Object.assign({}, P.pl.p, { g: pg }));
         if (this.grass && P.pl.p.t === 'foundation') this.grass.cx = 1e9;
       } else {
-        this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_metal' || it.id === 'garage_door' || it.id === 'window_bars' ? 'metal' : 'wood' }));
+        this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_metal' || it.id === 'garage_door' || it.id === 'window_bars' || it.id === 'double_door_metal' ? 'metal' : 'wood' }));
         if (!this.creative) { it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null; }
       }
       this.building.ghostKey = '';
@@ -937,7 +958,7 @@ export class Game {
   demolish(p) {
     const refund = (piece) => {
       if (this.creative) return;
-      if (DOORLIKE[piece.t]) { this.give(piece.t === 'door' ? (piece.g === 'metal' ? 'door_metal' : 'door') : { garage: 'garage_door', shutter: 'shutter', bars: 'window_bars' }[piece.t], 1); if (piece.lock) this.give('codelock', 1); return; }
+      if (DOORLIKE[piece.t]) { this.give(piece.t === 'door' ? (piece.g === 'metal' ? 'door_metal' : 'door') : { garage: 'garage_door', shutter: 'shutter', bars: 'window_bars', double: piece.g === 'metal' ? 'double_door_metal' : 'double_door' }[piece.t], 1); if (piece.lock) this.give('codelock', 1); return; }
       const c = GRADES[piece.g].cost;
       for (const k in c) this.give(k, Math.floor(c[k] / 2));
     };
@@ -1692,7 +1713,7 @@ export class Game {
       const dirs = ['K', 'KB', 'B', 'GB', 'G', 'GD', 'D', 'KD'];
       const di = dirs[((Math.round(this.yaw / (Math.PI / 4)) % 8) + 8) % 8];
       const tc = this.temp < 5 ? '🥶' : this.temp > 30 ? '🥵' : '🌡';
-      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 🧭 ${di} · ${tc} ${Math.round(this.temp)}°C · ${this.weather.label()}${this.rads >= 1 ? ` · <b style="color:${this.rads > 25 ? '#ff6a4a' : '#e8d84a'}">☢️ ${Math.round(this.rads)}</b>` : ''}`);
+      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 🧭 ${di} · ${tc} ${Math.round(this.temp)}°C · ${this.weather.label()}${this.rads >= 1 ? ` · <b style="color:${this.rads > 25 ? '#ff6a4a' : '#e8d84a'}">☢️ ${Math.round(this.rads)}</b>` : ''}${this.markers.length ? ` · 📍 ${Math.round(Math.min(...this.markers.map((m) => Math.hypot(m.x - this.pos.x, m.z - this.pos.z))))} m` : ''}`);
     }
     this.fpsF++; this.fpsT += dt;
     if (this.fpsT >= 1) { this.hud.setFps(this.s.showFps ? `${this.fpsF} FPS` : ''); this.fpsF = 0; this.fpsT = 0; }
@@ -1708,6 +1729,9 @@ export class Game {
     const hh = this.time.day * 24;
     let t = 6 + 16 * Math.max(0, Math.sin(((hh - 5) / 16) * Math.PI));
     t -= Math.max(0, this.pos.y - 20) * 0.3;
+    const bm = this.world.biome(this.pos.x, this.pos.z);
+    t -= bm.snow * 15;
+    t += bm.desert * (hh > 7 && hh < 19 ? 12 : -4);
     if (this.inWater || this.pos.y < -0.3) t -= 8;
     for (const e of this.ents.list) if ((((e.type === 'campfire' || e.type === 'furnace' || e.type === 'large_furnace' || e.type === 'bbq' || e.type === 'lantern') && e.on) || ((e.type === 'heater' || e.type === 'electric_furnace') && e.powered)) && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 5) { t += 15; break; }
     t -= this.weather.k * 6 + this.weather.fogK * 2;
