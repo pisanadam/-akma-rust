@@ -114,6 +114,8 @@ export class Menu {
       <div class="lbl">Ada Boyutu</div><div class="seg" id="nw-size">${opt(SIZES, 'medium')}</div>
       <div class="lbl">Kaynak Yoğunluğu</div><div class="seg" id="nw-dens">${opt(DENS, 'normal')}</div>
       <div class="lbl nw-sv">Zorluk (açlık / susuzluk hızı)</div><div class="seg nw-sv" id="nw-diff">${opt(DIFFS, 'normal')}</div>
+      <div class="lbl nw-sv">Araştırma (Plan) Sistemi</div><div class="seg nw-sv" id="nw-res"><button data-v="1" class="on">🔬 Açık</button><button data-v="0">Kapalı</button></div>
+      <div class="muted nw-sv">Açıkken tezgâh eşyalarının tarifini önce öğrenmen gerekir: tezgâhta hurdayla, araştırma masasında ya da bulduğun planlarla.</div>
       <button id="nw-go" class="prime">🌱 Dünyayı Oluştur ve Başla</button></div>`;
     this.bind();
     this.el.querySelectorAll('.seg').forEach((seg) => seg.querySelectorAll('button').forEach((b) => {
@@ -133,7 +135,7 @@ export class Menu {
       const meta = {
         id: 'w' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36),
         name, seedText, seed: /^\d+$/.test(seedText) ? Number(seedText) >>> 0 : hashStr(seedText),
-        sizeKey, size: SIZES[sizeKey].v, density: DENS[val('nw-dens')].v, difficulty: val('nw-diff'), mode: val('nw-mode'),
+        sizeKey, size: SIZES[sizeKey].v, density: DENS[val('nw-dens')].v, difficulty: val('nw-diff'), mode: val('nw-mode'), research: val('nw-mode') !== 'creative' && val('nw-res') === '1',
         created: Date.now(), last: Date.now(), playTime: 0,
       };
       upsertMeta(meta);

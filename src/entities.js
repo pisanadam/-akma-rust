@@ -45,6 +45,25 @@ export const ENT = {
   shotgun_trap: { n: 'Pompalı Tuzak', slots: 3, r: 0.5 },
   sam_site: { n: 'Hava Savunma Sistemi', slots: 6, r: 1.0 },
   lockedcrate: { n: 'Kilitli Askerî Sandık', slots: 12, r: 0.8 },
+  solar_panel: { n: 'Güneş Paneli', slots: 0, r: 0.9 },
+  wind_turbine: { n: 'Rüzgâr Türbini', slots: 0, r: 0.6, tall: 6 },
+  generator: { n: 'Jeneratör', slots: 6, r: 0.7 },
+  battery: { n: 'Büyük Akü', slots: 0, r: 0.6 },
+  battery_small: { n: 'Küçük Akü', slots: 0, r: 0.4 },
+  elamp: { n: 'Elektrik Lambası', slots: 0, r: 0.35, tall: 1.9 },
+  heater: { n: 'Elektrikli Isıtıcı', slots: 0, r: 0.5 },
+  electric_furnace: { n: 'Elektrikli Fırın', slots: 9, r: 0.6 },
+  water_purifier: { n: 'Su Arıtıcı', slots: 6, r: 0.6 },
+  searchlight: { n: 'Projektör', slots: 0, r: 0.5, tall: 1.5 },
+  elec_switch: { n: 'Elektrik Anahtarı', slots: 0, r: 0.35 },
+  refinery: { n: 'Küçük Rafineri', slots: 9, r: 0.8, tall: 2.4 },
+  flame_turret: { n: 'Alev Tareti', slots: 3, r: 0.5 },
+  research_table: { n: 'Araştırma Masası', slots: 0, r: 0.9 },
+  horse: { n: 'At', slots: 4, r: 1.0, tall: 2 },
+  car: { n: 'Araba', slots: 6, r: 1.6 },
+  workcart: { n: 'Maden Treni', slots: 3, r: 2.0, tall: 3 },
+  oilcrate: { n: 'Askerî Sandık', slots: 12, r: 0.8 },
+  fish_trap: { n: 'Balık Kapanı', slots: 6, r: 0.6 },
 };
 export const WB_TIER = { workbench: 1, workbench2: 2, workbench3: 3 };
 // Dikdörtgen çarpışma (yarı genişlik, yarı derinlik, yükseklik) — 90° adımlarla döner
@@ -93,6 +112,10 @@ export class Entities {
       greenGlow: new THREE.MeshBasicMaterial({ color: '#3aff5a' }),
       heli: new THREE.MeshLambertMaterial({ color: '#c8a23a', flatShading: true }),
       glass: new THREE.MeshLambertMaterial({ color: '#7ab0d0', transparent: true, opacity: 0.55 }),
+      solar: new THREE.MeshLambertMaterial({ color: '#1c2c5a' }),
+      blueGlow: new THREE.MeshBasicMaterial({ color: '#4ab0ff' }),
+      bpaper: new THREE.MeshLambertMaterial({ color: '#3a6ad0' }),
+      cage: new THREE.MeshLambertMaterial({ color: '#6a5a40', wireframe: true }),
     };
   }
 
@@ -216,6 +239,74 @@ export class Entities {
       for (const [x, z] of [[-0.42, -0.22], [0.42, -0.22], [-0.42, 0.22], [0.42, 0.22]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.62, 0.05), M.dark); l.position.set(x, 0.31, z); g.add(l); }
       for (let k = 0; k < 6; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.02), M.metal); r.position.set(0, 0.91, -0.22 + k * 0.088); g.add(r); }
       const fire = new THREE.Group(); const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.4), M.fire); f1.position.y = 0.88; fire.add(f1); fire.visible = !!e.on; g.add(fire); e.fire = fire;
+    } else if (e.type === 'solar_panel') {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.7, 0.1), M.dark); leg.position.y = 0.35; g.add(leg);
+      const pn = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 1.0), M.solar); pn.position.y = 0.75; pn.rotation.x = -0.45; pn.castShadow = true; g.add(pn);
+      const fr = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.04, 1.06), M.metal); fr.position.y = 0.72; fr.rotation.x = -0.45; g.add(fr);
+    } else if (e.type === 'wind_turbine') {
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 5.4, 6), M.pale); mast.position.y = 2.7; mast.castShadow = true; g.add(mast);
+      const hub = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.6), M.pale); hub.position.y = 5.5; g.add(hub);
+      const rot = new THREE.Group(); rot.position.set(0, 5.5, -0.35);
+      for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 0.03), M.pale); b.position.y = 0.8; const p = new THREE.Group(); p.rotation.z = (i / 3) * Math.PI * 2; p.add(b); rot.add(p); }
+      g.add(rot); e.rotor = rot;
+    } else if (e.type === 'generator') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.7), M.red); b.position.y = 0.4; b.castShadow = true; g.add(b);
+      const f = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.8), M.dark); f.position.y = 0.04; g.add(f);
+      const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 6), M.dark); ex.position.set(0.4, 0.9, 0.2); g.add(ex);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.02), e.on ? M.greenGlow : M.redGlow); led.position.set(-0.35, 0.6, 0.36); g.add(led); e.led = led;
+    } else if (e.type === 'battery' || e.type === 'battery_small') {
+      const s = e.type === 'battery' ? 1 : 0.6;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8 * s, 1.0 * s, 0.6 * s), M.blue); b.position.y = 0.5 * s; b.castShadow = true; g.add(b);
+      for (const x of [-0.2, 0.2]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * s, 0.05 * s, 0.1, 6), x < 0 ? M.red : M.dark); t.position.set(x * s, 1.04 * s, 0); g.add(t); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5 * s, 0.08 * s, 0.02), M.greenGlow); bar.position.set(0, 0.6 * s, 0.31 * s); g.add(bar); e.led = bar;
+    } else if (e.type === 'elamp' || e.type === 'searchlight') {
+      const sl = e.type === 'searchlight';
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.08, 8), M.dark); base.position.y = 0.04; g.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, sl ? 1.1 : 1.7, 6), M.dark); pole.position.y = sl ? 0.55 : 0.85; g.add(pole);
+      const sh = new THREE.Mesh(sl ? new THREE.CylinderGeometry(0.22, 0.16, 0.35, 10).rotateX(Math.PI / 2) : new THREE.ConeGeometry(0.25, 0.22, 10, 1, true), M.metal); sh.position.y = sl ? 1.2 : 1.78; if (sl) sh.rotation.x = 0.35; g.add(sh);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(sl ? 0.17 : 0.09, 8, 6), M.lamp); bulb.position.set(0, sl ? 1.15 : 1.7, sl ? -0.17 : 0); bulb.visible = false; g.add(bulb); e.fire = bulb;
+    } else if (e.type === 'heater') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.25), M.pale); b.position.y = 0.35; b.castShadow = true; g.add(b);
+      const gr = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.4, 0.02), M.redGlow); gr.position.set(0, 0.37, 0.13); gr.visible = false; g.add(gr); e.fire = gr;
+      for (const x of [-0.28, 0.28]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.4), M.dark); l.position.set(x, 0.03, 0); g.add(l); }
+    } else if (e.type === 'electric_furnace') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.8), M.metal); b.position.y = 0.55; b.castShadow = true; g.add(b);
+      const d = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.03), M.dark); d.position.set(0, 0.5, 0.41); g.add(d);
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.25, 0.02), M.fire); gl.position.set(0, 0.5, 0.43); gl.visible = false; g.add(gl); e.fire = gl;
+    } else if (e.type === 'water_purifier') {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.0, 10), M.blue); t.position.y = 0.5; t.castShadow = true; g.add(t);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 6), M.metal); p.position.set(0.45, 0.3, 0); g.add(p);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.4, 0.2, 10), M.metal); top.position.y = 1.1; g.add(top);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.02), M.redGlow); led.position.set(0, 0.8, 0.4); g.add(led); e.led = led;
+    } else if (e.type === 'elec_switch') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.15), M.dark); b.position.y = 0.2; g.add(b);
+      const lv = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.06), e.on ? M.greenGlow : M.redGlow); lv.position.set(0, 0.25, 0.1); lv.rotation.x = e.on ? -0.5 : 0.5; g.add(lv); e.led = lv;
+    } else if (e.type === 'refinery') {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 1.6, 10), M.metal); t.position.y = 0.8; t.castShadow = true; g.add(t);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.9, 6), M.dark); c.position.set(0.3, 2.0, 0); g.add(c);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.8, 6), M.dark); p.rotation.z = 1.2; p.position.set(0.7, 1.2, 0); g.add(p);
+      const bx = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), M.red); bx.position.set(1.0, 0.2, 0); g.add(bx);
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.03), M.fire); gl.position.set(0, 0.25, 0.64); gl.visible = !!e.on; g.add(gl); e.fire = gl;
+    } else if (e.type === 'flame_turret') {
+      const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.7, 8), M.red); tk.position.y = 0.35; tk.castShadow = true; g.add(tk);
+      const head = new THREE.Group(); head.position.y = 0.8;
+      const n = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6).rotateX(Math.PI / 2), M.dark); n.position.z = -0.25; head.add(n);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2.5, 8).rotateX(-Math.PI / 2), M.fire); fl.position.z = -1.7; fl.visible = false; head.add(fl);
+      g.add(head); e.head = head; e.fire = fl;
+    } else if (e.type === 'research_table') {
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.9), M.metal); top.position.y = 0.85; top.castShadow = true; g.add(top);
+      for (const [x, z] of [[-0.7, -0.35], [0.7, -0.35], [-0.7, 0.35], [0.7, 0.35]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.85, 0.07), M.dark); l.position.set(x, 0.42, z); g.add(l); }
+      const scr = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.05), M.dark); scr.position.set(0.3, 1.1, -0.3); g.add(scr);
+      const sc = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.02), M.blueGlow); sc.position.set(0.3, 1.1, -0.27); g.add(sc);
+      const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.35, 8), M.pale); mic.position.set(-0.4, 1.05, 0); g.add(mic);
+      const paper = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.01, 0.4), M.bpaper); paper.position.set(-0.1, 0.9, 0.1); g.add(paper);
+    } else if (e.type === 'fish_trap') {
+      const cg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 8, 1, true), M.cage); cg.rotation.z = Math.PI / 2; cg.position.y = -0.15; g.add(cg);
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.3), M.log); fl.position.y = 0.06; g.add(fl);
+    } else if (e.type === 'oilcrate') {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.7, 0.8), M.olive); b.position.y = 0.35; b.castShadow = true; g.add(b);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.08, 0.84), M.dark); lid.position.y = 0.72; g.add(lid);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.02), M.red); st.position.set(0, 0.45, 0.41); g.add(st);
     } else if (e.type === 'lantern') {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 8), M.dark); base.position.y = 0.03; g.add(base);
       const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 8), M.glass); gl.position.y = 0.18; g.add(gl);
@@ -367,6 +458,7 @@ export class Entities {
       e.inv = inv;
       delete e.items;
     }
+    if (!this.mats.plant.seed_berry) { this.mats.plant.seed_berry = new THREE.MeshLambertMaterial({ color: '#3f6a2a', flatShading: true }); this.mats.fruit.seed_berry = new THREE.MeshLambertMaterial({ color: '#3a2a6a' }); }
     this.build(e);
     this.list.push(e);
     return e;
@@ -394,7 +486,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0], large_furnace: [1.0, 3.0], bbq: [0.45, 0.9], bed: [0.6, 0.55], table: [0.6, 0.85], locker: [0.45, 1.95], fridge: [0.4, 1.8], sam_site: [0.9, 1.3] };
+    const S = { generator: [0.55, 0.8], battery: [0.4, 1.0], electric_furnace: [0.45, 1.1], water_purifier: [0.4, 1.2], refinery: [0.6, 1.6], research_table: [0.8, 0.9], heater: [0.35, 0.6], cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0], large_furnace: [1.0, 3.0], bbq: [0.45, 0.9], bed: [0.6, 0.55], table: [0.6, 0.85], locker: [0.45, 1.95], fridge: [0.4, 1.8], sam_site: [0.9, 1.3] };
     for (const e of this.list) {
       const rc = rectOf(e);
       if (rc) {
@@ -414,7 +506,8 @@ export class Entities {
       if (e.type === 'planter') {
         if (e.crop) {
           const S = ITEMS[e.crop].seed;
-          e.grow = Math.min(S.t, (e.grow || 0) + dt * (game && game.weather ? 1 + game.weather.k : 1));
+          e.grow = Math.min(S.t, (e.grow || 0) + dt * (game && game.weather ? 1 + game.weather.k : 1) * (e.fert > 0 ? 2 : 1));
+          if (e.fert > 0) e.fert -= dt;
         }
         const k = e.crop ? Math.min(1, (e.grow || 0) / ITEMS[e.crop].seed.t) : 0;
         const key = e.crop ? e.crop + Math.floor(k * 10) : '';
@@ -467,6 +560,43 @@ export class Entities {
         e.fire.visible = !!e.on;
         continue;
       }
+      if (e.type === 'wind_turbine') { e.rotor.rotation.z += dt * (game && game.power ? 1 + game.power.windK(e) * 5 : 1); continue; }
+      if (e.type === 'elamp' || e.type === 'searchlight' || e.type === 'heater') { e.fire.visible = !!e.powered; continue; }
+      if (e.type === 'generator') { if (e.led) e.led.material = e.on ? this.mats.greenGlow : this.mats.redGlow; continue; }
+      if (e.type === 'elec_switch') { e.led.material = e.on ? this.mats.greenGlow : this.mats.redGlow; e.led.rotation.x = e.on ? -0.5 : 0.5; continue; }
+      if (e.type === 'battery' || e.type === 'battery_small') { const k = Math.max(0.02, (e.charge || 0) / (e.type === 'battery' ? 6000 : 1500)); e.led.scale.x = k; continue; }
+      if (e.type === 'electric_furnace') {
+        e.fire.visible = !!(e.powered && e.on);
+        if (e.powered && e.on) {
+          e.burn = (e.burn || 0) + dt;
+          if (e.burn >= 3) {
+            e.burn = 0; let n = 3;
+            for (const [from, to] of [['metal_ore', 'metal_frag'], ['sulfur_ore', 'sulfur']]) { const c = Math.min(n, e.inv.count(from)); if (c > 0 && e.inv.add(to, c) === 0) { e.inv.remove(from, c); n -= c; } }
+            if (game) game.onContainerChanged(e);
+          }
+        }
+        continue;
+      }
+      if (e.type === 'water_purifier') {
+        if (e.led) e.led.material = e.powered && e.on ? this.mats.greenGlow : this.mats.redGlow;
+        if (e.powered && e.on) { e.acc = (e.acc || 0) + dt; if (e.acc >= 45) { e.acc = 0; if (e.inv.add('water_bottle', 1) === 0 && game) game.onContainerChanged(e); } }
+        continue;
+      }
+      if (e.type === 'refinery') {
+        if (e.on) {
+          e.burn = (e.burn || 0) + dt;
+          if (e.burn >= 4) {
+            e.burn = 0;
+            if (e.inv.remove('wood', 1)) {
+              const c = Math.min(2, e.inv.count('crude_oil'));
+              if (c > 0 && e.inv.add('lowgrade', c * 3) === 0) e.inv.remove('crude_oil', c);
+            } else e.on = false;
+            if (game) game.onContainerChanged(e);
+          }
+        }
+        e.fire.visible = !!e.on;
+        continue;
+      }
       if (e.type === 'lantern') {
         if (e.on) { e.burn = (e.burn || 0) + dt; if (e.burn >= 90) { e.burn = 0; if (!e.inv.remove('lowgrade', 1)) e.on = false; if (game) game.onContainerChanged(e); } }
         e.fire.visible = !!e.on;
@@ -509,7 +639,7 @@ export class Entities {
 
   serialize() {
     return this.list.filter((e) => !e.mon).map((e) => ({
-      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, expire: e.expire, hp: e.hp, items: e.inv ? e.inv.toJSON() : undefined,
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, charge: e.charge, hpH: e.hpH, fert: e.fert, expire: e.expire, hp: e.hp, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }
 

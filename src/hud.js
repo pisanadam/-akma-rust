@@ -266,7 +266,7 @@ export class HUD {
       if (it) {
         const d = ITEMS[it.id];
         const btns = [];
-        if (d.food) btns.push(`<button data-a="use">${it.id === 'bandage' ? 'Kullan' : 'Ye'}</button>`);
+        if (d.food) btns.push(`<button data-a="use">${d.med ? 'Kullan' : 'Ye'}</button>`);
         if (this.sel.k === 'p' && this.sel.i >= 6 && (d.tool || d.bow || d.plan || d.hammer || d.deploy || d.food)) btns.push('<button data-a="tohot">Hızlı Çubuğa</button>');
         if (it.n > 1) btns.push('<button data-a="split">Böl</button>');
         if (d.wear && this.sel.k !== 'w') btns.push('<button data-a="wear" class="green">Giy</button>');
@@ -313,6 +313,14 @@ export class HUD {
       if (c.type === 'lantern') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '💡 Söndür' : '💡 Yak'}</button><div class="muted">Düşük Kalite Yakıt ile yanar ve etrafı aydınlatır.</div></div>`;
       if (c.type === 'shotgun_trap') extra = `<div class="cextra"><div class="muted">7 m içine giren hayvan ve haydutlara ateş eder. İçine 🧨 Saçma Fişeği koy.</div></div>`;
       if (c.type === 'sam_site') extra = `<div class="cextra"><div class="muted">Saldırı helikopterine otomatik füze atar. İçine Hava Savunma Füzesi koy.</div></div>`;
+      const pw = g.power && g.power.info ? `<div class="muted">${g.power.info(c)}</div>` : '';
+      if (c.type === 'generator') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Durdur' : '▶ Çalıştır'}</button><div class="muted">Düşük Kalite Yakıt koy. 40⚡ üretir, 20 sn'de 1 yakıt yakar.</div>${pw}</div>`;
+      if (c.type === 'electric_furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Kapat' : '▶ Aç'}</button><div class="muted">Elektrikle (12⚡) odunsuz cevher eritir.</div>${pw}</div>`;
+      if (c.type === 'water_purifier') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Kapat' : '▶ Aç'}</button><div class="muted">Elektrikle (4⚡) her 45 sn'de bir 🍶 su şişesi üretir.</div>${pw}</div>`;
+      if (c.type === 'refinery') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🛢️ Ham Petrol → ⛽ Düşük Kalite Yakıt (1 → 3).</div></div>`;
+      if (c.type === 'flame_turret') extra = `<div class="cextra"><div class="muted">5 m içine gelen hayvan ve haydutları yakar. İçine ⛽ Düşük Kalite Yakıt koy.</div></div>`;
+      if (c.type === 'fish_trap') extra = `<div class="cextra"><div class="muted">İçine yem koy (çiğ et, mantar, mısır, böğürtlen). Her 1.5 dakikada bir yem yer ve balık yakalar.</div></div>`;
+      if (c.type === 'autoturret') extra = `<div class="cextra"><div class="muted">Tüfek veya tabanca mermisi koy. ⚡ Elektriğe bağlıyken (8⚡) menzili 40 m'ye çıkar ve daha hızlı ateş eder.</div>${pw}</div>`;
       if (c.type === 'furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🟫 Metal Cevheri → 🔩 Metal Parçası, 🟨 Sülfür Cevheri → 🧂 Sülfür olarak erir. Odun kömüre dönüşür.</div></div>`;
       if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır (her 3 odun → 1 kömür). İçine koyduğun 🥩 Çiğ Et, ateş yanarken 🍖 Pişmiş Ete dönüşür.</div></div>`;
       right = `${tabs}<div class="grid c6">${cs}</div>${extra}<div class="ibtns"><button data-a="takeall">Hepsini Al</button></div>`;
@@ -322,12 +330,14 @@ export class HUD {
       for (const cat of cats) {
         list += `<div class="rcat">${cat}</div>`;
         for (const r of RECIPES.filter((x) => x.cat === cat)) {
-          const can = g.creative || inv.has(r.cost);
-          list += `<div class="rec ${this.craftSel === r.id ? 'sel' : ''} ${can ? '' : 'cant'}" data-r="${r.id}"><i>${ITEMS[r.id].i}</i><span>${ITEMS[r.id].n}</span></div>`;
+          const kn = g.known(r.id);
+          const can = g.creative || (kn && inv.has(r.cost));
+          list += `<div class="rec ${this.craftSel === r.id ? 'sel' : ''} ${can ? '' : 'cant'} ${kn ? '' : 'lock'}" data-r="${r.id}"><i>${ITEMS[r.id].i}</i><span>${kn ? '' : '🔒 '}${ITEMS[r.id].n}</span></div>`;
         }
       }
       const r = RECIPES.find((x) => x.id === this.craftSel) || RECIPES[0];
-      const can = g.creative || (inv.has(r.cost, this.craftQty) && (!r.wb || g.nearWorkbench(r.wb)));
+      const known = g.known(r.id);
+      const can = g.creative || (known && inv.has(r.cost, this.craftQty) && (!r.wb || g.nearWorkbench(r.wb)));
       const mulCost = {}; for (const k in r.cost) mulCost[k] = r.cost[k] * this.craftQty;
       right = `${tabs}<div class="craft"><div class="rlist">${list}</div><div class="rdet">
         <div class="iname">${ITEMS[r.id].i} ${ITEMS[r.id].n}</div>
@@ -335,8 +345,10 @@ export class HUD {
         <div class="cost">${costText(mulCost, inv)}</div>
         ${r.wb ? `<div class="${g.nearWorkbench(r.wb) ? 'ok' : 'no'} wbn">🛠️ ${r.wb > 1 ? 'Tezgâh Seviye ' + r.wb : 'Çalışma Tezgâhı'} gerekli${g.nearWorkbench(r.wb) ? ' ✔' : ''}</div>` : ''}
         <div class="muted">Süre: ${r.t * this.craftQty} sn${r.out ? ` · ${r.out * this.craftQty} adet` : ''}</div>
-        <div class="qty"><button data-a="q-">−</button><b>${this.craftQty}</b><button data-a="q+">+</button></div>
-        <button class="craftbtn ${can ? 'green' : 'off'}" data-a="craft">ÜRET</button>
+        ${known ? `<div class="qty"><button data-a="q-">−</button><b>${this.craftQty}</b><button data-a="q+">+</button></div>
+        <button class="craftbtn ${can ? 'green' : 'off'}" data-a="craft">ÜRET</button>` : `<div class="no wbn">🔒 Bu tarifi bilmiyorsun</div>
+        <button class="craftbtn ${inv.count('scrap') >= g.learnCost(r.id) && g.nearWorkbench(r.wb) ? 'green' : 'off'}" data-a="learn">📘 ÖĞREN · ${g.learnCost(r.id)} ${ITEMS.scrap.i}</button>
+        <div class="muted">Tezgâh yanında hurdayla öğren, ya da Araştırma Masasında eşyanın kendisini + ${g.learnCost(r.id, true)} hurda vererek. Bulduğun 📘 Planlar rastgele tarif öğretir.</div>`}
       </div></div>`;
     }
 
@@ -377,6 +389,7 @@ export class HUD {
     if (a === 'cfly') { g.setFlying(!g.flying); return this.renderPanel(); }
     if (a === 'cclear') { g.inv.s.fill(null); this.sel = null; g.onInvChanged(); return this.renderPanel(); }
     if (a === 'craft') { g.queueCraft(this.craftSel, this.craftQty); return this.renderPanel(); }
+    if (a === 'learn') { g.learnAtBench(this.craftSel); return this.renderPanel(); }
     if (a === 'fire' && this.container) { g.toggleFire(this.container); return this.renderPanel(); }
     if (a === 'takeall' && this.container) {
       const c = this.container.inv;
@@ -442,6 +455,26 @@ export class HUD {
         render();
       });
       const sh = this.popup.querySelector('.shop'); if (sh) sh.scrollTop = st;
+    };
+    render();
+  }
+
+  researchMenu() {
+    const g = this.g;
+    if (!g.research) { this.notify('Bu dünyada araştırma sistemi kapalı — bütün tarifleri zaten biliyorsun'); return; }
+    const render = () => {
+      const scrap = g.inv.count('scrap');
+      const ids = [...new Set(g.inv.s.filter(Boolean).map((x) => x.id))].filter((k) => !g.known(k));
+      const rows = ids.map((k) => {
+        const c = g.learnCost(k, true), can = scrap >= c;
+        return `<button data-p="r${k}" class="shoprow ${can ? '' : 'off'}"><i>${ITEMS[k].i}</i><span>${ITEMS[k].n}</span><b>${c} ${ITEMS.scrap.i}</b></button>`;
+      }).join('') || '<div class="muted">Envanterinde tarifini bilmediğin eşya yok. Sandıklardan, variller ve haydutlardan bulduğun eşyaları buraya getir.</div>';
+      const tot = RECIPES.filter((r) => r.wb).length, kn = RECIPES.filter((r) => r.wb && g.known(r.id)).length;
+      const html = `<div class="ptitle">🔬 Araştırma Masası <span class="muted">· Hurdan: <b>${scrap}</b> · Bilinen: ${kn}/${tot}</span> <button class="x" data-p="x">✖</button></div><div class="muted">Eşya araştırılırken yok olur, karşılığında tarifini kalıcı olarak öğrenirsin.</div><div class="shop">${rows}</div>`;
+      this.showPopup(html, (p) => {
+        if (p === 'x') { this.hidePopup(); return; }
+        g.researchItem(p.slice(1)); render();
+      });
     };
     render();
   }

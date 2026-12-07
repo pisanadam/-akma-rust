@@ -44,6 +44,17 @@ export class ViewModel {
 
   model(id) {
     if (this.cache[id] !== undefined) return this.cache[id];
+    const ALIAS = { double_barrel: ['shotgun', 0.85, '#3a3a3a'], semi_rifle: ['ak', 1, '#2c2e30'], thompson: ['smg', 1.05, '#6b4a2b'], python: ['revolver', 1.15, '#8a8c90'], lmg: ['ak', 1.2, '#1f2022'], syringe: ['bandage', 0.7, '#9ad0e0'], blueprint: ['bandage', 1, '#3a6ad0'], molotov: ['grenade', 1, '#6a8a3a'] };
+    if (ALIAS[id]) {
+      const [base, sc, col] = ALIAS[id];
+      const b = this.model(base);
+      if (!b) { this.cache[id] = null; return null; }
+      const c = b.clone(true);
+      c.scale.multiplyScalar(sc);
+      const tint = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
+      let k = 0; c.traverse((o) => { if (o.isMesh && (k++ % 2 === 0)) o.material = tint; });
+      this.cache[id] = c; return c;
+    }
     const M = this.mats;
     const g = new THREE.Group();
     const handle = (len) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, len, 6), M.handle); h.position.y = len / 2 - 0.08; return h; };
