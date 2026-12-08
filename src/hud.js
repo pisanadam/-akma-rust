@@ -333,7 +333,7 @@ export class HUD {
       if (c.type === 'lantern') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '💡 Söndür' : '💡 Yak'}</button><div class="muted">Düşük Kalite Yakıt ile yanar ve etrafı aydınlatır.</div></div>`;
       if (c.type === 'shotgun_trap') extra = `<div class="cextra"><div class="muted">7 m içine giren hayvan ve haydutlara ateş eder. İçine 🧨 Saçma Fişeği koy.</div></div>`;
       if (c.type === 'sam_site') extra = `<div class="cextra"><div class="muted">Saldırı helikopterine otomatik füze atar. İçine Hava Savunma Füzesi koy.</div></div>`;
-      const pw = g.power && g.power.info ? `<div class="muted">${g.power.info(c)}</div>` : '';
+      const pw = g.power && g.power.info && ['generator', 'electric_furnace', 'water_purifier'].includes(c.type) ? `<div class="muted">${g.power.info(c)}</div>` : '';
       if (c.type === 'generator') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Durdur' : '▶ Çalıştır'}</button><div class="muted">Düşük Kalite Yakıt koy. 40⚡ üretir, 20 sn'de 1 yakıt yakar.</div>${pw}</div>`;
       if (c.type === 'electric_furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Kapat' : '▶ Aç'}</button><div class="muted">Elektrikle (12⚡) odunsuz cevher eritir.</div>${pw}</div>`;
       if (c.type === 'water_purifier') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Kapat' : '▶ Aç'}</button><div class="muted">Elektrikle (4⚡) her 45 sn'de bir 🍶 su şişesi üretir.</div>${pw}</div>`;

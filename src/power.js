@@ -144,6 +144,7 @@ export class Power {
   // Bağlam ipucu metni
   info(e) {
     const D = ELEC[e.type], gr = e.grid;
+    if (!D) return '';
     let s = '';
     if (D.prod) s = `⚡ Üretim ${Math.round(this.prodOf(e))}/${D.prod}`;
     else if (D.cap) s = `🔋 ${Math.round(((e.charge || 0) / D.cap) * 100)}% dolu`;
