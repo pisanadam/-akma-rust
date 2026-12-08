@@ -8,3 +8,4 @@ android/local.properties
 # imza anahtarı asla repoya girmez
 *.keystore
 *.jks
+tests/out/

@@ -1720,7 +1720,7 @@ export class Game {
     if (this.fpsT >= 1) { this.hud.setFps(this.s.showFps ? `${this.fpsF} FPS` : ''); this.fpsF = 0; this.fpsT = 0; }
 
     this.saveT -= dt;
-    if (this.saveT <= 0) { this.saveT = 45; this.save(); }
+    if (this.saveT <= 0) { this.saveT = 45; if (!this.save() && !this._saveWarn) { this._saveWarn = true; this.hud.notify('⚠️ Otomatik kayıt başarısız — cihaz depolaması dolu olabilir', 'warn'); } }
 
     const moving = Math.hypot(this.vel.x, this.vel.z) > 0.5 && this.onGround;
     this.vm.update(dt, moving, this.sprinting, this.dayLight, this.time.total);

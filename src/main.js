@@ -119,6 +119,15 @@ class App {
     else if (window.AndroidApp) window.AndroidApp.exit();
   }
 
+  reportError(e) {
+    console.error(e);
+    const key = String(e && e.message);
+    this.errSeen = this.errSeen || new Set();
+    if (this.errSeen.has(key) || !this.game || !this.game.hud) return;
+    this.errSeen.add(key);
+    try { this.game.hud.notify(`⚠️ Bir hata oluştu: ${key.slice(0, 120)} — lütfen bildir`, 'warn'); } catch (er) { /* */ }
+  }
+
   loop(t) {
     requestAnimationFrame((tt) => this.loop(tt));
     const cap = this.settings.fpsCap;
@@ -138,8 +147,9 @@ class App {
       }
     }
     if (this.game) {
-      this.game.update(dt);
-      this.game.render();
+      // beklenmedik bir hata oyunu dondurmasın: çizmeye devam et, oyuncuya bir kez bildir
+      try { this.game.update(dt); } catch (e) { this.reportError(e); }
+      try { this.game.render(); } catch (e) { this.reportError(e); }
     }
   }
 }

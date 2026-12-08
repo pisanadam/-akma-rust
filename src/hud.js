@@ -273,6 +273,15 @@ export class HUD {
 
   renderPanel() {
     if (!this.isOpen()) return;
+    try { this.renderPanelInner(); } catch (e) {
+      // yarım kalan çizim eski sekmeyi göstermesin
+      console.error(e);
+      this.panel.innerHTML = `<div class="pwrap"><div class="pleft"><div class="ptitle">⚠️ Hata <button class="x" data-a="close">✖</button></div><div class="muted">Bu ekran açılırken bir hata oluştu: ${String(e.message).replace(/</g, '&lt;')}<br>Lütfen bildir.</div></div></div>`;
+      this.panel.querySelector('[data-a=close]').onclick = () => this.close();
+    }
+  }
+
+  renderPanelInner() {
     const g = this.g, inv = g.inv;
     const selOf = (k, i) => (this.sel && this.sel.k === k && this.sel.i === i ? 'sel ' : '');
     let main = '';
