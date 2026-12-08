@@ -12,10 +12,13 @@ export const MON_TYPES = {
   water: { n: 'Su Arıtma Tesisi', r: 26 },
   launch: { n: 'Fırlatma Üssü', r: 30 },
   oilrig: { n: 'Petrol Platformu', r: 16 },
+  outpost: { n: 'Güvenli Kasaba', r: 26 },
+  cave: { n: 'Mağara', r: 20 },
+  bunker: { n: 'Askerî Sığınak', r: 18 },
 };
 
 // Dünya üretiminde: yer seç
-export function pickMonuments(world, avoid = []) {
+export function pickMonuments(world, avoid = [], avoid2 = []) {
   const rng = mulberry32((world.seed ^ 0x51ed27) >>> 0);
   const out = [];
   const count = world.size < 400 ? 2 : world.size < 600 ? 3 : 4;
@@ -97,8 +100,27 @@ export function pickMonuments(world, avoid = []) {
     out.push({ type: 'oilrig', x, z, y: 10, n: MON_TYPES.oilrig.n, R: 16, sea: true });
     break;
   }
+  // v0.16 yapıları: ayrı tohumla, en sona (eski kayıtlarda ganimet sırası bozulmasın)
+  const rng5 = mulberry32((world.seed ^ 0x7a3f19) >>> 0), v16 = [];
+  const far = avoid.concat(avoid2);
+  for (const type of ['outpost', 'cave', 'bunker']) {
+    const R = MON_TYPES[type].r;
+    let best = null, bs = 1e9;
+    for (let k = 0; k < 2500; k++) {
+      const x = (rng5() - 0.5) * world.size * 0.85, z = (rng5() - 0.5) * world.size * 0.85, h = world.heightAt(x, z);
+      if (h < 2.5 || h > 34) continue;
+      let mn = 1e9, mx = -1e9;
+      for (let a = 0; a < 8; a++) for (const rr of [R * 0.5, R]) { const hh = world.heightAt(x + Math.cos(a * 0.785) * rr, z + Math.sin(a * 0.785) * rr); mn = Math.min(mn, hh); mx = Math.max(mx, hh); }
+      if (mn < 1.5 || mx - mn > 5.5) continue;
+      if (out.concat(late, v16).some((m) => Math.hypot(m.x - x, m.z - z) < m.R + R + 20)) continue;
+      if (far.some((q) => q && Math.hypot(q.x - x, q.z - z) < R + 10)) continue;
+      const sc = mx - mn;
+      if (sc < bs) { bs = sc; best = { type, x, z, y: Math.max(h, (mn + mx) / 2), n: MON_TYPES[type].n, R }; if (sc < 2.5) break; }
+    }
+    if (best) v16.push(best);
+  }
   // kayıt uyumu: sonradan bulunanlar listenin sonuna (ganimet sırası bozulmasın)
-  return out.concat(late);
+  return out.concat(late, v16);
 }
 
 export class Monuments {
@@ -118,6 +140,9 @@ export class Monuments {
       green: hdMaterial({ map: metalTexture(), color: '#5d7a4a' }),
       wood: new THREE.MeshLambertMaterial({ color: '#6b4a2b', flatShading: true }),
       tent: new THREE.MeshLambertMaterial({ color: '#8f8460', flatShading: true, side: THREE.DoubleSide }),
+      rock: hdMaterial({ map: stoneTexture(), color: '#6e6a64', flatShading: true }, 1.5),
+      awning: new THREE.MeshLambertMaterial({ color: '#b84a2a', flatShading: true, side: THREE.DoubleSide }),
+      awning2: new THREE.MeshLambertMaterial({ color: '#3a6aa0', flatShading: true, side: THREE.DoubleSide }),
       dish: new THREE.MeshLambertMaterial({ color: '#d8d8d0', side: THREE.DoubleSide }),
     };
     this.geo = new THREE.BoxGeometry(1, 1, 1);
@@ -160,6 +185,23 @@ export class Monuments {
         m.recycler = [7, 2]; m.locked = [-3, 1, 16];
         m.deck = (x, z) => Math.abs(x - m.x) < 10.3 && Math.abs(z - m.z) < 10.3;
         m.deckY = () => m.y;
+      } else if (m.type === 'outpost') {
+        m.safe = true;
+        m.recycler = [12, 3];
+        m.traders = [[-8, 9.2, 'weapons'], [0, 9.2, 'farm'], [8, 9.2, 'tools']];
+        m.vend = [-12, 3];
+      } else if (m.type === 'cave') {
+        m.crates.push(['crate', -1, 5.5], ['crate', 9, 1, 'elite']);
+        m.barrels.push([-9, 1], [5, -1], [1, 4]);
+        m.npcSpots.push([-6, 0], [2, 4]);
+        m.nodes = [['metal', -11, -1], ['sulfur', 11, -1], ['metal', -3, 6], ['sulfur', 3, 6.2]];
+        m.recycler = null;
+      } else if (m.type === 'bunker') {
+        m.crates.push(['crate', -3, -5.2, 'elite'], ['crate', 0, -5.8, 'elite'], ['crate', 3, -5.2]);
+        m.barrels.push([-9, 6], [9, 8], [-8, -9]);
+        m.npcSpots.push([-6, 8], [6, 9], [0, 4]);
+        m.recycler = [9, 2];
+        m.fuseAt = [-4.6, 2]; m.readerAt = [1.4, -0.6]; m.doorAt = [0, -1];
       } else {
         m.crates.push(['crate', -4, -1], ['crate', 3, -2], ['crate', 7, 9]);
         m.barrels.push([-8, 3], [10, -1], [0, 11], [-10, -8]);
@@ -312,6 +354,54 @@ export class Monuments {
         this.box(m, 9, Y, 9, 0.4, 14, 0.4, 'metal', false);
         const flare = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#ffa23a' })); flare.position.set(m.x + 9, Y + 15, m.z + 9); this.group.add(flare); m.flare = flare;
         continue;
+      } else if (m.type === 'outpost') {
+        // duvarlı kasaba: kuzey ve güneyde kapı boşlukları
+        const y0 = m.y - 1.2, H = 5.2;
+        for (const s of [-1, 1]) {
+          this.box(m, s * 20, y0, 0, 0.6, H, 40, 'concrete');
+          this.box(m, -12.5, y0, s * 20, 15, H, 0.6, 'concrete'); this.box(m, 12.5, y0, s * 20, 15, H, 0.6, 'concrete');
+          for (const x of [-5, 5]) this.box(m, x, y0, s * 20, 0.9, H + 1.2, 0.9, 'metal');
+        }
+        this.box(m, 0, m.y - 1, 0, 40, 1.05, 40, 'floor');
+        this.room(m, -11, -11, 9, 7, 3.4, 's'); this.room(m, 11, -11, 9, 7, 3.4, 's');
+        // tezgâh tenteleri
+        for (const [x, mt] of [[-8, 'awning'], [0, 'awning2'], [8, 'awning']]) {
+          for (const sx of [-1.6, 1.6]) this.box(m, x + sx, m.y, 10.3, 0.15, 2.8, 0.15, 'wood', false);
+          const aw = this.box(m, x, m.y + 2.8, 9.6, 3.8, 0.1, 2.2, mt, false); aw.rotation.x = 0.18;
+        }
+        // gözetleme kulesi
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) this.box(m, 15 + a, m.y - 1, 15 + b, 0.3, 8, 0.3, 'wood');
+        this.box(m, 15, m.y + 7, 15, 3, 0.3, 3, 'wood', false);
+        this.box(m, 0, m.y, 0, 0.2, 9, 0.2, 'metal', false);
+        const flag = this.box(m, 1.1, m.y + 7.6, 0, 2, 1.2, 0.05, 'awning2', false); m.flag = flag;
+      } else if (m.type === 'cave') {
+        // kayalık tepe içinde kıvrımlı geçit: doğu-batı tünel + kuzeyde oda
+        const y0 = m.y - 1.2, H = 5.4;
+        this.box(m, 0, m.y - 1, 1, 30, 1.05, 12, 'floor');
+        this.box(m, -6, y0, -3.2, 18, H, 1.6, 'rock'); this.box(m, 9, y0, -3.2, 12, H, 1.6, 'rock');
+        this.box(m, 3, y0, -3.6, 0.1, H, 0.1, 'rock');
+        this.box(m, -10, y0, 3.0, 10, H, 1.6, 'rock'); this.box(m, 10, y0, 3.0, 10, H, 1.6, 'rock');
+        this.box(m, -5.4, y0, 5.4, 1.6, H, 4.4, 'rock'); this.box(m, 5.4, y0, 5.4, 1.6, H, 4.4, 'rock');
+        this.box(m, 0, y0, 8.4, 12.4, H, 1.6, 'rock');
+        this.box(m, 0, m.y + 3.6, 0.8, 32, 2, 10, 'rock'); this.box(m, 0, m.y + 3.6, 7, 12, 2, 4.4, 'rock');
+        for (let i = 0; i < 14; i++) {
+          const b = new THREE.Mesh(new THREE.DodecahedronGeometry(2 + rng() * 2.5, 0), this.mats.rock);
+          b.position.set(m.x + (rng() - 0.5) * 28, m.y + 5 + rng() * 2.5, m.z + 1 + (rng() - 0.5) * 12); b.rotation.set(rng() * 3, rng() * 3, 0); b.castShadow = true;
+          this.group.add(b);
+        }
+        for (const [x, z] of [[-15.5, -3.2], [-15.5, 3], [15.5, -3.2], [15.5, 3]]) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2, 0), this.mats.rock); b.position.set(m.x + x, m.y + 1, m.z + z); b.castShadow = true; this.group.add(b); this.boxes.push([m.x + x - 1.5, m.y - 1, m.z + z - 1.5, m.x + x + 1.5, m.y + 3, m.z + z + 1.5]); }
+      } else if (m.type === 'bunker') {
+        // dış oda (güneyde giriş) + güvenlik kapılı kasa odası
+        const y0 = m.y - 1.2, H = 4.6, t = 0.5;
+        this.room(m, 0, 2, 10, 6, 3.4, 's');
+        this.box(m, -5, y0, -4, t, H, 6, 'concrete'); this.box(m, 5, y0, -4, t, H, 6, 'concrete');
+        this.box(m, 0, y0, -7, 10.5, H, t, 'concrete');
+        this.box(m, 0, m.y + 3.4, -4, 10.4, 0.3, 6.4, 'concrete');
+        this.box(m, 0, m.y - 1, -4, 10, 1.05, 6, 'floor');
+        this.box(m, 0, m.y + 2.7, -1, 2, 0.7, 0.4, 'concrete');
+        this.box(m, 0, m.y + 3.7, 2, 6, 1.4, 4, 'green', false);
+        for (const [x, z] of [[-9, -4], [9, -6]]) this.box(m, x, m.y - 1, z, 2.4, 2.4, 2.4, 'concrete');
+        this.container(m, -10, 9, true, 'green');
       } else if (m.type === 'warehouse') {
         // büyük hangar: 4 duvar, iki geniş giriş
         const y0 = m.y - 1.2, H = 7.2;
@@ -368,6 +458,11 @@ export class Monuments {
         world.addRes('barrel', x, by != null ? by : Math.max(m.type !== 'camp' ? m.y : 0, world.heightAt(x, z)), z, rng);
         world.res[world.res.length - 1].mon = true;
       }
+      for (const [t, nx, nz] of m.nodes || []) {
+        const x = m.x + nx, z = m.z + nz;
+        world.addRes(t, x, Math.max(m.y, world.heightAt(x, z)), z, rng);
+        world.res[world.res.length - 1].mon = true;
+      }
     }
   }
 
@@ -397,5 +492,5 @@ export class Monuments {
     return best;
   }
 
-  update(dt) { for (const m of this.list) { if (m.dish) m.dish.rotation.z += dt * 0.3; if (m.flare) m.flare.scale.set(1, 0.85 + Math.random() * 0.3, 1); } }
+  update(dt) { for (const m of this.list) { if (m.dish) m.dish.rotation.z += dt * 0.3; if (m.flare) m.flare.scale.set(1, 0.85 + Math.random() * 0.3, 1); if (m.flag) m.flag.rotation.y = Math.sin(performance.now() / 700) * 0.15; } }
 }

@@ -242,3 +242,4 @@ body.ingame #hud{display:block}
 .shoprow b{font-size:13px;display:flex;align-items:center;gap:3px;white-space:nowrap}
 .shoprow b svg{width:16px;height:16px}
 .shoprow.off{opacity:.5}
+.slot s.q{position:absolute;left:2px;top:1px;font-size:9px;color:#ffd34a;text-decoration:none;text-shadow:0 1px 2px #000;pointer-events:none;letter-spacing:-1px}

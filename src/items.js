@@ -41,8 +41,8 @@ export const ITEMS = {
   hide_vest: { n: 'Deri Yelek', i: '🦺', s: 1, d: 'İyi koruma ve sıcaklık.', wear: { slot: 'body', prot: 0.12, warm: 6 } },
   hide_pants: { n: 'Deri Pantolon', i: '👖', s: 1, d: 'İyi koruma ve sıcaklık.', wear: { slot: 'legs', prot: 0.1, warm: 5 } },
   hide_boots: { n: 'Deri Çizme', i: '🥾', s: 1, d: 'Ayakları korur.', wear: { slot: 'feet', prot: 0.06, warm: 3 } },
-  metal_mask: { n: 'Metal Maske', i: '🪖', s: 1, d: 'Güçlü baş koruması. Soğuk tutar.', wear: { slot: 'head', prot: 0.25, warm: -1 } },
-  metal_plate: { n: 'Metal Göğüslük', i: '🛡️', s: 1, d: 'Güçlü gövde koruması. Soğuk tutar.', wear: { slot: 'body', prot: 0.3, warm: -2 } },
+  metal_mask: { n: 'Metal Maske', i: '🪖', s: 1, d: 'Güçlü baş koruması. Soğuk tutar.', wear: { slot: 'head', prot: 0.25, warm: -1, bul: 0.08 } },
+  metal_plate: { n: 'Metal Göğüslük', i: '🛡️', s: 1, d: 'Güçlü gövde koruması. Soğuk tutar.', wear: { slot: 'body', prot: 0.3, warm: -2, bul: 0.1, exp: 0.05 } },
   rock: { n: 'Kaya', i: '✊', s: 1, d: 'Başlangıç aleti. Ağaç ve kayalara vurabilirsin.', tool: { gather: { tree: 10, ore: 8, flesh: 1 }, cd: 0.85, dmg: 10 } },
   torch: { n: 'Meşale', i: '🔥', s: 1, d: 'Karanlıkta etrafı aydınlatır.', tool: { gather: { tree: 3, ore: 2, flesh: 0.7 }, cd: 0.8, dmg: 8, light: true } },
   hatchet: { n: 'Taş Balta', i: '🪓', s: 1, dur: 150, d: 'Ağaç kesmek için.', tool: { gather: { tree: 28, ore: 4, flesh: 1.5 }, cd: 0.75, dmg: 16 } },
@@ -153,6 +153,46 @@ export const ITEMS = {
   seed_berry: { n: 'Böğürtlen Tohumu', i: '🫐', s: 50, d: 'Saksıya ekilir. Böğürtlen verir.', seed: { give: 'berry', n: 6, t: 240 } },
   berry: { n: 'Böğürtlen', i: '🫐', s: 20, d: 'Hafif atıştırmalık; biraz su da verir.', food: { f: 8, w: 6, h: 3 } },
   fish_trap: { n: 'Balık Kapanı', i: '🪤', s: 3, d: 'Suya koy, içine yem (et, mantar) bırak; zamanla balık yakalar.', deploy: 'fish_trap' },
+  // --- v0.16: inşa / üs ---
+  gate_high_wood: { n: 'Yüksek Ahşap Kapı', i: '🚪', s: 1, d: 'Yüksek dış duvar boyunda (4 m) büyük kapı. Etkileşim ile aç/kapat.', deploy: 'gate_high_wood' },
+  gate_high_stone: { n: 'Yüksek Taş Kapı', i: '🚪', s: 1, d: 'Sağlam taş çerçeveli büyük kapı. Etkileşim ile aç/kapat.', deploy: 'gate_high_stone' },
+  stash: { n: 'Zula', i: '📦', s: 5, d: 'Yere gömülen küçük gizli depo (6 yuva). Sadece çok yakından görünür.', deploy: 'stash' },
+  sign: { n: 'Tabela', i: '🪧', s: 5, d: 'Üzerine yazı yazabileceğin tahta tabela. Etkileşim → Yaz.', deploy: 'sign' },
+  shelf: { n: 'Raf', i: '🗄️', s: 2, d: '24 yuvalı büyük ahşap raf.', deploy: 'shelf' },
+  torch_holder: { n: 'Meşale Tutucu', i: '🔥', s: 5, d: 'Duvar dibine konan yakıtsız meşale. Etkileşim ile yak/söndür. Yanında konfor verir.', deploy: 'torch_holder' },
+  // --- v0.16: savaş ---
+  att_silencer: { n: 'Susturucu', i: '🔇', s: 1, d: 'Silaha takılır (Envanter → silahı seç → Tak). Sesi ve namlu alevini gizler, hasar %10 düşer.', att: 'silencer' },
+  att_scope: { n: 'Dürbün Eki', i: '🔭', s: 1, d: 'Silaha takılır. Yapı/Nişan tuşu ile yakınlaştırma.', att: 'scope' },
+  att_flash: { n: 'Silah Feneri', i: '🔦', s: 1, d: 'Silaha takılır. Silah elindeyken önünü aydınlatır.', att: 'flash' },
+  att_laser: { n: 'Lazer Nişangâh', i: '🎯', s: 1, d: 'Silaha takılır. Saçılmayı yarıya, tepmeyi %20 azaltır.', att: 'laser' },
+  bucket_helmet: { n: 'Kova Kask', i: '🪖', s: 1, d: 'Ucuz baş koruması. Yakın dövüşe karşı ekstra iyi.', wear: { slot: 'head', prot: 0.08, warm: 0, mel: 0.12 } },
+  kevlar_vest: { n: 'Çelik Yelek', i: '🦺', s: 1, d: 'Mermiye karşı çok iyi, patlamaya karşı iyi koruma. (Tezgâh 2)', wear: { slot: 'body', prot: 0.12, warm: 1, bul: 0.25, exp: 0.12 } },
+  bomb_suit: { n: 'Patlama Tulumu', i: '🧯', s: 1, d: 'Ağır bacak koruması; patlamaların etkisini büyük ölçüde azaltır. (Tezgâh 2)', wear: { slot: 'legs', prot: 0.1, warm: 3, exp: 0.3 } },
+  // --- v0.16: deniz ---
+  dive_tank: { n: 'Oksijen Tüpü', i: '🫧', s: 1, o2: 300, d: 'Envanterindeyken su altında 5 dakika nefes verir. Boşalınca biter.' },
+  diving_fins: { n: 'Palet', i: '🩴', s: 1, d: 'Su altında çok hızlı yüzersin; karada biraz yavaşlatır.', wear: { slot: 'feet', prot: 0.02, warm: 0, swim: 1.8 } },
+  diving_mask: { n: 'Dalış Maskesi', i: '🥽', s: 1, d: 'Su altında çok daha uzağı görürsün.', wear: { slot: 'head', prot: 0.02, warm: 0, mask: 1 } },
+  rhib: { n: 'Motorlu Bot', i: '🚤', s: 1, d: 'Suya koy, Etkileşim ile bin. Düşük Kalite Yakıtla çok hızlı gider; 12 yuvalık depo. Eğilip Etkileşim: yakıt/depo.', deploy: 'rhib' },
+  submarine: { n: 'Denizaltı', i: '🟡', s: 1, d: 'Suya koy ve bin. Zıpla: yüzeye çık, Eğil: dal. Düşük Kalite Yakıtla çalışır; içindeyken nefesin tükenmez.', deploy: 'submarine' },
+  shark_fin: { n: 'Köpek Balığı Yüzgeci', i: '🦈', s: 20, d: 'Köpek balığından çıkar. Değerli: Güvenli Kasabadaki tüccarlar iyi hurda verir.' },
+  // --- v0.16: dünya ---
+  fuse: { n: 'Sigorta', i: '🔌', s: 5, d: 'Askerî sığınaktaki sigorta kutusuna takılır; kart okuyucuya güç verir.' },
+  quarry: { n: 'Taş Ocağı Makinesi', i: '⛏️', s: 1, d: 'Düşük Kalite Yakıtla çalışır, kendiliğinden taş ve cevher çıkarır. (Tezgâh 2)', deploy: 'quarry' },
+  pumpjack: { n: 'Petrol Pompası', i: '🛢️', s: 1, d: 'Düşük Kalite Yakıtla çalışır, yerden Ham Petrol çıkarır. (Tezgâh 2)', deploy: 'pumpjack' },
+  // --- v0.16: hava araçları ---
+  scrap_heli: { n: 'Nakliye Helikopteri', i: '🚁', s: 1, d: 'Büyük, 12 yuvalı depolu helikopter. Düşük Kalite Yakıt yakar. Zıpla: yüksel, Eğil: alçal.', deploy: 'scrap_heli' },
+  balloon: { n: 'Sıcak Hava Balonu', i: '🎈', s: 1, d: 'Bin ve Zıpla tuşuyla brülörü yak: yükselir. Eğil: havayı boşalt. Rüzgârla sürüklenir. Düşük Kalite Yakıt.', deploy: 'balloon' },
+  // --- v0.16: tarım ---
+  composter: { n: 'Kompost Kutusu', i: '🪣', s: 1, d: 'İçine yiyecek artığı ve at gübresi koy; zamanla Gübreye dönüşür.', deploy: 'composter' },
+  fertilizer: { n: 'Gübre', i: '🧪', s: 100, d: 'Saksıya ver (elinde tutup Etkileşim): 10 dk 2 kat hızlı büyüme ve daha kaliteli tohum.' },
+  mixing_table: { n: 'Karışım Masası', i: '⚗️', s: 1, d: 'Böğürtlen ve sebzelerden etkili çaylar hazırlarsın.', deploy: 'mixing_table' },
+  tea_ore: { n: 'Madenci Çayı', i: '🍵', s: 5, d: '10 dk boyunca %50 daha fazla taş ve cevher.', food: { f: 2, w: 15, h: 0 }, buff: { k: 'ore', t: 600 } },
+  tea_wood: { n: 'Oduncu Çayı', i: '🍵', s: 5, d: '10 dk boyunca %50 daha fazla odun.', food: { f: 2, w: 15, h: 0 }, buff: { k: 'wood', t: 600 } },
+  tea_warm: { n: 'Sıcak Tutan Çay', i: '🍵', s: 5, d: '10 dk boyunca +12°C vücut ısısı.', food: { f: 2, w: 15, h: 0 }, buff: { k: 'warm', t: 600 } },
+  tea_heal: { n: 'Şifa Çayı', i: '🍵', s: 5, d: 'Anında 10 sağlık, 5 dk boyunca hızlı iyileşme.', food: { f: 2, w: 15, h: 10 }, buff: { k: 'heal', t: 300 } },
+  tea_scrap: { n: 'Hurdacı Çayı', i: '🍵', s: 5, d: '10 dk boyunca variller ve sandıklardan 2 kat hurda.', food: { f: 2, w: 15, h: 0 }, buff: { k: 'scrap', t: 600 } },
+  horse_armor: { n: 'At Zırhı', i: '🐴', s: 1, d: 'Atın heybesine koy: binerken aldığın hasar %30 azalır.' },
+  horse_shoes: { n: 'Nal', i: '🐴', s: 1, d: 'Atın heybesine koy: at %25 daha hızlı koşar.' },
 };
 for (const k of ['bandage', 'medkit', 'rad_pills']) ITEMS[k].med = 1;
 
@@ -269,6 +309,40 @@ export const RECIPES = [
   { id: 'car', cost: { metal_frag: 900, gears: 5, pipe: 3, scrap: 300, tarp: 2 }, t: 40, cat: 'Araçlar', wb: 2 },
   { id: 'fish_trap', cost: { wood: 200, rope: 1 }, t: 5, cat: 'Eşyalar' },
   { id: 'metal_plate', cost: { metal_frag: 150, leather: 20, sewing: 2 }, t: 10, cat: 'Giyim', wb: 2 },
+  { id: 'gate_high_wood', cost: { wood: 1600 }, t: 10, cat: 'Savunma' },
+  { id: 'gate_high_stone', cost: { stone: 1600, metal_frag: 100 }, t: 10, cat: 'Savunma', wb: 1 },
+  { id: 'stash', cost: { cloth: 10 }, t: 2, cat: 'Eşyalar' },
+  { id: 'sign', cost: { wood: 100 }, t: 2, cat: 'Mobilya' },
+  { id: 'shelf', cost: { wood: 300, metal_frag: 30 }, t: 5, cat: 'Mobilya', wb: 1 },
+  { id: 'torch_holder', cost: { wood: 50, metal_frag: 10, cloth: 5 }, t: 2, cat: 'Mobilya' },
+  { id: 'att_silencer', cost: { metal_frag: 50, pipe: 1 }, t: 6, cat: 'Silahlar', wb: 1 },
+  { id: 'att_flash', cost: { metal_frag: 25, scrap: 10 }, t: 4, cat: 'Silahlar', wb: 1 },
+  { id: 'att_laser', cost: { metal_frag: 40, scrap: 30 }, t: 6, cat: 'Silahlar', wb: 2 },
+  { id: 'att_scope', cost: { metal_frag: 75, gears: 1, scrap: 40 }, t: 8, cat: 'Silahlar', wb: 2 },
+  { id: 'bucket_helmet', cost: { metal_frag: 20 }, t: 3, cat: 'Giyim' },
+  { id: 'kevlar_vest', cost: { metal_frag: 200, cloth: 40, sewing: 2 }, t: 12, cat: 'Giyim', wb: 2 },
+  { id: 'bomb_suit', cost: { metal_frag: 120, cloth: 60, tarp: 1 }, t: 10, cat: 'Giyim', wb: 2 },
+  { id: 'diving_mask', cost: { cloth: 20, metal_frag: 15 }, t: 4, cat: 'Giyim', wb: 1 },
+  { id: 'diving_fins', cost: { cloth: 30, leather: 10 }, t: 4, cat: 'Giyim', wb: 1 },
+  { id: 'dive_tank', cost: { metal_frag: 80, pipe: 1 }, t: 6, cat: 'Araçlar', wb: 1 },
+  { id: 'rhib', cost: { metal_frag: 400, tarp: 3, gears: 2, pipe: 1 }, t: 25, cat: 'Araçlar', wb: 2 },
+  { id: 'submarine', cost: { metal_frag: 900, gears: 4, pipe: 4, tarp: 1, scrap: 300 }, t: 40, cat: 'Araçlar', wb: 3 },
+  { id: 'quarry', cost: { metal_frag: 500, gears: 3, pipe: 2 }, t: 25, cat: 'Eşyalar', wb: 2 },
+  { id: 'pumpjack', cost: { metal_frag: 400, pipe: 4, gears: 2 }, t: 25, cat: 'Eşyalar', wb: 2 },
+  { id: 'scrap_heli', cost: { metal_frag: 1500, gears: 8, pipe: 6, tarp: 4, scrap: 900 }, t: 60, cat: 'Araçlar', wb: 3 },
+  { id: 'balloon', cost: { cloth: 300, tarp: 4, rope: 3, metal_frag: 100 }, t: 30, cat: 'Araçlar', wb: 1 },
+  { id: 'composter', cost: { wood: 300 }, t: 4, cat: 'Eşyalar' },
+  { id: 'mixing_table', cost: { wood: 200, metal_frag: 75 }, t: 6, cat: 'Eşyalar', wb: 1 },
+  { id: 'horse_armor', cost: { wood: 200, leather: 40, metal_frag: 100 }, t: 8, cat: 'Araçlar', wb: 1 },
+  { id: 'horse_shoes', cost: { metal_frag: 50 }, t: 4, cat: 'Araçlar', wb: 1 },
+];
+// Karışım masası tarifleri (çaylar)
+export const TEAS = [
+  { id: 'tea_ore', cost: { berry: 4, mushroom: 2 } },
+  { id: 'tea_wood', cost: { berry: 4, corn: 2 } },
+  { id: 'tea_warm', cost: { berry: 3, pumpkin: 1 } },
+  { id: 'tea_heal', cost: { berry: 5, mushroom: 1 } },
+  { id: 'tea_scrap', cost: { berry: 6, pumpkin: 1, corn: 2 } },
 ];
 
 export class Inventory {
@@ -279,6 +353,7 @@ export class Inventory {
   static make(id, n) {
     const it = { id, n };
     if (ITEMS[id].dur) it.dur = ITEMS[id].dur;
+    if (ITEMS[id].o2) it.o2 = ITEMS[id].o2;
     return it;
   }
   count(id) { let c = 0; for (const x of this.s) if (x && x.id === id) c += x.n; return c; }
@@ -302,18 +377,21 @@ export class Inventory {
   // kalan miktarı döndürür
   add(id, n, proto) {
     const max = ITEMS[id].s || 1;
+    const q = (proto && proto.q) || 0; // tohum kalitesi (gen)
     if (max > 1) {
       for (const x of this.s) {
         if (n <= 0) break;
-        if (x && x.id === id && x.n < max) { const t = Math.min(n, max - x.n); x.n += t; n -= t; }
+        if (x && x.id === id && (x.q || 0) === q && x.n < max) { const t = Math.min(n, max - x.n); x.n += t; n -= t; }
       }
     }
     for (const i of this.order(id)) {
       if (n <= 0) break;
       if (!this.s[i]) {
         const t = Math.min(n, max);
-        const it = Inventory.make(id, t);
+        // tekil eşyalar (silah vb.) tüm alanlarını korur: mermi, ekler, dayanıklılık, oksijen
+        const it = max === 1 && proto ? Object.assign({}, proto, { id, n: t }) : Inventory.make(id, t);
         if (proto && proto.dur != null) it.dur = proto.dur;
+        if (q) it.q = q;
         this.s[i] = it; n -= t;
       }
     }
@@ -332,7 +410,7 @@ export function moveSlot(aInv, ai, bInv, bi) {
   const A = aInv.s[ai], B = bInv.s[bi];
   if (!A || (aInv === bInv && ai === bi)) return false;
   if (!fits(bInv, bi, A) || !fits(aInv, ai, B)) return false;
-  if (B && B.id === A.id && (ITEMS[A.id].s || 1) > 1) {
+  if (B && B.id === A.id && (ITEMS[A.id].s || 1) > 1 && (A.q || 0) === (B.q || 0)) {
     const max = ITEMS[A.id].s;
     const t = Math.min(A.n, max - B.n);
     B.n += t; A.n -= t;

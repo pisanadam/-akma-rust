@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { sfx } from './audio.js';
 import { rollLoot } from './loot.js';
 
-const SCI_MON = { tunnel: 1, water: 1, launch: 1, oilrig: 1 };
+const SCI_MON = { tunnel: 1, water: 1, launch: 1, oilrig: 1, bunker: 1 };
 export const ANIMALS = {
   chicken: { n: 'Tavuk', hp: 25, walk: 1.1, run: 4.4, r: 0.32, h: 0.5, behave: 'flee', sense: 9, loot: { raw_meat: 2, cloth: 4, animal_fat: 2 }, hits: 2, w: 3 },
   deer: { n: 'Geyik', hp: 70, walk: 1.6, run: 8.2, r: 0.6, h: 1.5, behave: 'flee', sense: 20, loot: { raw_meat: 6, leather: 20, animal_fat: 10 }, hits: 5, w: 3 },
@@ -12,6 +12,7 @@ export const ANIMALS = {
   scientist: { n: 'Bilim Adamı', hp: 170, walk: 1.5, run: 4.4, r: 0.4, h: 1.8, behave: 'bandit', sense: 48, dmg: 12, loot: {}, hits: 1, w: 0, acc: 1.15 },
   horse: { n: 'Yabani At', hp: 150, walk: 1.6, run: 9, r: 0.7, h: 1.7, behave: 'flee', sense: 14, loot: { raw_meat: 10, leather: 25, animal_fat: 15, horse_dung: 3 }, hits: 6, w: 1.5 },
   bear: { n: 'Ayı', hp: 220, walk: 1.3, run: 6.8, r: 0.85, h: 1.45, behave: 'hunt', sense: 13, dmg: 24, loot: { raw_meat: 12, leather: 35, animal_fat: 25 }, hits: 7, w: 1 },
+  shark: { n: 'Köpek Balığı', hp: 160, walk: 2.6, run: 7.2, r: 0.8, h: 0.8, behave: 'shark', sense: 26, dmg: 18, loot: { fish_raw: 10, shark_fin: 2, animal_fat: 8 }, hits: 5, w: 0 },
   wolf: { n: 'Kurt', hp: 75, walk: 1.8, run: 7.4, r: 0.55, h: 0.95, behave: 'hunt', sense: 22, dmg: 11, loot: { raw_meat: 3, leather: 12, animal_fat: 8 }, hits: 4, w: 2 },
 };
 
@@ -103,6 +104,28 @@ export function buildModel(type) {
     box(body, 0.1, 0.55, 0.12, m, 0, 1.2, -0.95, 0.3);
     for (const s of [-1, 1]) box(body, 0.06, 0.06, 0.04, '#111', s * 0.14, 2.2, 1.38);
     for (const [x, z] of [[-0.2, 0.65], [0.2, 0.65], [-0.2, -0.65], [0.2, -0.65]]) legs.push(leg(g, x, 1.05, z, 0.14, 1.05, c));
+  } else if (type === 'shark') {
+    const c = '#6a7a88', w = '#d8dce0';
+    box(body, 0.75, 0.7, 2.4, c, 0, 0.4, 0);
+    box(body, 0.6, 0.2, 2.0, w, 0, 0.1, 0.1);
+    box(body, 0.55, 0.5, 0.7, c, 0, 0.38, 1.45);
+    box(body, 0.4, 0.12, 0.3, w, 0, 0.12, 1.7);
+    box(body, 0.1, 0.7, 0.55, c, 0, 1.0, -0.05, -0.5);
+    for (const s of [-1, 1]) { const f = box(body, 0.7, 0.06, 0.4, c, s * 0.6, 0.2, 0.5); f.rotation.z = s * -0.4; box(body, 0.05, 0.05, 0.05, '#111', s * 0.27, 0.5, 1.7); }
+    const tail = new THREE.Group(); tail.position.set(0, 0.4, -1.2); body.add(tail);
+    box(tail, 0.35, 0.4, 0.7, c, 0, 0, -0.3);
+    box(tail, 0.08, 1.1, 0.35, c, 0, 0.15, -0.75, 0.4);
+    body.userData.tail = tail;
+  } else if (type === 'trader') {
+    const cl = '#7a5a2a', sk = '#c99a78';
+    box(body, 0.55, 0.85, 0.32, cl, 0, 1.2, 0);
+    box(body, 0.6, 0.12, 0.36, '#4a2e14', 0, 0.98, 0);
+    box(body, 0.26, 0.28, 0.26, sk, 0, 1.78, 0);
+    box(body, 0.46, 0.06, 0.46, '#3a5a2a', 0, 1.96, 0);
+    box(body, 0.28, 0.14, 0.28, '#3a5a2a', 0, 2.04, 0);
+    box(body, 0.28, 0.06, 0.04, '#5a3a1a', 0, 1.7, 0.13);
+    for (const s of [-1, 1]) box(body, 0.13, 0.55, 0.14, cl, s * 0.34, 1.3, 0.05);
+    for (const x of [-0.13, 0.13]) legs.push(leg(g, x, 0.8, 0, 0.17, 0.8, '#3a2a1a'));
   } else if (type === 'bandit') {
     const cl = '#3d4034', sk = '#b98a68';
     box(body, 0.5, 0.65, 0.28, cl, 0, 1.28, 0);
@@ -144,6 +167,7 @@ export class Animals {
       const x = game.pos.x + Math.cos(a) * d, z = game.pos.z + Math.sin(a) * d;
       const h = this.world.heightAt(x, z);
       if (h < 1 || this.world.slopeAt(x, z) > 0.6) continue;
+      if (game.safeAt && game.safeAt(x, z, 20)) continue;
       if (this.building.pieces.some((p) => Math.abs(p.x - x) < 15 && Math.abs(p.z - z) < 15)) continue;
       const D = ANIMALS[type];
       const m = buildModel(type);
@@ -153,6 +177,59 @@ export class Animals {
       this.list.push(an);
       return;
     }
+  }
+
+  spawnShark(game) {
+    for (let k = 0; k < 20; k++) {
+      const ang = Math.random() * Math.PI * 2, d = 30 + Math.random() * 25;
+      const x = game.pos.x + Math.cos(ang) * d, z = game.pos.z + Math.sin(ang) * d;
+      const fl = this.world.heightAt(x, z);
+      if (fl > -4.5) continue;
+      const D = ANIMALS.shark, md = buildModel('shark');
+      const y = Math.max(fl + 0.8, -3);
+      const an = { type: 'shark', D, x, y, z, yaw: Math.random() * 6.28, hp: D.hp, state: 'wander', t: 0, tx: x, tz: z, speed: 0, phase: 0, atk: 1, hurt: 0, aggro: 0, dead: false, deadT: 0, dry: 0, ...md };
+      an.g.position.set(x, y, z);
+      this.scene.add(an.g);
+      this.list.push(an);
+      return an;
+    }
+    return null;
+  }
+
+  // Köpek balığı: suda yüzeni kovalar, ısırır (kanama), botları rahat bırakır
+  sharkAI(a, dt, game, dist) {
+    const P = game.pos, D = a.D;
+    const swim = (game.inWater || game.underwater) && !game.boat && !game.dead;
+    a.dry = swim ? 0 : a.dry + dt;
+    if (a.dry > 45 && dist > 35) { this.remove(a); return; }
+    a.t -= dt; a.atk -= dt; a.hurt -= dt;
+    let tx = a.tx, tz = a.tz, speed = D.walk, ty = -2.4;
+    if (swim && (dist < D.sense || a.hurt > 0)) {
+      tx = P.x; tz = P.z; speed = D.run; ty = P.y + 0.5;
+      const dy = (P.y + 0.8) - (a.y + 0.4);
+      if (Math.hypot(dist, dy) < 2.2) {
+        speed = 1;
+        if (a.atk <= 0) { a.atk = 1.5; game.damage(D.dmg, true, true, 'bite'); sfx('bite'); }
+      }
+    } else if (a.t <= 0 || Math.hypot(tx - a.x, tz - a.z) < 2) {
+      a.t = 4 + Math.random() * 5;
+      for (let k = 0; k < 8; k++) { const an = Math.random() * 6.28, r = 6 + Math.random() * 16, x = a.x + Math.cos(an) * r, z = a.z + Math.sin(an) * r; if (this.world.heightAt(x, z) < -3.5) { a.tx = x; a.tz = z; break; } }
+      tx = a.tx; tz = a.tz;
+    }
+    a.speed += (speed - a.speed) * Math.min(1, dt * 3);
+    let dy = Math.atan2(tx - a.x, tz - a.z) - a.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    a.yaw += Math.max(-dt * 2.5, Math.min(dt * 2.5, dy));
+    const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt;
+    const fl = this.world.heightAt(nx, nz);
+    if (fl > -2.2) { a.t = 0; a.yaw += dt * 3; } else { a.x = nx; a.z = nz; }
+    const floor = this.world.heightAt(a.x, a.z) + 0.5;
+    const yy = Math.max(floor, Math.min(-0.7, ty));
+    a.y += (yy - a.y) * Math.min(1, dt * 1.5);
+    a.phase += dt * (2 + a.speed);
+    if (a.body.userData.tail) a.body.userData.tail.rotation.y = Math.sin(a.phase * 2) * 0.35;
+    a.g.position.set(a.x, a.y, a.z);
+    a.g.rotation.y = a.yaw;
   }
 
   spawnBandit(mon, spot) {
@@ -202,7 +279,7 @@ export class Animals {
     const sense = a.aggro > 0 ? 80 : a.D.sense * (game.crouch ? 0.65 : 1);
     a.losT = (a.losT || 0) - dt;
     if (a.losT <= 0 && dist < sense && !game.dead) { a.losT = 0.4; a.see = this.los(game, a.x, eyeY, a.z, P.x, pe, P.z); }
-    if (dist >= sense || game.dead) a.see = false;
+    if (dist >= sense || game.dead || game.inSafe) a.see = false;
     let tx = a.tx, tz = a.tz, speed = 0;
     if (a.see) {
       a.state = 'combat'; a.lastSeen = 4;
@@ -219,7 +296,7 @@ export class Animals {
         if (!hit) tgt.add(new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.3) * 2, (Math.random() - 0.5) * 3));
         game.tracer(new THREE.Vector3(a.x + Math.sin(a.yaw) * 0.6, eyeY - 0.15, a.z + Math.cos(a.yaw) * 0.6), tgt);
         sfx('gun', Math.max(0.05, 1 - dist / 120));
-        if (hit) game.damage(a.D.dmg, true, true);
+        if (hit) game.damage(a.D.dmg, true, true, 'bullet');
       }
     } else {
       a.lastSeen = (a.lastSeen || 0) - dt;
@@ -322,14 +399,17 @@ export class Animals {
       for (const m of game.monuments.list) for (const sp of m.spots || []) {
         if (!sp.alive && game.time.total >= (sp.respawnAt || 0) && Math.hypot(m.x - P.x, m.z - P.z) > 70) this.spawnBandit(m, sp);
       }
-      const alive = this.list.filter((a) => !a.dead && a.D.behave !== 'bandit').length;
+      const alive = this.list.filter((a) => !a.dead && a.D.behave !== 'bandit' && a.D.behave !== 'shark').length;
       if (alive < this.max) this.spawn(game, this.list.length === 0);
+      const wet = (game.inWater && !game.boat) || (game.boat && ['boat', 'rhib', 'submarine'].includes(game.boat.type));
+      if (wet && !game.creative && this.list.filter((a) => a.type === 'shark' && !a.dead).length < 2 && Math.random() < 0.3) this.spawnShark(game);
     }
     const night = game.isNight();
     for (const a of this.list) {
       const D = a.D;
       if (a.dead) {
         a.deadT += dt;
+        if (D.behave === 'shark') { a.y = Math.min(-0.45, a.y + dt * 0.6); a.g.position.y = a.y; a.body.rotation.z = Math.min(Math.PI, a.deadT * 2); continue; }
         const k = Math.min(1, a.deadT * 3);
         a.body.rotation.z = k * 1.45;
         a.body.position.y = -k * D.h * 0.25;
@@ -339,6 +419,7 @@ export class Animals {
       const dx = P.x - a.x, dz = P.z - a.z, dist = Math.hypot(dx, dz);
       if (dist > 140 && !a.raider && !(a.home && a.home.moving)) continue;
       if (a.stunT > 0) { a.stunT -= dt; a.speed = 0; continue; }
+      if (D.behave === 'shark') { this.sharkAI(a, dt, game, dist); continue; }
       a.t -= dt; a.hurt -= dt; a.aggro -= dt; a.atk -= dt;
       const pAlive = !game.dead;
       let want = 'wander';
@@ -353,6 +434,7 @@ export class Animals {
         const sense = D.sense * (night ? 1.6 : 1) * (game.crouch ? 0.6 : 1);
         if (pAlive && (dist < sense || a.aggro > 0)) want = a.hp < D.hp * 0.3 ? 'flee' : 'chase';
       }
+      if (want === 'chase' && game.inSafe) want = 'wander';
       if (want === 'chase' && a.state !== 'chase' && (a.type === 'wolf' || a.type === 'bear')) sfx('growl');
       a.state = want;
 
@@ -365,7 +447,7 @@ export class Animals {
         tx = P.x; tz = P.z; speed = D.run;
         if (dist < D.r + 1.2) {
           speed = 0;
-          if (a.atk <= 0 && Math.abs(P.y - a.y) < 2) { a.atk = 1.2; game.damage(D.dmg, true, true); sfx('bite'); }
+          if (a.atk <= 0 && Math.abs(P.y - a.y) < 2) { a.atk = 1.2; game.damage(D.dmg, true, true, 'melee'); sfx('bite'); }
         }
       } else {
         if (a.t <= 0) {
@@ -387,6 +469,7 @@ export class Animals {
         const nh = this.world.heightAt(nx, nz);
         const dk = a.home && a.home.deck;
         let blocked = dk ? !dk(nx, nz) : nh < 0.3;
+        if (!blocked && game.safeAt && game.safeAt(nx, nz) && !game.safeAt(a.x, a.z)) blocked = true;
         if (!blocked) {
           const chk = (b) => {
             if (!blocked && b[4] > a.y + 0.5 && b[1] < a.y + D.h && nx + D.r > b[0] && nx - D.r < b[3] && nz + D.r > b[2] && nz - D.r < b[5]) blocked = true;
@@ -452,7 +535,11 @@ export class Arrows {
       a.m.quaternion.setFromUnitVectors(this.fwd, dir);
       let end = false;
       const an = game.animals.segHit(p0, a.p);
-      if (!an && game.attackHeli && game.attackHeli.segHit(p0, a.p)) {
+      if (!an && game.tank && game.tank.segHit(p0, a.p)) {
+        game.tank.damage((a.bullet ? a.bullet.dmg : 10) * (a.bullet ? 0.3 : 0.1));
+        game.particles.burst(a.p, '#ffcc66', 4); sfx('thud', 0.4);
+        end = true;
+      } else if (!an && game.attackHeli && game.attackHeli.segHit(p0, a.p)) {
         game.attackHeli.damage(a.bullet ? a.bullet.dmg : 10);
         game.particles.burst(a.p, '#ffcc66', 4);
         end = true;

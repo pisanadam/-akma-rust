@@ -4,7 +4,10 @@ import { World, RT } from './world.js';
 import { Building, GRADES, PIECES, DOORLIKE, OPENABLE, doorName } from './building.js';
 import { Entities, ENT, WB_TIER, rectOf } from './entities.js';
 import { ViewModel } from './viewmodel.js';
-import { Inventory, ITEMS, RECIPES } from './items.js';
+import { Inventory, ITEMS, RECIPES, TEAS } from './items.js';
+import { setSignText, COMFORT, fillUw } from './ents2.js';
+import { HackCrates, Tank } from './events2.js';
+import { mulberry32 } from './noise.js';
 import { HUD } from './hud.js';
 import { Animals, Arrows } from './animals.js';
 import { sfx } from './audio.js';
@@ -30,6 +33,30 @@ const RES_NAMES = {
   mushroom: 'Mantar', stonepile: 'Taş Yığını', woodpile: 'Odun Yığını', metalpile: 'Metal Cevheri Yığını', sulfurpile: 'Sülfür Yığını',
 };
 const DIFF = { easy: 0.5, normal: 1, hard: 1.6 };
+// v0.16 araç ayarları
+const HELI = { minicopter: { sp: 16, spS: 26, up: 7, fuel: 3, n: 'Mini Helikopter' }, scrap_heli: { sp: 14, spS: 23, up: 6, fuel: 2.2, n: 'Nakliye Helikopteri' } };
+const BOATS = { boat: { max: 7.5, maxS: 11, fuel: 0 }, rhib: { max: 15, maxS: 22, fuel: 5 } };
+const RIDE = ['boat', 'minicopter', 'rhib', 'submarine', 'scrap_heli', 'balloon'];
+const WET = { boat: 1, fish_trap: 1, rhib: 1, submarine: 1 };
+const VEH_NAMES = { rhib: '🚤 Motorlu Bot', submarine: '🟡 Denizaltı', scrap_heli: '🚁 Nakliye Helikopteri', balloon: '🎈 Sıcak Hava Balonu' };
+// Güvenli kasaba tüccarları: { ver, al }
+export const TRADES = {
+  weapons: { n: 'Silahçı', list: [
+    { give: { shark_fin: 2 }, get: ['scrap', 40] }, { give: { metal_frag: 300 }, get: ['ammo_pistol', 30] }, { give: { sulfur: 200 }, get: ['ammo_rifle', 20] },
+    { give: { scrap: 120 }, get: ['att_flash', 1] }, { give: { scrap: 150 }, get: ['att_silencer', 1] }, { give: { scrap: 250 }, get: ['att_laser', 1] }, { give: { scrap: 350 }, get: ['att_scope', 1] },
+    { give: { scrap: 60 }, get: ['bucket_helmet', 1] }, { give: { scrap: 300 }, get: ['kevlar_vest', 1] }, { give: { scrap: 260 }, get: ['bomb_suit', 1] }, { give: { scrap: 450 }, get: ['semi_rifle', 1] },
+  ] },
+  farm: { n: 'Çiftçi', list: [
+    { give: { corn: 10 }, get: ['scrap', 15] }, { give: { pumpkin: 5 }, get: ['scrap', 15] }, { give: { berry: 20 }, get: ['scrap', 12] }, { give: { leather: 50 }, get: ['scrap', 20] }, { give: { raw_meat: 10 }, get: ['scrap', 10] },
+    { give: { scrap: 30 }, get: ['seed_berry', 10] }, { give: { scrap: 25 }, get: ['seed_corn', 10] }, { give: { scrap: 40 }, get: ['fertilizer', 10] }, { give: { scrap: 50 }, get: ['tea_heal', 2] },
+    { give: { scrap: 60 }, get: ['horse_shoes', 1] }, { give: { scrap: 100 }, get: ['saddle', 1] }, { give: { scrap: 150 }, get: ['horse_armor', 1] },
+  ] },
+  tools: { n: 'Hırdavatçı', list: [
+    { give: { wood: 1000 }, get: ['scrap', 25] }, { give: { stone: 1000 }, get: ['scrap', 20] }, { give: { metal_frag: 200 }, get: ['scrap', 30] }, { give: { crude_oil: 50 }, get: ['lowgrade', 150] },
+    { give: { scrap: 80 }, get: ['fuse', 1] }, { give: { scrap: 150 }, get: ['dive_tank', 1] }, { give: { scrap: 80 }, get: ['diving_fins', 1] }, { give: { scrap: 60 }, get: ['diving_mask', 1] },
+    { give: { scrap: 200 }, get: ['gears', 4] }, { give: { scrap: 500 }, get: ['rhib', 1] }, { give: { scrap: 400 }, get: ['balloon', 1] },
+  ] },
+};
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 class Particles {
@@ -112,7 +139,7 @@ export class Game {
     this.gfx = { hd: tq !== 'low', dense: tq === 'uhd', grass: this.s.grass || 0 };
     this.world = new World(scene, { seed: meta.seed, size: meta.size, density: meta.density, gfx: this.gfx });
     this.world.buildTerrain();
-    this.monuments = new Monuments(scene, this.world, pickMonuments(this.world, (data && data.pieces) || []));
+    this.monuments = new Monuments(scene, this.world, pickMonuments(this.world, (data && data.pieces) || [], (data && data.ents) || []));
     this.world.genResources((w) => this.monuments.addLoot(w));
     this.monuments.build(this);
     this.building = new Building(scene);
@@ -135,6 +162,7 @@ export class Game {
     this.onGround = false; this.crouch = false; this.inWater = false;
     this.eyeH = 1.62;
     this.hp = 100; this.food = 60; this.water = 60;
+    this.bleed = 0; this.buffs = {}; this.o2 = 100; this.comfort = 0; this.wounded = null; this.inSafe = false; this.underwater = false;
     this.time = { total: 0, day: 0.3 };
     this.craftQueue = [];
     this.buildType = 'foundation';
@@ -160,14 +188,26 @@ export class Game {
     this.power = new Power(this);
     this.sea = new CargoShip(this);
     this.rail = new Railway(this);
+    this.hack = new HackCrates(this);
+    this.tank = new Tank(this);
     if (data && data.nextCargo) this.sea.next = data.nextCargo;
     if (data && data.cargo) { try { this.sea.start(data.cargo); } catch (e) { console.warn('kargo yüklenemedi', e); this.sea.ship = null; } }
     if (data && data.nextHeli) this.attackHeli.next = data.nextHeli;
     if (data && data.nextRaid) this.raids.next = data.nextRaid;
     if (data && data.weather) { this.weather.set(data.weather); this.airdrops.next = data.nextDrop || this.airdrops.next; }
     for (const m of this.monuments.list) {
-      const x = m.x + m.recycler[0], z = m.z + m.recycler[1];
-      this.ents.add({ type: 'recycler', x, y: m.type !== 'camp' ? Math.max(m.y, this.world.heightAt(x, z)) : this.world.heightAt(x, z), z, rot: 0, mon: true });
+      const rc = m.recycler || [0, 0], x = m.x + rc[0], z = m.z + rc[1];
+      const my = (px, pz) => Math.max(m.y, this.world.heightAt(px, pz));
+      if (m.recycler) this.ents.add({ type: 'recycler', x, y: m.type !== 'camp' ? Math.max(m.y, this.world.heightAt(x, z)) : this.world.heightAt(x, z), z, rot: 0, mon: true });
+      if (m.vend) { const vx = m.x + m.vend[0], vz = m.z + m.vend[1]; this.ents.add({ type: 'vending', x: vx, y: my(vx, vz), z: vz, rot: Math.PI / 2, mon: true }); }
+      for (const [tx, tz, kind] of m.traders || []) this.ents.add({ type: 'trader', x: m.x + tx, y: my(m.x + tx, m.z + tz), z: m.z + tz, rot: 0, mon: true, kind });
+      if (m.fuseAt) {
+        const f = m.fuseAt, r = m.readerAt, d = m.doorAt;
+        m.fuse = this.ents.add({ type: 'fusebox', x: m.x + f[0], y: m.y, z: m.z + f[1], rot: Math.PI / 2, mon: true });
+        m.reader = this.ents.add({ type: 'cardreader', x: m.x + r[0], y: m.y, z: m.z + r[1], rot: 0, mon: true });
+        m.door = this.ents.add({ type: 'mondoor', x: m.x + d[0], y: m.y, z: m.z + d[1], rot: 0, mon: true });
+        m.door.fuse = m.fuse; m.door.reader = m.reader; m.reader.door = m.door; m.reader.fuse = m.fuse;
+      }
       if (m.type === 'station' || m.type === 'camp') {
         let vx = x - 2.4, vz = z;
         this.ents.add({ type: 'vending', x: vx, y: m.type !== 'camp' ? Math.max(m.y, this.world.heightAt(vx, vz)) : this.world.heightAt(vx, vz), z: vz, rot: Math.PI / 2, mon: true });
@@ -182,6 +222,7 @@ export class Game {
       }
     }
 
+    this.spawnWrecks();
     this.hud = new HUD(this, document.getElementById('hud'), this.s);
     this.syncMarkers();
     { const fb = document.getElementById('btn-full');
@@ -197,6 +238,34 @@ export class Game {
     this.world.updateVisibility(this.pos.x, this.pos.z, this.s.viewDist);
     if (!data) setTimeout(() => this.hud.notify('🏝️ Hayatta kal! Ağaçlara ve kayalara <b>Vur</b>. 🛠️ ile alet üret.', 'big'), 600);
   }
+
+  // Deniz dibindeki batıklar ve sandıklar (her yüklemede tohumdan aynı yere)
+  spawnWrecks() {
+    const W = this.world, rng = mulberry32(((this.meta.seed || 1) ^ 0x3c6ef3) >>> 0);
+    const n = W.size < 400 ? 2 : W.size < 600 ? 3 : 4, got = [];
+    const rig = this.monuments.list.find((m) => m.type === 'oilrig');
+    for (let k = 0; k < 4000 && got.length < n; k++) {
+      const x = (rng() - 0.5) * W.ext * 0.85, z = (rng() - 0.5) * W.ext * 0.85, fl = W.heightAt(x, z);
+      if (fl > -7 || fl < -22) continue;
+      if (rig && Math.hypot(rig.x - x, rig.z - z) < 45) continue;
+      if (got.some((q) => Math.hypot(q.x - x, q.z - z) < 70)) continue;
+      let land = false;
+      for (let a = 0; a < 8 && !land; a++) for (const r of [35, 60, 90]) if (W.heightAt(x + Math.cos(a * 0.785) * r, z + Math.sin(a * 0.785) * r) > 0.5) { land = true; break; }
+      if (!land) continue;
+      const rot = rng() * 6.28;
+      this.ents.add({ type: 'wreck', x, y: fl - 0.4, z, rot, mon: true });
+      for (let i = 0; i < 3; i++) {
+        const a = rot + i * 2.1 + 0.5, cx = x + Math.cos(a) * 5, cz = z + Math.sin(a) * 5, cy = W.heightAt(cx, cz);
+        if (cy > -2) continue;
+        fillUw(this.ents.add({ type: 'uwcrate', x: cx, y: cy, z: cz, rot: rng() * 6, mon: true }));
+      }
+      got.push({ x, z });
+    }
+    this.wrecks = got;
+  }
+
+  // Güvenli bölge (kasaba) içinde mi?
+  safeAt(x, z, pad = 0) { for (const m of this.monuments.list) if (m.safe && Math.hypot(m.x - x, m.z - z) < m.R - 3 + pad) return true; return false; }
 
   // ---------- Kurulum / kayıt ----------
   newPlayer() {
@@ -219,7 +288,7 @@ export class Game {
       time: this.time,
       player: {
         x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, pitch: this.pitch,
-        hp: this.hp, food: this.food, water: this.water, rads: this.rads || 0, flying: this.flying, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead, boat: this.boat ? this.boat.id : null,
+        hp: this.hp, food: this.food, water: this.water, rads: this.rads || 0, bleed: this.bleed || 0, buffs: this.buffs, o2: this.o2, flying: this.flying, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead, boat: this.boat ? this.boat.id : null,
       },
       res: this.world.serialize(),
       pieces: this.building.serialize(),
@@ -242,6 +311,7 @@ export class Game {
     this.active = p.active || 0;
     this.flying = this.creative && !!p.flying;
     this.rads = p.rads || 0;
+    this.bleed = p.bleed || 0; this.buffs = Object.assign({}, p.buffs || {}); this.o2 = p.o2 != null ? p.o2 : 100;
     this.learned = new Set((d.learned || []).filter((k) => ITEMS[k]));
     this.markers = (d.markers || []).slice(0, 8);
     this.world.load(d.res);
@@ -249,7 +319,7 @@ export class Game {
     this.ents.load(d.ents);
     this.craftQueue = (d.queue || []).filter((q) => ITEMS[q.id]);
     this.buildType = PIECES[d.buildType] ? d.buildType : 'foundation';
-    if (p.boat) { const b = this.ents.list.find((e) => e.id === p.boat && (e.type === 'boat' || e.type === 'minicopter')); if (b) { this.boat = b; this.boatV = 0; } }
+    if (p.boat) { const b = this.ents.list.find((e) => e.id === p.boat && RIDE.includes(e.type)); if (b) { this.boat = b; this.boatV = 0; } }
     if (p.dead || this.hp <= 0) { const sp = this.world.findBeachSpawn(); this.pos.set(sp.x, sp.y + 0.2, sp.z); this.hp = 60; }
     // Arazinin altına düşmeyi önle
     const gh = this.world.heightAt(this.pos.x, this.pos.z);
@@ -323,7 +393,11 @@ export class Game {
   // ---------- Yardımcılar ----------
   nearWorkbench(lv = 1) { return this.ents.list.some((e) => (WB_TIER[e.type] || 0) >= lv && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 4 && Math.abs(e.y - this.pos.y) < 3); }
 
-  armor() { let p = 0, w = 0, r = 0; for (const it of this.wear.s) if (it) { const W = ITEMS[it.id].wear; p += W.prot; w += W.warm; r += W.rad || 0.04; } return { prot: Math.min(0.7, p), warm: w, rad: Math.min(0.97, r) }; }
+  armor() {
+    let p = 0, w = 0, r = 0, bul = 0, exp = 0, mel = 0, swim = 1, mask = 0;
+    for (const it of this.wear.s) if (it) { const W = ITEMS[it.id].wear; p += W.prot; w += W.warm; r += W.rad || 0.04; bul += W.bul || 0; exp += W.exp || 0; mel += W.mel || 0; if (W.swim) swim = W.swim; if (W.mask) mask = 1; }
+    return { prot: Math.min(0.7, p), warm: w, rad: Math.min(0.97, r), bul, exp, mel, swim, mask };
+  }
   radAt(x, z) {
     let lv = 0;
     for (const m of this.monuments.list) {
@@ -350,6 +424,8 @@ export class Game {
       return g;
     });
   }
+
+  lootMul(list) { return this.buffs.scrap ? list.map(([id, n]) => [id, id === 'scrap' ? n * 2 : n]) : list; }
 
   inMonument(x, z) { return this.monuments.list.some((m) => Math.hypot(m.x - x, m.z - z) < m.R + 6); }
 
@@ -383,7 +459,8 @@ export class Game {
       else if (d.tool) { icon = d.i; label = 'Vur'; }
     }
     this.hud.setAttackIcon(icon, label);
-    this.hud.showPieceBtn(!!(d && (d.plan || d.gun)), d && d.gun ? (d.gun.scope ? '🎯' : '🔄') : '🧱', d && d.gun ? (d.gun.scope ? 'Dürbün' : 'Doldur') : 'Yapı');
+    const sc = d && d.gun && (d.gun.scope || (it.att && it.att.includes('scope')));
+    this.hud.showPieceBtn(!!(d && (d.plan || d.gun)), d && d.gun ? (sc ? '🎯' : '🔄') : '🧱', d && d.gun ? (sc ? 'Dürbün' : 'Doldur') : 'Yapı');
     this.reloading = false;
     this.updateAmmo();
     this.building.hideGhost();
@@ -409,12 +486,12 @@ export class Game {
     }
   }
 
-  give(id, n) {
+  give(id, n, proto = null) {
     n = Math.round(n);
     if (n <= 0) return;
-    const left = this.inv.add(id, n);
+    const left = this.inv.add(id, n, proto);
     if (left < n) this.hud.notify(`+${n - left} ${ITEMS[id].i} ${ITEMS[id].n}`);
-    if (left > 0) { this.spawnDrop({ id, n: left }); this.hud.notify('Envanter dolu! Eşya yere düştü.', 'warn'); }
+    if (left > 0) { this.spawnDrop(Object.assign({}, proto || {}, { id, n: left })); this.hud.notify('Envanter dolu! Eşya yere düştü.', 'warn'); }
     this.onInvChanged();
   }
 
@@ -438,7 +515,9 @@ export class Game {
     if (!it) return;
     const f = ITEMS[it.id].food;
     if (!f) return;
-    if (this.hp >= 100 && (it.id === 'bandage' || it.id === 'syringe')) { this.hud.notify('Sağlığın zaten dolu'); return; }
+    if (this.hp >= 100 && !this.bleed && (it.id === 'bandage' || it.id === 'syringe')) { this.hud.notify('Sağlığın zaten dolu'); return; }
+    if (ITEMS[it.id].med && this.bleed && !ITEMS[it.id].bp && it.id !== 'rad_pills') { this.bleed = 0; this.hud.notify('🩹 Kanama durdu'); }
+    if (ITEMS[it.id].buff) { const B = ITEMS[it.id].buff; this.buffs[B.k] = B.t; }
     if (ITEMS[it.id].bp) { this.useBlueprint(); it.n -= 1; if (it.n <= 0) inv.s[i] = null; this.onInvChanged(); return; }
     this.food = Math.min(100, this.food + f.f);
     this.water = Math.max(0, Math.min(100, this.water + f.w));
@@ -587,6 +666,27 @@ export class Game {
       } else if (h.kind === 'ent') {
         const e = h.ent;
         if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
+        else if (e.type === 'gate_high_wood' || e.type === 'gate_high_stone') c = { type: 'gate', e, label: e.open ? 'Kapat' : 'Aç', icon: '🚪', hint: ENT[e.type].n + (e.hp != null ? ` · ${Math.ceil(e.hp)} can` : '') };
+        else if (e.type === 'sign') c = { type: 'sign', e, label: 'Yaz', icon: '📜', hint: e.text ? `Tabela: “${e.text}”` : 'Boş tabela' };
+        else if (e.type === 'torch_holder') c = { type: 'toggle', e, label: e.on ? 'Söndür' : 'Yak', icon: '🔥', hint: 'Meşale Tutucu' };
+        else if (e.type === 'trader') c = { type: 'trade', e, label: 'Takas', icon: '🛒', hint: `${(TRADES[e.kind] || TRADES.tools).n} · takas yap` };
+        else if (e.type === 'mixing_table') c = { type: 'mix', e, label: 'Karıştır', icon: '🍵', hint: 'Karışım Masası · çay hazırla' };
+        else if (e.type === 'wreck') c = { type: 'info', label: null, hint: 'Batık Gemi Enkazı · etrafta sandıklar olabilir' };
+        else if (e.type === 'fusebox') c = e.on ? { type: 'info', label: null, hint: '⚡ Sigorta Kutusu · güç var' } : this.inv.count('fuse') > 0 ? { type: 'fuse', e, label: 'Sigorta Tak', icon: '⚡', hint: 'Sigorta Kutusu · kart okuyucuya güç ver' } : { type: 'info', label: null, hint: 'Sigorta Kutusu · 🔌 Sigorta gerekir' };
+        else if (e.type === 'cardreader') {
+          const dr = e.door;
+          if (dr && dr.open) c = { type: 'info', label: null, hint: `Kapı açık · ${Math.max(0, Math.ceil((dr.openUntil - this.time.total) / 60))} dk` };
+          else if (!e.fuse || !e.fuse.on) c = { type: 'info', label: null, hint: 'Kart Okuyucu · güç yok — önce sigorta kutusuna sigorta tak' };
+          else c = this.inv.count('keycard') > 0 ? { type: 'reader', e, label: 'Kartı Kullan', icon: '🪪', hint: 'Kart Okuyucu · güvenlik kapısını aç' } : { type: 'info', label: null, hint: 'Kart Okuyucu · 🪪 Erişim Kartı gerekir' };
+        }
+        else if (e.type === 'mondoor') c = { type: 'info', label: null, hint: e.open ? 'Güvenlik Kapısı · açık' : '🔒 Güvenlik Kapısı · sigorta + kart okuyucu ile açılır' };
+        else if (e.type === 'hackcrate') {
+          if (e.falling) c = { type: 'info', label: null, hint: 'Hack sandığı düşüyor…' };
+          else if (e.locked && !e.hackUntil) c = { type: 'hack', e, label: 'Hackle', icon: '🔐', hint: 'Kilitli Hack Sandığı · 2 dk sürer, bilim adamları gelir' };
+          else if (e.locked) c = { type: 'info', label: null, hint: `💻 Hackleniyor… ${Math.ceil(e.hackUntil - this.time.total)} sn` };
+          else c = { type: 'open', e, label: 'Aç', icon: '📦', hint: 'Hack Sandığı · açık' };
+        }
+        else if (RIDE.includes(e.type) && e.type !== 'boat' && e.type !== 'minicopter') c = { type: 'board', e, label: 'Bin', icon: { rhib: '🛶', submarine: '🛶', scrap_heli: '🚁', balloon: '☁️' }[e.type], hint: `${ENT[e.type].n} · yakıt ${e.inv.count('lowgrade')} · yakıt/depo için eğilip etkileşim` };
         else if (e.type === 'sleepbag' || e.type === 'bed') c = { type: 'info', label: null, hint: `${ENT[e.type].n} (doğma noktası)` };
         else if (e.type === 'vending') c = { type: 'shop', e, label: 'Alışveriş', icon: '🛒', hint: 'Satıcı Makinesi · hurdayla alışveriş' };
         else if (e.type === 'research_table') c = { type: 'research', e, label: 'Araştır', icon: '🔬', hint: this.research ? 'Araştırma Masası · eşya + hurda ver, tarifini öğren' : 'Araştırma Masası (bu dünyada araştırma kapalı)' };
@@ -606,9 +706,9 @@ export class Game {
         else if (e.type === 'lockedcrate' && e.locked) c = this.inv.count('keycard') > 0 && !(e.refill > this.time.total) ? { type: 'card', e, label: 'Kartı Kullan', icon: '🪪', hint: 'Kilitli Askerî Sandık' } : { type: 'info', label: null, hint: '🔒 Kilitli Askerî Sandık · Erişim Kartı gerekir' + (e.refill ? ` · ${Math.ceil((e.refill - this.time.total) / 60)} dk sonra dolar` : '') };
         else if (e.type === 'planter') {
           const hd = this.held(), sd = hd && ITEMS[hd.id].seed;
-          if (e.crop && hd && hd.id === 'horse_dung') c = { type: 'fert', e, label: 'Gübrele', icon: '💩', hint: 'Saksıyı gübrele' };
+          if (e.crop && hd && (hd.id === 'horse_dung' || hd.id === 'fertilizer')) c = { type: 'fert', e, label: 'Gübrele', icon: '💩', hint: 'Saksıyı gübrele' };
           else if (!e.crop) c = sd ? { type: 'plant', e, label: 'Ek', icon: '🌱', hint: `Saksı · ${ITEMS[hd.id].n} ek` } : { type: 'info', label: null, hint: 'Boş saksı · elinde tohum tutarak ek' };
-          else { const k = (e.grow || 0) / ITEMS[e.crop].seed.t; c = k >= 1 ? { type: 'harvest', e, label: 'Hasat', icon: '🧺', hint: ITEMS[e.crop].n.replace(' Tohumu', '') + ' · olgun!' } : { type: 'info', label: null, hint: `${ITEMS[e.crop].n.replace(' Tohumu', '')} · büyüyor %${Math.floor(k * 100)}` }; }
+          else { const k = (e.grow || 0) / ITEMS[e.crop].seed.t, st = e.q ? ' ' + '★'.repeat(e.q) : ''; c = k >= 1 ? { type: 'harvest', e, label: 'Hasat', icon: '🧺', hint: ITEMS[e.crop].n.replace(' Tohumu', '') + st + ' · olgun!' } : { type: 'info', label: null, hint: `${ITEMS[e.crop].n.replace(' Tohumu', '')}${st} · büyüyor %${Math.floor(k * 100)}${e.fert > 0 ? ' · gübreli' : ''}` }; }
         }
         else if (e.type === 'airdrop' && e.falling) c = { type: 'info', label: null, hint: 'Yardım Kargosu düşüyor…' };
         else c = { type: 'open', e, label: 'Aç', icon: { large_furnace: '🔥', bbq: '🔥', lantern: '🔥', autoturret: '🔫', cupboard: '🗄️', watercatch: '🛢️', airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
@@ -644,6 +744,10 @@ export class Game {
       workcart: `Maden Treni · ileri/geri · hız ${Math.abs(Math.round((this.boat.v || 0) * 3.6))} km/s`,
       horse: `At · Koş: dörtnala · Zıpla: atla`,
       car: `Araba · yakıt ${this.boat.inv ? this.boat.inv.count('lowgrade') : 0} · hız ${Math.abs(Math.round((this.boat.v || 0) * 3.6))} km/s`,
+      rhib: `Motorlu Bot · yakıt ${this.boat.inv.count('lowgrade')} · hız ${Math.abs(Math.round((this.boatV || 0) * 3.6))} km/s`,
+      submarine: `Denizaltı · yakıt ${this.boat.inv.count('lowgrade')} · derinlik ${Math.max(0, Math.round(-this.boat.y))} m · Zıpla: çık, Eğil: dal`,
+      scrap_heli: `Nakliye Helikopteri · yakıt ${this.boat.inv.count('lowgrade')} · Zıpla: yüksel, Eğil: alçal`,
+      balloon: `Balon · yakıt ${this.boat.inv.count('lowgrade')} · yükseklik ${Math.round(this.boat.y)} m · Zıpla: brülör, Eğil: havayı boşalt`,
     }[this.boat.type] || 'Kayık · ileri/geri kürek, sağ/sol dön' };
     if (!this.boat && (!c || !c.label) && this.pos.y < 0.05 && this.world.heightAt(this.pos.x, this.pos.z) < 0.05) {
       c = Object.assign(c || {}, { type: 'water', label: 'Su İç', icon: '💧' });
@@ -676,7 +780,7 @@ export class Game {
       const r = c.r;
       if (!r.cont) {
         r.cont = { type: 'crate', inv: new Inventory(8), x: r.x, y: r.y, z: r.z, ephemeral: true, res: r };
-        for (const [id, n] of rollLoot(r.elite || Math.random() < 0.08 ? 'elite' : 'crate')) r.cont.inv.add(id, n);
+        for (const [id, n] of this.lootMul(rollLoot(r.elite || Math.random() < 0.08 ? 'elite' : 'crate'))) r.cont.inv.add(id, n);
       }
       this.controls.exitLock();
       this.hud.open('cont', r.cont);
@@ -688,11 +792,39 @@ export class Game {
     } else if (c.type === 'board') {
       if (this.crouch) { this.controls.exitLock(); this.hud.open('cont', c.e); sfx('ui'); this.ctxT = 0; return; }
       this.boat = c.e; this.boatV = 0; this.vel.set(0, 0, 0); this.crouch = false; this.hud.setCrouch(false); this.flying = false;
-      if (c.e.type === 'minicopter') { c.e.vx = c.e.vy = c.e.vz = 0; this.yaw = c.e.rot || 0; }
+      if (HELI[c.e.type] || c.e.type === 'balloon' || c.e.type === 'submarine') { c.e.vx = c.e.vy = c.e.vz = 0; this.yaw = c.e.rot || 0; }
+      if (VEH_NAMES[c.e.type]) { sfx('door'); this.hud.notify(`${VEH_NAMES[c.e.type]} · ${c.e.inv.count('lowgrade') > 0 || this.creative ? 'bindin.' : 'yakıt yok! İnip eğil + Etkileşim ile Düşük Kalite Yakıt koy.'}`); this.ctxT = 0; return; }
       if (c.e.type === 'workcart' || c.e.type === 'car' || c.e.type === 'horse') { c.e.v = c.e.v || 0; this.yaw = c.e.rot || 0; this.hud.notify({ workcart: '🚂 Trene bindin. İleri/geri sür, Koş: hızlan.', car: c.e.inv.count('lowgrade') > 0 || this.creative ? '🚗 Arabaya bindin. Koş: hızlan.' : '🚗 Yakıt yok! İnip eğil + Etkileşim ile Düşük Kalite Yakıt koy.', horse: '🐴 Ata bindin. Koş: dörtnala, Zıpla: engelden atla.' }[c.e.type]); sfx('door'); this.boat = c.e; this.boatV = 0; this.vel.set(0, 0, 0); this.crouch = false; this.hud.setCrouch(false); this.flying = false; this.ctxT = 0; return; }
       sfx('door'); this.hud.notify(c.e.type === 'minicopter' ? (c.e.inv.count('lowgrade') > 0 ? '🚁 Helikoptere bindin. Zıpla: yüksel, Eğil: alçal, Koş: hızlan.' : '🚁 Yakıt yok! İnip eğil + Etkileşim ile Düşük Kalite Yakıt koy.') : '🛶 Kayığa bindin. İnmek için Etkileşim.');
     } else if (c.type === 'unboard') {
       this.leaveBoat();
+    } else if (c.type === 'gate') {
+      c.e.open = !c.e.open; sfx('door');
+    } else if (c.type === 'toggle') {
+      c.e.on = !c.e.on; sfx(c.e.on ? 'build' : 'ui');
+    } else if (c.type === 'sign') {
+      this.controls.exitLock();
+      this.hud.signEdit(c.e.text || '', (txt) => { setSignText(c.e, txt); sfx('build'); });
+    } else if (c.type === 'trade') {
+      this.controls.exitLock();
+      this.hud.trade(TRADES[c.e.kind] || TRADES.tools);
+    } else if (c.type === 'mix') {
+      this.controls.exitLock();
+      this.hud.mixMenu(TEAS);
+    } else if (c.type === 'fuse') {
+      if (!this.inv.remove('fuse', 1)) return;
+      c.e.on = true; if (c.e.led) c.e.led.material = this.ents.mats.greenGlow;
+      sfx('build'); this.hud.notify('⚡ Sigorta takıldı — kart okuyucuda güç var!');
+      this.onInvChanged();
+    } else if (c.type === 'reader') {
+      const dr = c.e.door;
+      if (!dr || !this.inv.remove('keycard', 1)) return;
+      dr.open = true; dr.openUntil = this.time.total + 600;
+      if (c.e.led) c.e.led.material = this.ents.mats.greenGlow;
+      sfx('door'); this.hud.notify('🪪 Kart kabul edildi — güvenlik kapısı 10 dakika açık!', 'big');
+      this.onInvChanged();
+    } else if (c.type === 'hack') {
+      this.hack.hack(c.e);
     } else if (c.type === 'saddle') {
       const a = c.a;
       if (a.dead || !this.inv.remove('saddle', 1)) return;
@@ -708,8 +840,9 @@ export class Game {
       this.controls.exitLock();
       this.hud.researchMenu();
     } else if (c.type === 'fert') {
-      if (!this.inv.remove('horse_dung', 1)) return;
-      c.e.fert = (c.e.fert || 0) + 300; sfx('pick'); this.hud.notify('💩 Gübre verildi · 5 dk boyunca 2 kat hızlı büyüme');
+      const hd = this.held(), fz = hd && hd.id === 'fertilizer';
+      if (!this.inv.remove(fz ? 'fertilizer' : 'horse_dung', 1)) return;
+      c.e.fert = (c.e.fert || 0) + (fz ? 600 : 300); sfx('pick'); this.hud.notify(`💩 Gübre verildi · ${fz ? 10 : 5} dk boyunca 2 kat hızlı büyüme, daha kaliteli tohum`);
       this.onInvChanged();
     } else if (c.type === 'shop') {
       this.controls.exitLock();
@@ -727,15 +860,19 @@ export class Game {
     } else if (c.type === 'plant') {
       const hd = this.held();
       if (!hd || !ITEMS[hd.id].seed) return;
-      c.e.crop = hd.id; c.e.grow = 0;
+      c.e.crop = hd.id; c.e.grow = 0; c.e.q = hd.q || 0; c.e.fu = 0;
       hd.n -= 1; if (hd.n <= 0) this.inv.s[this.active] = null;
       sfx('pick'); this.hud.notify(`🌱 ${ITEMS[c.e.crop].n} ekildi`);
       this.onInvChanged();
     } else if (c.type === 'harvest') {
-      const S = ITEMS[c.e.crop].seed;
-      this.give(S.give, S.n);
-      this.give(c.e.crop, 1 + (Math.random() < 0.5 ? 1 : 0));
-      c.e.crop = null; c.e.grow = 0;
+      const S = ITEMS[c.e.crop].seed, q = c.e.q || 0;
+      this.give(S.give, Math.round(S.n * (1 + q * 0.2)));
+      // genler: gübre ve aynı ürünü yetiştiren komşu saksı tohum kalitesini artırır
+      const nb = this.ents.list.some((o) => o !== c.e && o.type === 'planter' && o.crop === c.e.crop && Math.hypot(o.x - c.e.x, o.z - c.e.z) < 3.5);
+      const nq = Math.min(5, q + (c.e.fu ? 1 : 0) + (nb && Math.random() < 0.4 ? 1 : 0));
+      this.give(c.e.crop, 1 + (Math.random() < 0.5 ? 1 : 0), nq ? { q: nq } : null);
+      if (nq > q) this.hud.notify(`🌱 Daha kaliteli tohum elde ettin: ${'★'.repeat(nq)}`);
+      c.e.crop = null; c.e.grow = 0; c.e.q = 0; c.e.fu = 0;
       sfx('pick');
     } else if (c.type === 'lock') {
       this.controls.exitLock();
@@ -778,7 +915,7 @@ export class Game {
       if (r.kind === 'tree') {
         const take = Math.min(tool.gather.tree, r.amt);
         r.amt -= take;
-        this.give('wood', take);
+        this.give('wood', take * (this.buffs.wood ? 1.5 : 1));
         sfx('wood');
         this.particles.burst(h.point, '#7a5634', 7);
         if (r.amt <= 0) { this.world.deplete(r, this.time.total, Math.atan2(r.x - this.pos.x, r.z - this.pos.z)); this.hud.notify('🌲 Ağaç devrildi!'); }
@@ -787,10 +924,11 @@ export class Game {
         const take = Math.min(tool.gather.ore, r.amt);
         r.amt -= take;
         const T = RT[r.type];
-        if (T.ore === 'stone') this.give('stone', take);
+        const om = this.buffs.ore ? 1.5 : 1;
+        if (T.ore === 'stone') this.give('stone', take * om);
         else {
-          this.give(T.ore === 'metal' ? 'metal_ore' : 'sulfur_ore', Math.max(1, Math.round(take * 0.55)));
-          this.give('stone', Math.round(take * 0.45));
+          this.give(T.ore === 'metal' ? 'metal_ore' : 'sulfur_ore', Math.max(1, Math.round(take * 0.55 * om)));
+          this.give('stone', Math.round(take * 0.45 * om));
         }
         sfx('stone');
         this.particles.burst(h.point, T.ore === 'stone' ? '#8a8580' : T.ore === 'metal' ? '#8c5734' : '#d1b53a', 8);
@@ -809,7 +947,7 @@ export class Game {
           sfx('break');
           this.particles.burst(new THREE.Vector3(r.x, r.y + 0.5, r.z), '#2f5a7a', 18);
           const e = this.ents.add({ type: 'bag', x: r.x, y: r.y, z: r.z, rot: 0, expire: this.time.total + 600 });
-          for (const [id, n] of rollLoot('barrel')) e.inv.add(id, n);
+          for (const [id, n] of this.lootMul(rollLoot('barrel'))) e.inv.add(id, n);
           this.hud.notify('🛢️ Varil kırıldı! Ganimet çantasını aç.');
         }
       } else if (r.kind === 'crate') {
@@ -856,25 +994,25 @@ export class Game {
       return;
     }
     this.building.hideGhost();
-    const h = this.aim(type === 'boat' ? 9 : 4.5, { noRes: true });
-    if (type === 'boat' || type === 'fish_trap') {
+    const h = this.aim(WET[type] && type !== 'fish_trap' ? 9 : 4.5, { noRes: true });
+    if (WET[type]) {
       const trap = type === 'fish_trap';
       let pt = null;
       const d = this.lookDir, o = this.camera.position;
       if (d.y < -0.05) { const t = -o.y / d.y; if (t > 0 && t < 9) pt = o.clone().addScaledVector(d, t); }
       if (!pt) { this.dGhost.visible = false; this.placement = null; this.hud.setHint('Suya nişan al'); return; }
       const reason = this.world.heightAt(pt.x, pt.z) > (trap ? -0.25 : -0.6) ? 'Burası çok sığ' : '';
-      if (trap) this.dGhost.scale.set(0.6, 0.5, 0.6); else this.dGhost.scale.set(1.3, 0.5, 3.6);
+      if (trap) this.dGhost.scale.set(0.6, 0.5, 0.6); else if (type === 'boat') this.dGhost.scale.set(1.3, 0.5, 3.6); else if (type === 'rhib') this.dGhost.scale.set(2.3, 0.8, 5.6); else this.dGhost.scale.set(2.2, 2, 5.2);
       this.dGhost.position.set(pt.x, 0.1, pt.z); this.dGhost.rotation.set(0, this.yaw, 0);
       this.dGhost.material = reason ? this.ghostMat.bad : this.ghostMat.ok; this.dGhost.visible = true;
       this.placement = { kind: 'ent', type, x: pt.x, y: 0, z: pt.z, rot: this.yaw, ok: !reason, reason };
-      this.hud.setHint(reason || (trap ? 'Balık Kapanı' : 'Kayık'));
+      this.hud.setHint(reason || ITEMS[it.id].n);
       return;
     }
     if (!h || (h.kind !== 'terrain' && h.kind !== 'piece')) { this.dGhost.visible = false; this.placement = null; this.hud.setHint('Yere nişan al'); return; }
     const pt = h.point;
-    const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8], workbench2: [1.8, 1.0, 0.9], workbench3: [1.8, 1.0, 0.9], planter: [1.6, 0.45, 1.0], watercatch: [1.2, 1.4, 1.2], cupboard: [0.9, 1.6, 0.5], beartrap: [0.8, 0.12, 0.8], landmine: [0.6, 0.12, 0.6], barricade: [2.0, 1.1, 0.6], wall_high_wood: [4, 5.5, 0.5], wall_high_stone: [4, 5.5, 0.6], ladder: [0.6, 4.5, 0.15], autoturret: [0.8, 1.0, 0.8], minicopter: [2.0, 1.9, 3.2], large_furnace: [2.2, 3.0, 2.2], bbq: [1.0, 0.9, 0.55], lantern: [0.3, 0.4, 0.3], bed: [1.1, 0.6, 2.1], table: [1.5, 0.85, 0.9], chair: [0.5, 1.0, 0.5], rug: [2.0, 0.05, 1.4], locker: [1.0, 1.95, 0.55], fridge: [0.8, 1.8, 0.7], shotgun_trap: [0.4, 0.8, 0.5], sam_site: [1.9, 1.6, 1.9], solar_panel: [1.6, 1.0, 1.0], wind_turbine: [0.5, 6.2, 0.5], generator: [1.2, 1.0, 0.8], battery: [0.8, 1.0, 0.6], battery_small: [0.5, 0.6, 0.4], elamp: [0.45, 1.9, 0.45], searchlight: [0.45, 1.4, 0.45], heater: [0.7, 0.7, 0.4], electric_furnace: [0.9, 1.1, 0.8], water_purifier: [0.9, 1.2, 0.8], elec_switch: [0.3, 0.4, 0.2], refinery: [1.6, 2.4, 1.3], flame_turret: [0.5, 1.0, 0.5], research_table: [1.6, 1.2, 0.9], car: [2.0, 1.5, 4.0] }[type] || [0.8, 0.15, 1.9];
-    const snapRot = type === 'wall_high_wood' || type === 'wall_high_stone' || type === 'barricade';
+    const size = { campfire: [1.1, 0.4, 1.1], box: [1, 0.6, 0.6], box_large: [1.5, 0.8, 0.8], furnace: [1.2, 1.5, 1.2], workbench: [1.6, 0.9, 0.8], workbench2: [1.8, 1.0, 0.9], workbench3: [1.8, 1.0, 0.9], planter: [1.6, 0.45, 1.0], watercatch: [1.2, 1.4, 1.2], cupboard: [0.9, 1.6, 0.5], beartrap: [0.8, 0.12, 0.8], landmine: [0.6, 0.12, 0.6], barricade: [2.0, 1.1, 0.6], wall_high_wood: [4, 5.5, 0.5], wall_high_stone: [4, 5.5, 0.6], ladder: [0.6, 4.5, 0.15], autoturret: [0.8, 1.0, 0.8], minicopter: [2.0, 1.9, 3.2], large_furnace: [2.2, 3.0, 2.2], bbq: [1.0, 0.9, 0.55], lantern: [0.3, 0.4, 0.3], bed: [1.1, 0.6, 2.1], table: [1.5, 0.85, 0.9], chair: [0.5, 1.0, 0.5], rug: [2.0, 0.05, 1.4], locker: [1.0, 1.95, 0.55], fridge: [0.8, 1.8, 0.7], shotgun_trap: [0.4, 0.8, 0.5], sam_site: [1.9, 1.6, 1.9], solar_panel: [1.6, 1.0, 1.0], wind_turbine: [0.5, 6.2, 0.5], generator: [1.2, 1.0, 0.8], battery: [0.8, 1.0, 0.6], battery_small: [0.5, 0.6, 0.4], elamp: [0.45, 1.9, 0.45], searchlight: [0.45, 1.4, 0.45], heater: [0.7, 0.7, 0.4], electric_furnace: [0.9, 1.1, 0.8], water_purifier: [0.9, 1.2, 0.8], elec_switch: [0.3, 0.4, 0.2], refinery: [1.6, 2.4, 1.3], flame_turret: [0.5, 1.0, 0.5], research_table: [1.6, 1.2, 0.9], car: [2.0, 1.5, 4.0], gate_high_wood: [4, 5.8, 0.5], gate_high_stone: [4, 5.8, 0.7], stash: [0.6, 0.15, 0.42], sign: [1.3, 1.95, 0.2], shelf: [1.6, 2.0, 0.5], torch_holder: [0.3, 1.6, 0.3], quarry: [2.4, 3.0, 2.4], pumpjack: [2.6, 3.0, 1.2], scrap_heli: [2.6, 3.5, 6.5], balloon: [1.6, 2.2, 1.6], composter: [1.0, 1.0, 1.0], mixing_table: [1.5, 1.1, 0.8] }[type] || [0.8, 0.15, 1.9];
+    const snapRot = type === 'wall_high_wood' || type === 'wall_high_stone' || type === 'barricade' || type === 'gate_high_wood' || type === 'gate_high_stone';
     let reason = '';
     if (h.n.y < (snapRot ? 0.55 : 0.75)) reason = 'Zemin çok eğimli';
     else if (pt.y < -0.2) reason = 'Su içine konamaz';
@@ -1030,7 +1168,7 @@ export class Game {
         }
         if (!tick) continue;
         let hit = false;
-        if (!this.dead && !this.flying && Math.hypot(P.x - e.x, P.z - e.z) < 0.5 && Math.abs(P.y - e.y) < 0.5) { this.damage(45, true, true); hit = true; this.hud.notify('🪤 Ayı kapanına bastın!', 'warn'); }
+        if (!this.dead && !this.flying && Math.hypot(P.x - e.x, P.z - e.z) < 0.5 && Math.abs(P.y - e.y) < 0.5) { this.damage(45, true, true, 'melee'); hit = true; this.hud.notify('🪤 Ayı kapanına bastın!', 'warn'); }
         for (const a of this.animals.list) if (!a.dead && Math.hypot(a.x - e.x, a.z - e.z) < 0.55 + a.D.r * 0.5) { this.animals.damage(a, 110, this); a.stunT = 3; hit = true; }
         if (hit) { e.sprung = 20; sfx('thud', 0.8); sfx('hurt'); }
       } else if (t === 'landmine') {
@@ -1143,12 +1281,13 @@ export class Game {
     this.world.deplete(r, this.time.total);
     this.particles.burst(new THREE.Vector3(r.x, r.y + 0.5, r.z), '#2f5a7a', 18);
     const e = this.ents.add({ type: 'bag', x: r.x, y: r.y, z: r.z, rot: 0, expire: this.time.total + 600 });
-    for (const [id, n] of rollLoot('barrel')) e.inv.add(id, n);
+    for (const [id, n] of this.lootMul(rollLoot('barrel'))) e.inv.add(id, n);
   }
 
   toggleFire(e) {
     if (e.type === 'generator') { if (!e.on && e.inv.count('lowgrade') <= 0 && !this.creative) { this.hud.notify('Jeneratör için içine Düşük Kalite Yakıt koy', 'warn'); return; } e.on = !e.on; this.power.t = 1; sfx(e.on ? 'build' : 'ui'); return; }
     if (e.type === 'electric_furnace' || e.type === 'water_purifier') { e.on = !e.on; this.power.t = 1; sfx('ui'); if (e.on && !e.powered) this.hud.notify('⚡ Elektrik gelince çalışacak (güneş paneli, türbin veya jeneratör koy)', 'warn'); return; }
+    if (e.type === 'quarry' || e.type === 'pumpjack') { if (!e.on && e.inv.count('lowgrade') <= 0 && !this.creative) { this.hud.notify('Çalıştırmak için içine Düşük Kalite Yakıt koy', 'warn'); return; } e.on = !e.on; e.t = 0; sfx(e.on ? 'build' : 'ui'); return; }
     if (e.type === 'lantern') { if (!e.on && e.inv.count('lowgrade') <= 0) { this.hud.notify('Fener için içine Düşük Kalite Yakıt koy', 'warn'); return; } e.on = !e.on; sfx('ui'); return; }
     if (!e.on && e.inv.count('wood') <= 0) { this.hud.notify('Yakmak için içine odun koy', 'warn'); return; }
     e.on = !e.on;
@@ -1156,15 +1295,96 @@ export class Game {
   }
 
   // ---------- Hayatta kalma ----------
-  damage(x, flash = true, armored = false) {
+  // kind: 'bullet' | 'melee' | 'bite' | 'explosion' | '' (açlık, soğuk, düşme, boğulma…)
+  damage(x, flash = true, armored = false, kind = '') {
     if (this.dead || this.creative) return;
-    if (armored) x *= 1 - this.armor().prot;
+    if (kind && this.inSafe) return;
+    if (this.wounded) { if (!kind) return; this.giveUp(); return; }
+    if (kind && this.boat && this.boat.type === 'horse' && this.boat.inv && this.boat.inv.count('horse_armor') > 0) x *= 0.7;
+    if (armored) {
+      const A = this.armor();
+      const ex = kind === 'bullet' ? A.bul : kind === 'explosion' ? A.exp : kind === 'melee' || kind === 'bite' ? A.mel : 0;
+      x *= 1 - Math.min(0.85, A.prot + ex);
+    }
     this.hp -= x;
+    if ((kind === 'bullet' || kind === 'melee' || kind === 'bite') && x > 2 && Math.random() < (kind === 'bite' ? 0.9 : 0.45)) {
+      if (!this.bleed) this.hud.notify('🩸 Kanıyorsun! Bandaj, şırınga ya da ilk yardım kullan.', 'warn');
+      this.bleed = Math.min(14, (this.bleed || 0) + x * 0.35);
+    }
     if (flash) { this.hud.flashDamage(); sfx('hurt'); }
-    if (this.hp <= 0) this.die();
+    if (this.hp <= 0) { if (kind && !this.boat) this.goWounded(); else this.die(); }
+  }
+
+  // Yaralı düşme: kalkmayı dene ya da öl
+  goWounded() {
+    this.hp = 5; this.bleed = 0;
+    this.wounded = { t: 25, cd: 0 };
+    this.crouch = true; this.hud.setCrouch(true);
+    this.reloading = false; this.drawing = false; this.scoped = false;
+    this.controls.exitLock();
+    if (this.hud.isOpen()) this.hud.close();
+    this.hud.wounded(this);
+    sfx('hurt');
+  }
+
+  tryGetUp() {
+    const w = this.wounded; if (!w || w.cd > 0) return;
+    const med = ['syringe', 'medkit'].find((k) => this.inv.count(k) > 0);
+    if (med || Math.random() < 0.35) {
+      if (med) this.inv.remove(med, 1);
+      this.wounded = null; this.hp = med ? 30 : 10;
+      this.crouch = false; this.hud.setCrouch(false);
+      this.hud.hidePopup();
+      this.hud.notify(med ? `${ITEMS[med].i} ${ITEMS[med].n} ile ayağa kalktın` : '💪 Ayağa kalkmayı başardın!');
+      this.onInvChanged();
+    } else { w.cd = 4; sfx('hurt'); this.hud.notify('Kalkamadın… biraz bekle ve yeniden dene', 'warn'); this.hud.woundTick(this); }
+  }
+
+  giveUp() { this.wounded = null; if (this.hud.popupOpen()) this.hud.hidePopup(); this.hp = 0; this.die(); }
+
+  // Kanama, çay etkileri, konfor, nefes ve yaralı süresi
+  updateStatus(dt) {
+    for (const k in this.buffs) { this.buffs[k] -= dt; if (this.buffs[k] <= 0) { delete this.buffs[k]; this.hud.notify('🍵 Çay etkisi geçti'); } }
+    if (this.wounded) {
+      const w = this.wounded; w.t -= dt; w.cd -= dt;
+      if (!this.hud.popupOpen()) this.hud.wounded(this); else this.hud.woundTick(this);
+      if (w.t <= 0) { this.hud.notify('💀 Kan kaybından öldün', 'warn'); this.giveUp(); }
+      return;
+    }
+    if (this.bleed > 0) {
+      const d = Math.min(this.bleed, dt * 0.9);
+      this.bleed = Math.max(0, this.bleed - d * 0.6 - dt * 0.03);
+      this.damage(d, false);
+      if (this.dead) return;
+    }
+    this.comfT = (this.comfT || 0) - dt;
+    if (this.comfT <= 0) {
+      this.comfT = 0.5;
+      let c = 0;
+      for (const e of this.ents.list) {
+        if (Math.abs(e.x - this.pos.x) > 5 || Math.abs(e.z - this.pos.z) > 5 || Math.abs(e.y - this.pos.y) > 3) continue;
+        const v = e.type === 'campfire' ? (e.on ? 0.3 : 0) : e.type === 'heater' ? (e.powered ? 0.2 : 0) : e.type === 'torch_holder' ? (e.on ? COMFORT.torch_holder : 0) : COMFORT[e.type] || 0;
+        c += v;
+      }
+      this.comfort = Math.min(1, c);
+    }
+    if (this.food > 20 && this.water > 20 && this.hp < 100 && !this.bleed) this.hp = Math.min(100, this.hp + dt * (this.comfort * 0.5 + (this.buffs.heal ? 0.6 : 0)));
+    if (this.underwater && !this.boat) {
+      const tank = this.inv.s.find((x) => x && x.id === 'dive_tank' && x.o2 > 0);
+      if (tank) {
+        tank.o2 -= dt; this.o2 = Math.min(100, this.o2 + dt * 20);
+        if (tank.o2 <= 0) { this.inv.s[this.inv.s.indexOf(tank)] = null; this.hud.notify('🫧 Oksijen tüpü bitti!', 'warn'); this.onInvChanged(); }
+      } else {
+        this.o2 = Math.max(0, this.o2 - dt * 100 / 35);
+        if (this.o2 <= 0) this.damage(dt * 9, false);
+        else if (this.o2 < 30 && !this._o2Note) { this._o2Note = 1; this.hud.notify('🫧 Nefesin tükeniyor! Yüzeye çık!', 'warn'); }
+      }
+    } else { this.o2 = Math.min(100, this.o2 + dt * 35); if (this.o2 > 60) this._o2Note = 0; }
   }
 
   die() {
+    this.wounded = null; this.bleed = 0; this.buffs = {}; this.o2 = 100;
+    if (this.hud.popupOpen()) this.hud.hidePopup();
     this.boat = null;
     this.hp = 0;
     this.dead = true;
@@ -1219,17 +1439,19 @@ export class Game {
       this.wearTool(); this.updateAmmo();
       return;
     }
+    const att = it.att || [], sil = att.includes('silencer'), las = att.includes('laser');
     for (let k = 0; k < (G.pellets || 1); k++) {
-      const s = G.spread * (this.vel.lengthSq() > 2 ? 1.6 : 1);
+      const s = G.spread * (this.vel.lengthSq() > 2 ? 1.6 : 1) * (las ? 0.5 : 1);
       const dir = this.lookDir.clone().add(new THREE.Vector3((Math.random() - 0.5) * s, (Math.random() - 0.5) * s, (Math.random() - 0.5) * s)).normalize();
-      this.arrows.fire(o, dir.multiplyScalar(G.speed), { dmg: G.dmg });
+      this.arrows.fire(o, dir.multiplyScalar(G.speed), { dmg: G.dmg * (sil ? 0.9 : 1) });
     }
-    this.pitch = Math.min(1.5, this.pitch + G.recoil);
-    this.yaw += (Math.random() - 0.5) * G.recoil * 0.5;
-    this.flashT = 0.06;
+    const rc = G.recoil * (las ? 0.8 : 1);
+    this.pitch = Math.min(1.5, this.pitch + rc);
+    this.yaw += (Math.random() - 0.5) * rc * 0.5;
+    if (!sil) this.flashT = 0.06;
     this.vm.kick();
-    sfx(G.pellets ? 'shotgun' : 'gun');
-    this.noise = 60;
+    sfx(G.pellets ? 'shotgun' : 'gun', sil ? 0.22 : 1);
+    this.noise = sil ? 15 : 60;
     this.wearTool();
     this.updateAmmo();
   }
@@ -1261,13 +1483,23 @@ export class Game {
 
   leaveBoat() {
     const b = this.boat; if (!b) return;
-    if (b.type === 'minicopter') {
+    if (b.type === 'submarine') {
+      this.boat = null;
+      const s = Math.sin(b.rot || 0), co = Math.cos(b.rot || 0);
+      if (b.y > -0.6) {
+        for (const r of [2.4, 4, 6]) for (let a = 0; a < 8; a++) { const x = b.x + Math.cos(a * 0.785) * r, z = b.z + Math.sin(a * 0.785) * r, h = this.world.heightAt(x, z); if (h > 0.05) { this.pos.set(x, h + 0.2, z); this.vel.set(0, 0, 0); sfx('door'); return; } }
+      }
+      this.pos.set(b.x + co * 1.8, Math.min(SWIM_Y, b.y), b.z - s * 1.8);
+      this.vel.set(0, 0, 0); sfx('door');
+      return;
+    }
+    if (HELI[b.type] || b.type === 'balloon') {
       const gh = Math.max(this.world.heightAt(b.x, b.z), 0);
       if (b.y - gh > 2.5 && !this.creative) { this.hud.notify('⚠️ Havadayken inersen düşersin!', 'warn'); }
       this.boat = null;
       if (b.rotor) b.rotor.userData.mat.opacity = 1;
-      const s = Math.sin(b.rot || 0), co = Math.cos(b.rot || 0);
-      this.pos.set(b.x + co * 1.6, b.y + 0.3, b.z - s * 1.6);
+      const s = Math.sin(b.rot || 0), co = Math.cos(b.rot || 0), off = b.type === 'scrap_heli' ? 2.0 : b.type === 'balloon' ? 1.3 : 1.6;
+      this.pos.set(b.x + co * off, b.y + 0.3, b.z - s * off);
       this.vel.set(0, 0, 0); sfx('door');
       return;
     }
@@ -1295,25 +1527,85 @@ export class Game {
     sfx('door');
   }
 
-  heliPhysics(dt, mv) {
+  // Sıcak hava balonu: brülör (Zıpla) yükseltir, Eğil havayı boşaltır, rüzgârla sürüklenir
+  balloonPhysics(dt, mv) {
     const b = this.boat, c = this.controls;
     const fuel = b.inv.count('lowgrade') > 0 || this.creative;
+    const burn = c.held.jump && fuel, vent = c.held.crouch;
+    b.burning = burn;
+    if (burn && !this.creative) { b.fuelT = (b.fuelT || 0) + dt; if (b.fuelT > 4) { b.fuelT = 0; b.inv.remove('lowgrade', 1); if (b.inv.count('lowgrade') === 0) this.hud.notify('⛽ Balonun yakıtı bitti — yavaşça alçalıyorsun', 'warn'); } }
+    b.vy = b.vy || 0; b.vx = b.vx || 0; b.vz = b.vz || 0;
+    const tv = burn ? 3.2 : vent ? -3 : -0.7;
+    b.vy += (tv - b.vy) * Math.min(1, dt * 0.8);
+    const gh = Math.max(this.world.heightAt(b.x, b.z), 0);
+    const air = b.y > gh + 0.3;
+    const wa = this.weather.windA || 0.7, ws = air ? 1.5 + this.weather.k * 3 + Math.min(1, (b.y - gh) / 60) * 2 : 0;
+    const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), fwd = -mv.y, right = mv.x;
+    const cx = (-sin * fwd + cos * right) * (air ? 2.5 : 0), cz = (-cos * fwd - sin * right) * (air ? 2.5 : 0);
+    b.vx += (Math.cos(wa) * ws + cx - b.vx) * Math.min(1, dt * 0.6);
+    b.vz += (Math.sin(wa) * ws + cz - b.vz) * Math.min(1, dt * 0.6);
+    b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt;
+    const lim = this.world.ext / 2 - 6;
+    b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
+    const g2 = Math.max(this.world.heightAt(b.x, b.z), 0);
+    if (b.y < g2) { if (b.vy < -6 && !this.creative) this.damage((-b.vy - 6) * 5); b.y = g2; b.vy = Math.max(0, b.vy); b.vx *= 0.5; b.vz *= 0.5; }
+    b.y = Math.min(b.y, 130);
+    b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.set(Math.sin(this.time.total * 0.7) * 0.02, b.rot || 0, Math.cos(this.time.total * 0.6) * 0.02);
+    this.pos.set(b.x, b.y + 0.9, b.z);
+    this.vel.set(b.vx, b.vy, b.vz);
+    this.onGround = !air; this.inWater = false; this.sprinting = false;
+    if (burn && Math.random() < dt * 6) sfx('swing', 0.12);
+  }
+
+  // Denizaltı: Zıpla yüzeye, Eğil dibe; dipten ve yüzeyden taşmaz
+  subPhysics(dt, mv) {
+    const b = this.boat, c = this.controls;
+    const fuel = b.inv.count('lowgrade') > 0 || this.creative;
+    const fwd = -mv.y, turn = mv.x;
+    const up = (c.held.jump ? 1 : 0) - (c.held.crouch ? 1 : 0);
+    if (fuel && !this.creative && (Math.abs(fwd) > 0.1 || up)) { b.fuelT = (b.fuelT || 0) + dt; if (b.fuelT > 5) { b.fuelT = 0; b.inv.remove('lowgrade', 1); if (b.inv.count('lowgrade') === 0) this.hud.notify('⛽ Denizaltının yakıtı bitti — yüzeye çıkıyor', 'warn'); } }
+    const max = fuel ? (mv.sprint ? 10 : 6.5) : 0;
+    this.boatV += (fwd * max - this.boatV) * Math.min(1, dt * 0.7);
+    b.rot = (b.rot || 0) - turn * dt * 0.9;
+    b.vy = b.vy || 0;
+    b.vy += ((fuel ? up * 2.6 : 0.8) - b.vy) * Math.min(1, dt * 1.5);
+    const hx = -Math.sin(b.rot), hz = -Math.cos(b.rot);
+    const nx = b.x + hx * this.boatV * dt, nz = b.z + hz * this.boatV * dt;
+    const fl = this.world.heightAt(nx + hx * 2.8 * Math.sign(this.boatV || 1), nz + hz * 2.8 * Math.sign(this.boatV || 1));
+    if (fl < b.y - 0.6 && fl < -1) { b.x = nx; b.z = nz; } else { this.boatV *= -0.2; sfx('thud', 0.3); }
+    const lim = this.world.ext / 2 - 6;
+    b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
+    const floor = this.world.heightAt(b.x, b.z) + 0.3;
+    b.y = Math.min(-0.05, Math.max(floor, b.y + b.vy * dt));
+    if (b.y === floor && b.vy < 0) b.vy = 0;
+    const bob = b.y > -0.3 ? Math.sin(this.time.total * 1.4) * 0.05 : 0;
+    b.mesh.position.set(b.x, b.y + bob, b.z); b.mesh.rotation.set(-b.vy * 0.06, b.rot, 0, 'YXZ');
+    if (b.prop) b.prop.rotation.z += dt * this.boatV * 3;
+    this.pos.set(b.x - hx * 0.5, b.y + 0.5, b.z - hz * 0.5);
+    this.vel.set(hx * this.boatV, b.vy, hz * this.boatV);
+    this.onGround = true; this.inWater = false; this.sprinting = false;
+    if (b.y < -1 && Math.random() < dt * 3) this.particles.burst(new THREE.Vector3(b.x + hx * -2.6, b.y + 0.6, b.z + hz * -2.6), '#cfe8f0', 1);
+  }
+
+  heliPhysics(dt, mv) {
+    const b = this.boat, c = this.controls, H = HELI[b.type] || HELI.minicopter;
+    const fuel = b.inv.count('lowgrade') > 0 || this.creative;
     b.fuelT = (b.fuelT || 0) + dt;
-    if (fuel && !this.creative && b.fuelT > 3) { b.fuelT = 0; b.inv.remove('lowgrade', 1); if (b.inv.count('lowgrade') === 0) this.hud.notify('⛽ Helikopterin yakıtı bitti!', 'warn'); }
+    if (fuel && !this.creative && b.fuelT > H.fuel) { b.fuelT = 0; b.inv.remove('lowgrade', 1); if (b.inv.count('lowgrade') === 0) this.hud.notify('⛽ Helikopterin yakıtı bitti!', 'warn'); }
     b.rot = this.yaw;
     const fwd = -mv.y, right = mv.x;
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const wx = -sin * fwd + cos * right, wz = -cos * fwd - sin * right;
     const gh = Math.max(this.world.heightAt(b.x, b.z), 0);
     const landed = b.y <= gh + 0.02;
-    const sp = mv.sprint ? 26 : 16;
+    const sp = mv.sprint ? H.spS : H.sp;
     const up = (c.held.jump ? 1 : 0) - (c.held.crouch ? 1 : 0);
     b.vx = b.vx || 0; b.vy = b.vy || 0; b.vz = b.vz || 0;
     const k = Math.min(1, dt * 1.6);
     if (fuel) {
       const air = landed && up <= 0 ? 0 : 1;
       b.vx += (wx * sp * air - b.vx) * k; b.vz += (wz * sp * air - b.vz) * k;
-      b.vy += (up * 7 - b.vy) * Math.min(1, dt * 3);
+      b.vy += (up * H.up - b.vy) * Math.min(1, dt * 3);
     } else { b.vx *= 1 - dt * 0.6; b.vz *= 1 - dt * 0.6; b.vy += (-5 - b.vy) * Math.min(1, dt); }
     b.x += b.vx * dt; b.z += b.vz * dt; b.y += b.vy * dt;
     const lim = this.world.ext / 2 - 6;
@@ -1323,10 +1615,12 @@ export class Game {
     b.y = Math.min(b.y, 140);
     b.rotSpin = (b.rotSpin || 0) + dt * (fuel ? (landed && up <= 0 ? 18 : 42) : 6);
     if (b.rotor) { b.rotor.rotation.y = b.rotSpin; b.rotor.userData.mat.opacity = fuel ? 0.18 : 0.9; }
+    if (b.rotor2) b.rotor2.rotation.y = -b.rotSpin;
     if (b.trotor) b.trotor.rotation.x = b.rotSpin * 1.3;
     const lf = -(b.vx * -sin + b.vz * -cos) / 30, ls = (b.vx * cos - b.vz * sin) / 30;
     b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.set(lf * 0.5, b.rot, -ls * 0.5, 'YXZ');
-    this.pos.set(b.x - sin * 0.3, b.y + 0.45, b.z - cos * 0.3);
+    const seat = b.type === 'scrap_heli' ? [-2.2, 0.9] : [0.3, 0.45];
+    this.pos.set(b.x - sin * seat[0], b.y + seat[1], b.z - cos * seat[0]);
     this.vel.set(b.vx, b.vy, b.vz);
     this.onGround = landed; this.inWater = false; this.sprinting = false;
     if (fuel && !landed && Math.random() < dt * 3) sfx('swing', 0.15);
@@ -1337,7 +1631,7 @@ export class Game {
     const b = this.boat, car = b.type === 'car', c = this.controls;
     const fuel = !car || this.creative || b.inv.count('lowgrade') > 0;
     const fwd = -mv.y, turn = mv.x;
-    const max = car ? (mv.sprint ? 26 : 15) : (mv.sprint ? 11 : 5);
+    const max = (car ? (mv.sprint ? 26 : 15) : (mv.sprint ? 11 : 5)) * (!car && b.inv && b.inv.count('horse_shoes') > 0 ? 1.25 : 1);
     const target = fuel ? fwd * max * (fwd < 0 ? 0.35 : 1) : 0;
     b.v = b.v || 0;
     b.v += (target - b.v) * Math.min(1, dt * (car ? (fwd ? 0.7 : 1.2) : 2.5));
@@ -1389,16 +1683,23 @@ export class Game {
   boatPhysics(dt, mv) {
     const b = this.boat;
     if (!this.ents.list.includes(b)) { this.boat = null; return; }
-    if (b.type === 'minicopter') return this.heliPhysics(dt, mv);
+    if (HELI[b.type]) return this.heliPhysics(dt, mv);
+    if (b.type === 'balloon') return this.balloonPhysics(dt, mv);
+    if (b.type === 'submarine') return this.subPhysics(dt, mv);
     if (b.type === 'workcart') { this.rail.drive(dt, mv, this); this.onGround = true; this.inWater = false; this.sprinting = false; return; }
     if (b.type === 'horse' || b.type === 'car') return this.groundVehicle(dt, mv);
-    const fwd = -mv.y, turn = mv.x;
-    const max = mv.sprint ? 11 : 7.5;
+    const fwd = -mv.y, turn = mv.x, BP = BOATS[b.type] || BOATS.boat;
+    let max = mv.sprint ? BP.maxS : BP.max;
+    if (BP.fuel && !this.creative) {
+      if (b.inv.count('lowgrade') <= 0) max = 2.5; // kürekle yavaş
+      else if (Math.abs(fwd) > 0.1) { b.fuelT = (b.fuelT || 0) + dt; if (b.fuelT > BP.fuel) { b.fuelT = 0; b.inv.remove('lowgrade', 1); if (b.inv.count('lowgrade') === 0) this.hud.notify('⛽ Botun yakıtı bitti! (kürekle yavaş gider)', 'warn'); } }
+    }
     this.boatV += (fwd * max - this.boatV) * Math.min(1, dt * (fwd ? 0.8 : 0.5));
     b.rot -= turn * dt * (0.6 + Math.min(1, Math.abs(this.boatV) / 4)) * (this.boatV < -0.1 ? -1 : 1);
     const hx = -Math.sin(b.rot), hz = -Math.cos(b.rot);
     const nx = b.x + hx * this.boatV * dt, nz = b.z + hz * this.boatV * dt;
-    const ahead = this.world.heightAt(nx + hx * 1.8 * Math.sign(this.boatV || 1), nz + hz * 1.8 * Math.sign(this.boatV || 1));
+    const BL = b.type === 'rhib' ? 2.8 : 1.8;
+    const ahead = this.world.heightAt(nx + hx * BL * Math.sign(this.boatV || 1), nz + hz * BL * Math.sign(this.boatV || 1));
     if (ahead < -0.35) { b.x = nx; b.z = nz; } else { this.boatV *= -0.2; sfx('thud', 0.3); }
     const lim = this.world.ext / 2 - 6;
     b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
@@ -1407,7 +1708,8 @@ export class Game {
     b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.set(Math.sin(this.time.total * 1.1) * 0.03, b.rot, Math.sin(this.time.total * 0.9) * 0.04);
     const ph = this.time.total * 4 * Math.min(1, Math.abs(this.boatV) / 3);
     if (b.oars) { b.oars[0].rotation.y = Math.sin(ph) * 0.5; b.oars[1].rotation.y = -Math.sin(ph) * 0.5; }
-    this.pos.set(b.x - hx * 0.1, b.y + 0.05, b.z - hz * 0.1);
+    if (b.type === 'rhib') { b.mesh.rotation.x -= Math.min(0.12, Math.abs(this.boatV) / 150); if (Math.abs(this.boatV) > 3 && Math.random() < dt * 3) sfx('swing', 0.1); }
+    this.pos.set(b.x - hx * (b.type === 'rhib' ? -0.9 : 0.1), b.y + 0.05, b.z - hz * (b.type === 'rhib' ? -0.9 : 0.1));
     this.vel.set(hx * this.boatV, 0, hz * this.boatV);
     this.onGround = true; this.inWater = false; this.sprinting = false;
     if (Math.abs(this.boatV) > 2 && Math.random() < dt * 4) this.particles.burst(new THREE.Vector3(b.x + hx * 1.8, 0.1, b.z + hz * 1.8), '#d8e8f0', 2);
@@ -1419,19 +1721,27 @@ export class Game {
     const P = this.pos, V = this.vel;
     const H = this.crouch ? 1.15 : 1.75, R = 0.3, STEP = 0.55;
     const terrainH = this.world.heightAt(P.x, P.z);
+    const wasWet = this.inWater;
     this.inWater = terrainH < SWIM_Y + 0.05 && P.y <= SWIM_Y + 0.4;
+    if (this.inWater && !wasWet && this.crouch) { this.crouch = false; this.hud.setCrouch(false); }
+    const A = this.inWater ? this.armor() : null;
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const fwd = -mv.y, right = mv.x;
     let wx = -sin * fwd + cos * right, wz = -cos * fwd - sin * right;
     const sprint = mv.sprint && fwd > 0.3 && !this.crouch;
     this.sprinting = sprint && (wx || wz);
-    const speed = this.inWater ? 2.6 : this.crouch ? 1.9 : sprint ? 6.2 : 4.0;
+    const fins = A ? A.swim : 1;
+    const speed = this.inWater ? 2.6 * fins * (P.y < SWIM_Y - 0.3 ? 1.1 : 1) : (this.crouch ? 1.9 : sprint ? 6.2 : 4.0) * (this.wear.s[3] && this.wear.s[3].id === 'diving_fins' ? 0.8 : 1);
     const acc = this.onGround || this.inWater ? 12 : 2.5;
     V.x += (wx * speed - V.x) * Math.min(1, acc * dt);
     V.z += (wz * speed - V.z) * Math.min(1, acc * dt);
-    V.y -= (this.inWater ? 6 : 18) * dt;
-    if (this.inWater) V.y = Math.max(V.y, -2);
+    if (this.inWater) {
+      // dalış: Eğil = dal, Zıpla (basılı) = yüksel, bırakınca yavaşça yüzeye çık
+      const c = this.controls, dive = c.held.crouch || this.crouch;
+      const tv = c.held.jump ? 2.8 : dive ? -2.4 * Math.min(1.5, fins) : 1.1;
+      V.y += (tv - V.y) * Math.min(1, dt * 3);
+    } else V.y -= 18 * dt;
     // merdiven
     this.onLadder = false;
     const lads = this.monuments.ladders.concat(this.sea ? this.sea.ladders() : []);
@@ -1451,6 +1761,7 @@ export class Game {
     this.building.boxesNear(P.x, P.z, 3, (b) => boxes.push(b));
     this.ents.boxesNear(P.x, P.z, (b) => boxes.push(b));
     this.monuments.boxesNear(P.x, P.z, 3, (b) => boxes.push(b));
+    if (this.tank) this.tank.boxesNear(P.x, P.z, (b) => boxes.push(b));
 
     P.x += V.x * dt; this.resolve(boxes, 'x', R, H, STEP);
     P.z += V.z * dt; this.resolve(boxes, 'z', R, H, STEP);
@@ -1466,7 +1777,9 @@ export class Game {
     const oldY = P.y;
     P.y += V.y * dt;
     let ground = this.world.heightAt(P.x, P.z);
-    if (ground < SWIM_Y) ground = SWIM_Y;
+    const deep = ground < SWIM_Y;
+    // derin suda zemin deniz dibidir; yüzeyden yukarı çıkılmaz (merdiven hariç)
+    if (deep && !this.onLadder && P.y > SWIM_Y && oldY <= SWIM_Y + 0.05) { P.y = SWIM_Y; if (V.y > 0) V.y = 0; }
     for (const b of boxes) {
       if (!(P.x + R - 0.02 > b[0] && P.x - R + 0.02 < b[3] && P.z + R - 0.02 > b[2] && P.z - R + 0.02 < b[5])) continue;
       if (b[4] <= oldY + STEP + 0.001) { if (b[4] > ground) ground = b[4]; }
@@ -1529,7 +1842,12 @@ export class Game {
       case 'crouch': if (this.flying || this.boat) break; this.crouch = !this.crouch; this.hud.setCrouch(this.crouch); break;
       case 'inv': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
       case 'craft': this.controls.exitLock(); hud.open('craft'); sfx('ui'); break;
-      case 'piece': if (d && d.plan) { this.controls.exitLock(); hud.pieceMenu(); } else if (d && d.gun && d.gun.scope) { this.scoped = !this.scoped; sfx('ui'); } else if (d && d.gun) this.startReload(it, d.gun); break;
+      case 'piece': if (d && d.plan) { this.controls.exitLock(); hud.pieceMenu(); } else if (d && d.gun && (d.gun.scope || (it.att && it.att.includes('scope')))) {
+        // dürbünlü silah: tek dokunuş dürbün, boş şarjör ya da çift dokunuş şarjör değiştir
+        const now = this.time.total, dbl = now - (this._pieceT || -9) < 0.4;
+        this._pieceT = now;
+        if (!(it.ammo > 0) || dbl) { this.scoped = false; this.startReload(it, d.gun); } else { this.scoped = !this.scoped; sfx('ui'); }
+      } else if (d && d.gun) this.startReload(it, d.gun); break;
       case 'pause': this.app.pause(); break;
       case 'map': hud.toggleMap(); sfx('ui'); break;
       case 'full': toggleFullscreen(); sfx('ui'); break;
@@ -1554,6 +1872,7 @@ export class Game {
     c.enabled = !this.paused && !this.dead;
     for (const t of c.consumeTaps()) if (!this.dead && !this.paused) this.handleTap(t);
     if (this.paused) return;
+    this.inSafe = this.safeAt(this.pos.x, this.pos.z);
 
     const l = c.consumeLook();
     if (!block) {
@@ -1562,20 +1881,25 @@ export class Game {
       this.pitch -= l.y * k * (this.s.invertY ? -1 : 1);
       this.pitch = Math.max(-1.55, Math.min(1.55, this.pitch));
     }
-    const mv = this.dead || block ? { x: 0, y: 0, sprint: false } : c.moveVector();
+    const mv = this.dead || block || this.wounded ? { x: 0, y: 0, sprint: false } : c.moveVector();
     if (!this.dead) this.physics(dt, mv);
 
-    this.eyeH += ((this.boat ? (this.boat.type === 'minicopter' ? 0.9 : 1.05) : this.crouch ? 1.05 : 1.62) - this.eyeH) * Math.min(1, dt * 10);
+    const vEye = this.boat ? ({ minicopter: 0.9, scrap_heli: 0.9, submarine: 0.55, balloon: 1.62 }[this.boat.type] ?? 1.05) : this.wounded ? 0.45 : this.crouch ? 1.05 : 1.62;
+    this.eyeH += (vEye - this.eyeH) * Math.min(1, dt * 10);
     this.camera.position.set(this.pos.x, this.pos.y + this.eyeH, this.pos.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     this.camera.updateMatrixWorld();
     this.lookDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    this.underwater = this.camera.position.y < -0.08 && this.world.heightAt(this.pos.x, this.pos.z) < -0.1 && !(this.boat && this.boat.type !== 'submarine');
 
     // Vuruş
     const it = this.held();
     const d = it ? ITEMS[it.id] : null;
     this.cool -= dt;
-    if (!block && c.held.attack && this.cool <= 0 && (!d || d.tool)) {
+    const noFight = (this.inSafe || this.wounded) && !this.creative;
+    if (noFight && c.held.attack && !block && this.inSafe && (!this._safeNote || this.time.total - this._safeNote > 4)) { this._safeNote = this.time.total; this.hud.notify('🛡️ Güvenli Kasabada silah ve alet kullanamazsın', 'warn'); }
+    const atk = c.held.attack && !noFight;
+    if (!block && atk && this.cool <= 0 && (!d || d.tool)) {
       const cd = d ? d.tool.cd : 0.7;
       this.cool = cd;
       this.vm.swing(cd);
@@ -1587,7 +1911,7 @@ export class Game {
     // Yay: basılı tut = ger, bırak = at
     const isBow = d && d.bow;
     if (isBow && !block) {
-      if (c.held.attack) {
+      if (atk) {
         if (!this.drawing && (this.creative || this.inv.count('arrow') > 0) && this.cool <= 0) { this.drawing = true; this.drawT = 0; sfx('draw'); }
         else if (this.drawing) this.drawT += dt;
       } else if (this.drawing) {
@@ -1595,7 +1919,7 @@ export class Game {
         if (this.drawT > 0.12) { this.fireArrow(Math.min(1, this.drawT / 0.8)); this.cool = 0.35; }
       }
     } else this.drawing = false;
-    if (d && d.throw && !block && c.held.attack && this.cool <= 0) {
+    if (d && d.throw && !block && atk && this.cool <= 0) {
       this.cool = 1.0;
       const v = this.lookDir.clone().multiplyScalar(13).add(new THREE.Vector3(0, 3, 0));
       this.explosives.throw(this.camera.position.clone().addScaledVector(this.lookDir, 0.6), v, it.id);
@@ -1615,7 +1939,7 @@ export class Game {
           it.ammo += n;
           this.onInvChanged();
         }
-      } else if (!block && c.held.attack && this.cool <= 0) {
+      } else if (!block && atk && this.cool <= 0) {
         if (it.ammo > 0) this.fireGun(it, d.gun); else this.startReload(it, d.gun);
       }
     } else this.reloading = false;
@@ -1625,9 +1949,10 @@ export class Game {
     const bb = this.hud.$('#bowbar');
     bb.style.display = this.drawing ? 'block' : 'none';
     if (this.drawing) bb.firstChild.style.width = drawK * 100 + '%';
-    if (this.scoped && !(isGun && d.gun.scope)) this.scoped = false;
+    const scopeK = isGun ? (d.gun.scope ? 18 : it.att && it.att.includes('scope') ? 28 : 0) : 0;
+    if (this.scoped && !scopeK) this.scoped = false;
     if (this._scopeShown !== !!this.scoped) { this._scopeShown = !!this.scoped; this.hud.$('#scopeov').style.display = this.scoped ? 'block' : 'none'; this.vm.root && (this.vm.root.visible = !this.scoped); }
-    const fov = this.scoped ? 18 : this.s.fov - drawK * 14;
+    const fov = this.scoped ? scopeK : this.s.fov - drawK * 14;
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 10); this.camera.updateProjectionMatrix(); }
 
     this.ctxT -= dt;
@@ -1649,11 +1974,12 @@ export class Game {
       else if (this.food > 35 && this.water > 35 && this.hp < 100 && (this.rads || 0) < 10) this.hp = Math.min(100, this.hp + dt * 0.15);
       // radyasyon
       const rl = this.radAt(this.pos.x, this.pos.z);
-      if (rl > 0) {
+      if (rl > 0 && !this.wounded) {
         this.rads = Math.min(100, (this.rads || 0) + rl * dt * (1 - this.armor().rad));
         if (!this._radNote || this.time.total - this._radNote > 25) { this._radNote = this.time.total; this.hud.notify(this.armor().rad > 0.5 ? '☢️ Radyasyon bölgesi · giysin seni koruyor' : '☢️ Radyasyon bölgesi! Radyasyon giysisi olmadan uzun kalma.', 'warn'); }
       } else this.rads = Math.max(0, (this.rads || 0) - dt * 0.35);
       if (this.rads > 25) this.damage(dt * (this.rads - 25) * 0.03, false);
+      if (!this.dead) this.updateStatus(dt);
       // yakındaki yanan ateş hafifçe iyileştirir
     }
 
@@ -1675,22 +2001,26 @@ export class Game {
     this.power.update(dt);
     this.sea.update(dt);
     this.attackHeli.update(dt);
+    this.hack.update(dt);
+    this.tank.update(dt);
     if (!this.creative) this.raids.update(dt);
     if (this.grass) this.grass.update(dt, this.pos.x, this.pos.z);
     this.fishing.update(dt);
     for (const tr of this.tracers.slice()) { tr.t -= dt; if (tr.t <= 0) { this.scene.remove(tr.l); tr.l.geometry.dispose(); this.tracers.splice(this.tracers.indexOf(tr), 1); } }
-    if (!this._monNote) { const m = this.monuments.list.find((mm) => Math.hypot(mm.x - this.pos.x, mm.z - this.pos.z) < mm.R + 25); if (m) { this._monNote = 30; this.hud.notify(`⚠️ ${m.n} — haydutlara dikkat!`, 'warn'); } } else this._monNote = Math.max(0, this._monNote - dt) || 0;
+    if (!this._monNote) { const m = this.monuments.list.find((mm) => Math.hypot(mm.x - this.pos.x, mm.z - this.pos.z) < mm.R + 25); if (m) { this._monNote = 30; this.hud.notify(m.safe ? `🛡️ ${m.n} — burada silahlar çalışmaz. Tüccarlarla takas yap.` : `⚠️ ${m.n} — ${m.type === 'cave' ? 'karanlıkta haydutlar olabilir' : 'haydutlara dikkat'}!`, m.safe ? '' : 'warn'); } } else this._monNote = Math.max(0, this._monNote - dt) || 0;
     this.arrows.update(dt, this);
     this.particles.update(dt);
     this.updateCraft(dt);
 
     // Işıklar
     const torch = it && it.id === 'torch';
+    const flashl = !torch && it && it.att && it.att.includes('flash');
     this.flashT = (this.flashT || 0) - dt;
-    this.torchLight.intensity = this.flashT > 0 ? 9 : torch ? 4.5 + Math.sin(this.time.total * 21) * 0.35 : 0;
-    if (torch || this.flashT > 0) this.torchLight.position.copy(this.camera.position).addScaledVector(this.lookDir, 0.6).add(new THREE.Vector3(0, 0.2, 0));
+    this.torchLight.intensity = this.flashT > 0 ? 9 : torch ? 4.5 + Math.sin(this.time.total * 21) * 0.35 : flashl ? 8 : 0;
+    this.torchLight.color.set(flashl && this.flashT <= 0 ? '#eef2ff' : '#ffae5a');
+    if (torch || flashl || this.flashT > 0) this.torchLight.position.copy(this.camera.position).addScaledVector(this.lookDir, flashl && this.flashT <= 0 ? 3.5 : 0.6).add(new THREE.Vector3(0, 0.2, 0));
     let bestF = null, bd = 45;
-    for (const e of this.ents.list) if ((((e.type === 'campfire' || e.type === 'furnace' || e.type === 'large_furnace' || e.type === 'bbq' || e.type === 'lantern' || e.type === 'refinery') && e.on) || ((e.type === 'elamp' || e.type === 'searchlight') && e.powered))) { const dd = Math.hypot(e.x - this.pos.x, e.z - this.pos.z); if (dd < bd) { bd = dd; bestF = e; } }
+    for (const e of this.ents.list) if ((((e.type === 'campfire' || e.type === 'furnace' || e.type === 'large_furnace' || e.type === 'bbq' || e.type === 'lantern' || e.type === 'refinery' || e.type === 'torch_holder') && e.on) || ((e.type === 'elamp' || e.type === 'searchlight') && e.powered))) { const dd = Math.hypot(e.x - this.pos.x, e.z - this.pos.z); if (dd < bd) { bd = dd; bestF = e; } }
     if (bestF) {
       const el = bestF.type === 'elamp' || bestF.type === 'searchlight';
       this.fireLight.position.set(bestF.x, bestF.y + (el ? 1.6 : 0.8), bestF.z);
@@ -1714,7 +2044,7 @@ export class Game {
       const dirs = ['K', 'KB', 'B', 'GB', 'G', 'GD', 'D', 'KD'];
       const di = dirs[((Math.round(this.yaw / (Math.PI / 4)) % 8) + 8) % 8];
       const tc = this.temp < 5 ? '🥶' : this.temp > 30 ? '🥵' : '🌡';
-      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 🧭 ${di} · ${tc} ${Math.round(this.temp)}°C · ${this.weather.label()}${this.rads >= 1 ? ` · <b style="color:${this.rads > 25 ? '#ff6a4a' : '#e8d84a'}">☢️ ${Math.round(this.rads)}</b>` : ''}${this.markers.length ? ` · 📍 ${Math.round(Math.min(...this.markers.map((m) => Math.hypot(m.x - this.pos.x, m.z - this.pos.z))))} m` : ''}`);
+      this.hud.setClock(`${hh < 6 || hh >= 20 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} · 🧭 ${di} · ${tc} ${Math.round(this.temp)}°C · ${this.weather.label()}${this.rads >= 1 ? ` · <b style="color:${this.rads > 25 ? '#ff6a4a' : '#e8d84a'}">☢️ ${Math.round(this.rads)}</b>` : ''}${this.bleed > 0 ? ' · <b style="color:#ff6a4a">🩸</b>' : ''}${this.o2 < 99.5 ? ` · 🫧 ${Math.round(this.o2)}%` : ''}${this.comfort > 0.05 ? ` · 🪑 %${Math.round(this.comfort * 100)}` : ''}${Object.keys(this.buffs).length ? ' · ' + Object.keys(this.buffs).map(() => '🍵').join('') : ''}${this.inSafe ? ' · 🛡️' : ''}${this.markers.length ? ` · 📍 ${Math.round(Math.min(...this.markers.map((m) => Math.hypot(m.x - this.pos.x, m.z - this.pos.z))))} m` : ''}`);
     }
     this.fpsF++; this.fpsT += dt;
     if (this.fpsT >= 1) { this.hud.setFps(this.s.showFps ? `${this.fpsF} FPS` : ''); this.fpsF = 0; this.fpsT = 0; }
@@ -1737,6 +2067,7 @@ export class Game {
     for (const e of this.ents.list) if ((((e.type === 'campfire' || e.type === 'furnace' || e.type === 'large_furnace' || e.type === 'bbq' || e.type === 'lantern') && e.on) || ((e.type === 'heater' || e.type === 'electric_furnace') && e.powered)) && Math.hypot(e.x - this.pos.x, e.z - this.pos.z) < 5) { t += 15; break; }
     t -= this.weather.k * (6 + this.weather.snowK * 6) * (1 - this.weather.sandK) + this.weather.fogK * 2;
     t += this.armor().warm;
+    if (this.buffs.warm) t += 12;
     this.temp += (t - this.temp) * Math.min(1, dt * 0.5);
   }
 
@@ -1781,6 +2112,12 @@ export class Game {
     this.dayLight = Math.max(0.25, dayK);
     const wd = this.world.waterMat.color;
     wd.setRGB(0.1 + dayK * 0.08, 0.2 + dayK * 0.24, 0.26 + dayK * 0.24);
+    // su altı: mavi, kısa görüş (maske ile uzak)
+    if (this.underwater) {
+      this.skyCol.setRGB(0.05 + dayK * 0.08, 0.2 + dayK * 0.18, 0.3 + dayK * 0.2);
+      this.scene.fog.color.copy(this.skyCol);
+      this.scene.fog.near = 0.5; this.scene.fog.far = this.armor().mask ? 45 : 16;
+    }
   }
 
   render() {

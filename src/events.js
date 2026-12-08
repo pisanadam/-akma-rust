@@ -366,7 +366,7 @@ export class AttackHeli {
             if (!this.h || G.dead) return;
             const off = new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 3);
             G.tracer(from, to.clone().add(off));
-            if (!blocked && Math.random() < 0.25) G.damage(3.5, true, true);
+            if (!blocked && Math.random() < 0.25) G.damage(3.5, true, true, 'bullet');
           }, k * 90);
         }
         const dpp = from.distanceTo(to);

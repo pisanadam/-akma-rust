@@ -6,7 +6,7 @@ import { sfx } from './audio.js';
 
 const GMULT = { twig: 4, wood: 1.6, stone: 1, metal: 0.6 };
 
-export const ENT_HP = { wall_high_wood: 500, wall_high_stone: 1500, barricade: 250, autoturret: 400, ladder: 150, beartrap: 150 };
+export const ENT_HP = { wall_high_wood: 500, wall_high_stone: 1500, barricade: 250, autoturret: 400, ladder: 150, beartrap: 150, gate_high_wood: 500, gate_high_stone: 1500, sign: 100, torch_holder: 80, stash: 60 };
 export class Explosives {
   constructor(game) {
     this.g = game;
@@ -142,7 +142,8 @@ export class Explosives {
       const d = Math.hypot(a.x - P.x, a.y + 0.8 - P.y, a.z - P.z);
       if (d < T.r) g.animals.damage(a, T.dmg * (1 - d / T.r), g);
     }
-    if (dp < T.r) g.damage(T.dmg * (1 - dp / T.r), true, true);
+    if (dp < T.r) g.damage(T.dmg * (1 - dp / T.r), true, true, 'explosion');
+    if (g.tank && g.tank.t && e.owner !== 'tank') { const t = g.tank.t; const dh = Math.hypot(t.x - P.x, t.y + 1.2 - P.y, t.z - P.z); if (dh < T.r + 3) g.tank.damage(T.build * 0.6 * (1 - dh / (T.r + 3)) + 30); }
     if (g.attackHeli && g.attackHeli.h && e.owner !== 'heli') { const h = g.attackHeli.h; const dh = Math.hypot(h.x - P.x, h.y - P.y, h.z - P.z); if (dh < T.r + 3) g.attackHeli.damage(T.build * 1.2 * (1 - dh / (T.r + 3)) + 60); }
     // varil/kaynak
     g.world.nearby(P.x, P.z, T.r, (r) => { if (r.alive && r.kind === 'barrel' && Math.hypot(r.x - P.x, r.z - P.z) < T.r) { r.amt = 0; g.breakBarrel && g.breakBarrel(r); } });

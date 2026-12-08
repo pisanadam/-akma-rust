@@ -67,7 +67,7 @@ export class Menu {
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.15</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.16</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -237,9 +237,21 @@ export class Menu {
       <p><b>🔺 Üçgen Tavan ve 🧱 Köşegen Duvar:</b> Köşegen Duvar, üçgen temelin/tavanın eğik kenarına konur. Üçgen Tavan; kare tavanın kenarına, üçgen üstündeki bir duvara ya da köşegen duvara nişan alınarak konur — üçgen odalar ve kuleler yapabilirsin.</p>
       <p><b>🗺️ Harita işaretleri:</b> Haritaya dokununca işaret koyarsın (8'e kadar); dünyada renkli ışık sütunu olarak görünür, üstte uzaklığı yazar. Tekrar dokun → kaldır.</p>
       <p><b>❄️ Biyomlar:</b> Adanın kuzeyi karlı ve çok soğuktur (sıcak giyin, ateş/ısıtıcı yanına git), güneyi çöldür (gündüz sıcak, gece serin). Karlı bölgedeki ağaçlar karla kaplıdır, çöldekiler kurumuştur.</p>
+      <p><b>🏰 Yeni üs eşyaları:</b> Yüksek Ahşap/Taş Kapı (yüksek dış duvar hattına, Etkileşimle açılır), toprağa gömülü <b>Zula</b> (sadece çok yakından görünür), üstüne yazı yazılan <b>Tabela</b>, <b>Raf</b> (büyük depo), duvara konan <b>Meşale Tutucu</b>. Sandalye, masa, halı, yatak ve ateş yakınında <b>🪑 Konfor</b> kazanırsın: can kendiliğinden dolar.</p>
+      <p><b>🔧 Silah ekleri:</b> Silaha bakarken envanterde <b>Tak</b>: Susturucu (sessiz, ağız alevi yok, biraz daha az hasar), Dürbün (Dürbün tuşu yakınlaştırır), Fener (ışık), Lazer (daha az saçılma ve geri tepme). Bir silaha en fazla 3 ek.</p>
+      <p><b>🩸 Kanama ve yaralı düşme:</b> Mermi, kesik ve ısırıklar kanatabilir: bandaj/şırınga/ilk yardım durdurur. Canın bitince hemen ölmez, <b>yaralı düşersin</b>: süre bitmeden şırınga/ilk yardımla kalk ya da şansını dene. Zırhların mermiye (🪖 kask, yelek) ve patlamaya (bomba giysisi) karşı ek korumaları var.</p>
+      <p><b>🤿 Dalış:</b> Eğil → dal, Zıpla → yüksel. Dalış Maskesi suyun altında görüşü açar, Palet hızlandırır, <b>Oksijen Tüpü</b> (giyilir) 5 dakika nefes verir. Deniz dibindeki batıklarda <b>su altı sandıkları</b> var. Dikkat: açık denizde 🦈 <b>köpek balıkları</b> dolaşır!</p>
+      <p><b>🚤 Motorlu Bot ve Denizaltı:</b> Motorlu Bot hızlıdır, yakıt ister (yakıtsız kürekle yavaş gider) ve deposu vardır. Denizaltıda Eğil ile dal, Zıpla ile yüksel — su altında nefes derdin olmaz.</p>
+      <p><b>🏘️ Güvenli Kasaba:</b> Haritadaki kasabada silah kullanmak yasak ve kimse sana saldıramaz. <b>Silahçı, Çiftçi ve Hırdavatçı</b> tüccarlarıyla takas yap, geri dönüştürücü ve satıcı makinesini kullan.</p>
+      <p><b>🕳️ Mağara ve 🔌 Sığınak:</b> Mağarada zengin maden damarları var. Sığınakta bulmaca odası: içine <b>Sigorta</b> koy, kart okuyucuya <b>Erişim Kartı</b> göster, kapı açılsın — içeride askerî sandıklar.</p>
+      <p><b>🔐 Hack Sandığı:</b> Arada bir helikopter bir yapı bölgesine kilitli sandık bırakır. Etkileşimle hack'i başlat: 2 dakika boyunca bilim adamları saldırır, sayaç bitince sandık açılır.</p>
+      <p><b>🪖 Zırhlı Tank:</b> Büyük yapı bölgelerinde devriye gezer, makineli ve topla ateş eder. Mermiler az işler; roket, C4 ve çanta bombası kullan. Yok edince askerî sandıklar bırakır.</p>
+      <p><b>⛏️ Taş Ocağı ve 🛢️ Petrol Pompası:</b> Yere koy, içine Düşük Kalite Yakıt doldur ve çalıştır: taş/cevher ya da ham petrol çıkarır.</p>
+      <p><b>🚁 Nakliye Helikopteri ve 🎈 Balon:</b> Nakliye helikopteri iki kişilik, depolu ve dayanıklıdır. Sıcak hava balonu yavaştır: Zıpla ısıt-yüksel, Eğil soğut-alçal; rüzgârla sürüklenir, yakıtla çalışır.</p>
+      <p><b>🌱 Tarım:</b> <b>Kompost</b>a yiyecek artığı ve at gübresi koy → <b>Gübre</b>. Gübre saksıyı hızlandırır ve tohum kalitesini (★) artırır; yan yana iyi saksılar da kaliteyi yükseltir. Kaliteli tohum daha çok ve daha hızlı ürün verir. <b>Karışım Masası</b>nda böğürtlen, mantar, mısır ve kabakla <b>çay</b> yap: madencilik, odunculuk, ısınma, iyileşme ve hurda çayları süreli güç verir (🍵). Atın heybesine <b>At Zırhı</b> (−%30 hasar) ve <b>Nal</b> (+%25 hız) koy.</p>
       <p><b>🌦️ Hava Durumu:</b> Açık, bulutlu, yağmurlu, fırtınalı ya da sisli olabilir; gökyüzünde bulutlar süzülür. Fırtınada şimşek çakar, gök gürültüsü uzaklığa göre gecikir. Yağmurda zemin ıslanıp koyulaşır. Karlı bölgede yağmur yerine 🌨️ kar yağar (fırtınada tipi — çok soğuk!), çölde ise 🌪️ kum fırtınası görüşü azaltır.</p>
       <p><b>🎣 Balık Kapanı ve 🫐 Böğürtlen:</b> Kapanı suya koy, içine yem bırak. Böğürtlen tohumları varillerden çıkar.</p>
-      <p><b>🎯 Dürbün:</b> Keskin nişancı tüfeğini tutarken Dürbün tuşu yakınlaştırır.</p>
+      <p><b>🎯 Dürbün:</b> Keskin nişancı tüfeğini ya da dürbün takılı silahı tutarken Dürbün tuşu yakınlaştırır. Şarjör boşsa ya da tuşa iki kez hızlıca basarsan şarjör değiştirirsin.</p>
       <p><b>🔫 Silahlar:</b> Tabanca, pompalı ve tüfek mermi kullanır; Vur'a basılı tut = ateş, <b>Doldur</b> tuşu (veya R) şarjörü doldurur.</p>
       <p><b>🏚️ Yapı bölgeleri:</b> Haritada (🗺️ / M) görünen <b>Terk Edilmiş Kamp</b> ve <b>Eski Radar İstasyonu</b>nda değerli sandıklar ve <b>Geri Dönüştürücü</b> var ama silahlı <b>haydutlar</b> korur. Eğilerek gizlen, siper al, zırh giy.</p>
       <p><b>🌱 Tarım:</b> Saksı Kutusu kur, elinde tohum tutarak Etkileşim ile ek. Olgunlaşınca hasat et. Kenevir toplarken tohum düşer; mısır ve kabak tohumu varillerden çıkar. Yağmur büyümeyi hızlandırır.</p>

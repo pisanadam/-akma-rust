@@ -4,6 +4,7 @@ import { Inventory, ITEMS } from './items.js';
 import { boxTexture, hdMaterial } from './textures.js';
 import { arrowMesh, buildModel } from './animals.js';
 import { RECYCLE } from './loot.js';
+import { ENT2, RECT2, S2, buildExtra, updateExtra } from './ents2.js';
 
 export const ENT = {
   campfire: { n: 'Kamp Ateşi', slots: 6, r: 0.75 },
@@ -65,11 +66,12 @@ export const ENT = {
   oilcrate: { n: 'Askerî Sandık', slots: 12, r: 0.8 },
   fish_trap: { n: 'Balık Kapanı', slots: 6, r: 0.6 },
 };
+Object.assign(ENT, ENT2);
 export const WB_TIER = { workbench: 1, workbench2: 2, workbench3: 3 };
 // Dikdörtgen çarpışma (yarı genişlik, yarı derinlik, yükseklik) — 90° adımlarla döner
-const RECT = { wall_high_wood: [2, 0.25, 5.5], wall_high_stone: [2, 0.3, 5.5], barricade: [1.0, 0.3, 1.1] };
+const RECT = { wall_high_wood: [2, 0.25, 5.5], wall_high_stone: [2, 0.3, 5.5], barricade: [1.0, 0.3, 1.1], ...RECT2 };
 export function rectOf(e) {
-  const r = RECT[e.type]; if (!r) return null;
+  const r = RECT[e.type]; if (!r || (e.open && RECT2[e.type])) return null;
   const q = Math.round((e.rot || 0) / (Math.PI / 2)) & 1;
   return q ? [r[1], r[0], r[2]] : r;
 }
@@ -445,6 +447,8 @@ export class Entities {
       g.rotation.set(0, e.rot || 0, 0);
       e.mesh = g; this.group.add(g);
       return;
+    } else if (buildExtra(this, e, g)) {
+      // v0.16 varlıkları (ents2.js)
     } else if (e.type === 'drop') {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.35), M.drop); b.position.y = 0.11;
       g.add(b);
@@ -496,6 +500,7 @@ export class Entities {
   rayCast(o, d, maxD) {
     let best = null;
     for (const e of this.list) {
+      if (e.mesh && !e.mesh.visible) continue;
       const R = ENT[e.type].r, tall = ENT[e.type].tall;
       const cy = tall ? Math.max(e.y + 0.3, Math.min(e.y + tall - 0.3, o.y)) : e.y + 0.25;
       const lx = e.x - o.x, ly = cy - o.y, lz = e.z - o.z;
@@ -510,7 +515,7 @@ export class Entities {
 
   // Basit çarpışma kutuları (sandık)
   boxesNear(x, z, cb) {
-    const S = { workcart: [1.1, 3.0], car: [1.0, 1.6], generator: [0.55, 0.8], battery: [0.4, 1.0], electric_furnace: [0.45, 1.1], water_purifier: [0.4, 1.2], refinery: [0.6, 1.6], research_table: [0.8, 0.9], heater: [0.35, 0.6], cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0], large_furnace: [1.0, 3.0], bbq: [0.45, 0.9], bed: [0.6, 0.55], table: [0.6, 0.85], locker: [0.45, 1.95], fridge: [0.4, 1.8], sam_site: [0.9, 1.3] };
+    const S = { workcart: [1.1, 3.0], car: [1.0, 1.6], generator: [0.55, 0.8], battery: [0.4, 1.0], electric_furnace: [0.45, 1.1], water_purifier: [0.4, 1.2], refinery: [0.6, 1.6], research_table: [0.8, 0.9], heater: [0.35, 0.6], cupboard: [0.45, 1.6], watercatch: [0.45, 1.1], planter: [0.8, 0.45], airdrop: [0.6, 1.0], recycler: [0.8, 1.7], box: [0.5, 0.6], box_large: [0.75, 0.85], furnace: [0.5, 1.5], workbench: [0.75, 0.9], workbench2: [0.85, 1.0], workbench3: [0.85, 1.0], autoturret: [0.38, 1.0], lockedcrate: [0.7, 0.75], vending: [0.55, 2.0], large_furnace: [1.0, 3.0], bbq: [0.45, 0.9], bed: [0.6, 0.55], table: [0.6, 0.85], locker: [0.45, 1.95], fridge: [0.4, 1.8], sam_site: [0.9, 1.3], ...S2 };
     for (const e of this.list) {
       const rc = rectOf(e);
       if (rc) {
@@ -527,11 +532,12 @@ export class Entities {
 
   update(dt, t, game) {
     for (const e of this.list.slice()) {
+      if (updateExtra(this, e, dt, t, game)) continue;
       if (e.type === 'planter') {
         if (e.crop) {
           const S = ITEMS[e.crop].seed;
-          e.grow = Math.min(S.t, (e.grow || 0) + dt * (game && game.weather ? 1 + game.weather.k : 1) * (e.fert > 0 ? 2 : 1));
-          if (e.fert > 0) e.fert -= dt;
+          e.grow = Math.min(S.t, (e.grow || 0) + dt * (game && game.weather ? 1 + game.weather.k : 1) * (e.fert > 0 ? 2 : 1) * (1 + (e.q || 0) * 0.1));
+          if (e.fert > 0) { e.fert -= dt; if (e.grow < S.t) e.fu = 1; }
         }
         const k = e.crop ? Math.min(1, (e.grow || 0) / ITEMS[e.crop].seed.t) : 0;
         const key = e.crop ? e.crop + Math.floor(k * 10) : '';
@@ -675,7 +681,7 @@ export class Entities {
 
   serialize() {
     return this.list.filter((e) => !e.mon).map((e) => ({
-      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, charge: e.charge, hpH: e.hpH, fert: e.fert, expire: e.expire, hp: e.hp, items: e.inv ? e.inv.toJSON() : undefined,
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, charge: e.charge, hpH: e.hpH, fert: e.fert, expire: e.expire, hp: e.hp, text: e.text, q: e.q, fu: e.fu, open: e.open, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }
 

@@ -58,7 +58,9 @@ export function slotHTML(it, extra = '') {
   const d = ITEMS[it.id];
   const dur = it.dur != null && d.dur ? `<em style="width:${Math.max(0, it.dur / d.dur) * 100}%"></em>` : '';
   const n = it.n > 1 ? `<b>${it.n >= 10000 ? Math.floor(it.n / 1000) + 'k' : it.n}</b>` : '';
-  return `<div class="slot full ${extra}"><i>${d.i}</i>${n}${dur}</div>`;
+  const q = it.q ? `<s class="q">${'★'.repeat(it.q)}</s>` : '';
+  const o2 = it.o2 != null && d.o2 ? `<em style="width:${Math.max(0, it.o2 / d.o2) * 100}%;background:#4ab0ff"></em>` : '';
+  return `<div class="slot full ${extra}"><i>${d.i}</i>${n}${dur}${o2}${q}</div>`;
 }
 
 const SHOP = [
@@ -67,6 +69,7 @@ const SHOP = [
   { id: 'cooked_meat', n: 4, p: 10 }, { id: 'water_bottle', n: 2, p: 8 }, { id: 'seed_corn', n: 5, p: 10 }, { id: 'seed_pumpkin', n: 5, p: 15 },
   { id: 'gears', n: 1, p: 30 }, { id: 'pipe', n: 1, p: 25 }, { id: 'spring', n: 1, p: 30 }, { id: 'tarp', n: 1, p: 25 }, { id: 'sewing', n: 1, p: 20 }, { id: 'rope', n: 1, p: 15 },
   { id: 'revolver', n: 1, p: 120 }, { id: 'crossbow', n: 1, p: 90 }, { id: 'hazmat', n: 1, p: 150 }, { id: 'smg', n: 1, p: 350 }, { id: 'beartrap', n: 2, p: 60 }, { id: 'minicopter', n: 1, p: 750 },
+  { id: 'fuse', n: 1, p: 60 }, { id: 'att_flash', n: 1, p: 70 }, { id: 'fertilizer', n: 10, p: 25 }, { id: 'dive_tank', n: 1, p: 100 },
   { id: 'blueprint', n: 1, p: 60 }, { id: 'saddle', n: 1, p: 60 }, { id: 'syringe', n: 2, p: 30 }, { id: 'solar_panel', n: 1, p: 120 }, { id: 'battery_small', n: 1, p: 80 }, { id: 'crude_oil', n: 20, p: 20 }, { id: 'seed_berry', n: 5, p: 10 },
 ];
 
@@ -215,6 +218,9 @@ export class HUD {
       if (e.type === 'airdrop') icon('plane', X(e.x), Z(e.z), 24);
       if (e.type === 'boat') icon('boat', X(e.x), Z(e.z));
       if (e.type === 'minicopter' || e.type === 'car') icon(e.type, X(e.x), Z(e.z));
+      if (e.type === 'scrap_heli') icon('minicopter', X(e.x), Z(e.z));
+      if (e.type === 'rhib' || e.type === 'submarine') icon('boat', X(e.x), Z(e.z));
+      if (e.type === 'hackcrate') icon('lock', X(e.x), Z(e.z), 24);
     }
     if (g.sea && g.sea.ship) { const s = g.sea.ship; icon('boat', X(s.cx), Z(s.cz), 30); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); c.fillText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); }
     if (g.rail && g.rail.path) { c.strokeStyle = '#3a2a1a'; c.lineWidth = 2 * devicePixelRatio; c.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); c.beginPath(); g.rail.path.forEach((p, i) => (i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z)))); c.stroke(); c.setLineDash([]); }
@@ -302,7 +308,13 @@ export class HUD {
         if (this.sel.k === 'w') btns.push('<button data-a="unwear">Çıkar</button>');
         if (this.container) btns.push('<button data-a="move">Aktar ⇄</button>');
         btns.push('<button data-a="drop" class="red">At</button>');
-        info = `<div class="iname">${d.i} ${d.n} ${it.n > 1 ? 'x' + it.n : ''}</div><div class="idesc">${d.d || ''}${it.dur != null && d.dur ? `<br>Dayanıklılık: ${Math.ceil(it.dur)}/${d.dur}` : ''}</div><div class="ibtns">${btns.join('')}</div>`;
+        let attH = '';
+        if (d.gun && !d.gun.rocket) {
+          const on = it.att || [];
+          const have = [...new Set(g.inv.s.filter((x) => x && ITEMS[x.id].att && !on.includes(ITEMS[x.id].att)).map((x) => x.id))];
+          attH = `<div class="sub">Ekler (${on.length}/3)</div><div class="ibtns">${on.map((a) => `<button data-a="att-${a}">${ITEMS['att_' + a].i} ${ITEMS['att_' + a].n} ✖</button>`).join('')}${on.length < 3 ? have.map((k) => `<button data-a="att+${k}" class="green">${ITEMS[k].i} Tak: ${ITEMS[k].n}</button>`).join('') : ''}${!on.length && !have.length ? '<span class="muted">Ek yok — susturucu, dürbün, fener, lazer üret ya da bul.</span>' : ''}</div>`;
+        }
+        info = `<div class="iname">${d.i} ${d.n} ${it.n > 1 ? 'x' + it.n : ''}${it.q ? ' ' + '★'.repeat(it.q) : ''}</div><div class="idesc">${d.d || ''}${it.dur != null && d.dur ? `<br>Dayanıklılık: ${Math.ceil(it.dur)}/${d.dur}` : ''}${it.o2 != null ? `<br>Oksijen: ${Math.ceil(it.o2)} sn` : ''}${d.seed ? `<br>Tohum kalitesi: ${it.q ? '★'.repeat(it.q) : 'normal'} (gübre ve komşu saksılarla artar)` : ''}</div><div class="ibtns">${btns.join('')}</div>${attH}`;
       }
     }
 
@@ -351,6 +363,11 @@ export class HUD {
       if (c.type === 'fish_trap') extra = `<div class="cextra"><div class="muted">İçine yem koy (çiğ et, mantar, mısır, böğürtlen). Her 1.5 dakikada bir yem yer ve balık yakalar.</div></div>`;
       if (c.type === 'autoturret') extra = `<div class="cextra"><div class="muted">Tüfek veya tabanca mermisi koy. ⚡ Elektriğe bağlıyken (8⚡) menzili 40 m'ye çıkar ve daha hızlı ateş eder.</div>${pw}</div>`;
       if (c.type === 'furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🟫 Metal Cevheri → 🔩 Metal Parçası, 🟨 Sülfür Cevheri → 🧂 Sülfür olarak erir. Odun kömüre dönüşür.</div></div>`;
+      if (c.type === 'quarry' || c.type === 'pumpjack') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Durdur' : '▶ Çalıştır'}</button><div class="muted">⛽ Düşük Kalite Yakıt koy. Her 12 sn'de 1 yakıt yakar ve ${c.type === 'quarry' ? '🪨 taş ile 🟫 metal / 🟨 sülfür cevheri' : '🛢️ Ham Petrol'} çıkarır.</div></div>`;
+      if (c.type === 'composter') extra = `<div class="cextra"><div class="muted">İçine 💩 at gübresi, et, balık, mısır, kabak, böğürtlen ya da mantar koy. Her 30 sn'de birini 🧪 Gübreye çevirir.</div></div>`;
+      if (c.type === 'horse') extra = `<div class="cextra"><div class="muted">Yem koy (mısır, böğürtlen, kabak, mantar): yaralı at iyileşir. 🐴 At Zırhı: binerken hasar −%30 · Nal: +%25 hız.</div></div>`;
+      if (c.type === 'stash') extra = `<div class="cextra"><div class="muted">Zula yalnızca çok yakından görünür.</div></div>`;
+      if (c.type === 'uwcrate') extra = `<div class="cextra"><div class="muted">Batık sandık boşalınca ~20 dk sonra yeniden dolar.</div></div>`;
       if (c.type === 'campfire') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun yakıttır (her 3 odun → 1 kömür). İçine koyduğun 🥩 Çiğ Et, ateş yanarken 🍖 Pişmiş Ete dönüşür.</div></div>`;
       right = `${tabs}<div class="grid c6">${cs}</div>${extra}<div class="ibtns"><button data-a="takeall">Hepsini Al</button></div>`;
     } else {
@@ -389,7 +406,7 @@ export class HUD {
         <div class="pleft">
           <div class="ptitle">🎒 Envanter <button class="x" data-a="close">✖</button></div>
           <div class="grid c6">${main}</div>
-          <div class="sub">Giyilenler <span class="muted">· Koruma %${Math.round(g.armor().prot * 100)} · Sıcaklık +${g.armor().warm}</span></div>
+          <div class="sub">Giyilenler <span class="muted">· Koruma %${Math.round(g.armor().prot * 100)}${g.armor().bul ? ` · Mermi +%${Math.round(g.armor().bul * 100)}` : ''}${g.armor().exp ? ` · Patlama +%${Math.round(g.armor().exp * 100)}` : ''} · Sıcaklık +${g.armor().warm}</span></div>
           <div class="grid c6">${WEAR_SLOTS.map((w, i) => (g.wear.s[i] ? slotHTML(g.wear.s[i], selOf('w', i) + 'wear') : `<div class="slot ${selOf('w', i)}wear"><span class="ph">${ITEMS[{ head: 'hide_hood', body: 'burlap_shirt', legs: 'burlap_pants', feet: 'burlap_shoes' }[w]].i}</span></div>`).replace('class="slot', `data-k="w" data-i="${i}" class="slot`)).join('')}</div>
           <div class="sub">Hızlı Çubuk</div>
           <div class="grid c6">${hot}</div>
@@ -428,7 +445,14 @@ export class HUD {
     if (!this.sel) return;
     const inv = this.invOf(this.sel.k), it = inv.s[this.sel.i];
     if (!it) return;
-    if (a === 'use') { g.consume(inv, this.sel.i); if (!inv.s[this.sel.i]) this.sel = null; }
+    if (a.startsWith('att+')) {
+      const k = a.slice(4), A = ITEMS[k] && ITEMS[k].att;
+      it.att = it.att || [];
+      if (A && it.att.length < 3 && !it.att.includes(A) && g.inv.remove(k, 1)) { it.att.push(A); sfx('build'); this.notify(`🔧 ${ITEMS[k].n} takıldı`); }
+    } else if (a.startsWith('att-')) {
+      const A = a.slice(4), k = 'att_' + A;
+      if (it.att && it.att.includes(A)) { it.att = it.att.filter((x) => x !== A); g.give(k, 1); sfx('ui'); }
+    } else if (a === 'use') { g.consume(inv, this.sel.i); if (!inv.s[this.sel.i]) this.sel = null; }
     else if (a === 'wear') {
       moveSlot(inv, this.sel.i, g.wear, WEAR_SLOTS.indexOf(ITEMS[it.id].wear.slot));
       this.sel = null; sfx('ui');
@@ -443,7 +467,7 @@ export class HUD {
     } else if (a === 'split') {
       const empty = inv.s.findIndex((x, i) => !x && (inv !== g.inv || i >= 6));
       const e2 = empty >= 0 ? empty : inv.s.findIndex((x) => !x);
-      if (e2 >= 0) { const h = Math.floor(it.n / 2); it.n -= h; inv.s[e2] = { id: it.id, n: h }; }
+      if (e2 >= 0) { const h = Math.floor(it.n / 2); it.n -= h; inv.s[e2] = { id: it.id, n: h }; if (it.q) inv.s[e2].q = it.q; }
     } else if (a === 'move' && this.container) {
       const other = this.sel.k === 'p' ? this.container.inv : g.inv;
       const left = other.addItem(it);
@@ -503,6 +527,76 @@ export class HUD {
       this.showPopup(html, (p) => {
         if (p === 'x') { this.hidePopup(); return; }
         g.researchItem(p.slice(1)); render();
+      });
+    };
+    render();
+  }
+
+  // Yaralı düşme ekranı
+  wounded(g) {
+    const w = g.wounded; if (!w) return;
+    const med = ['syringe', 'medkit'].find((k) => g.inv.count(k) > 0);
+    const html = `<div class="ptitle">🩸 Yaralı düştün!</div><div class="muted">Kan kaybediyorsun. <b id="wnd-t">${Math.ceil(w.t)}</b> sn içinde kalkamazsan öleceksin.</div>
+      <div class="ibtns"><button data-p="up" class="green" id="wnd-up">${med ? `${ITEMS[med].i} ${ITEMS[med].n} ile kalk (kesin)` : '💪 Kalkmayı dene (%35)'}</button><button data-p="die" class="red">💀 Pes et</button></div>`;
+    this.showPopup(html, (p) => { if (p === 'up') g.tryGetUp(); else if (p === 'die') g.giveUp(); });
+    this.popup.onclick = null;
+  }
+  woundTick(g) {
+    const w = g.wounded, t = this.popup.querySelector('#wnd-t'), b = this.popup.querySelector('#wnd-up');
+    if (!w || !t) return;
+    const s = String(Math.ceil(w.t)); if (t.textContent !== s) t.textContent = s;
+    if (b) b.classList.toggle('off', w.cd > 0);
+  }
+
+  // Tabela yazısı
+  signEdit(text, done) {
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    this.showPopup(`<div class="ptitle">📜 Tabelaya yaz <button class="x" data-p="x">✖</button></div><input id="sign-in" type="text" maxlength="60" value="${esc(text)}" style="width:100%;font-size:16px;padding:8px;background:#2a221c;color:#f0e6d6;border:1px solid #4a3d30;border-radius:4px"><div class="ibtns"><button data-p="ok" class="green">✔ Kaydet</button><button data-p="clr">Temizle</button></div>`, (p) => {
+      const inp = this.popup.querySelector('#sign-in');
+      if (p === 'clr') { inp.value = ''; return; }
+      if (p === 'ok') { const v = inp.value.trim(); this.hidePopup(); done(v); return; }
+      this.hidePopup();
+    });
+    const inp = this.popup.querySelector('#sign-in');
+    if (inp) { inp.onkeydown = (e) => { if (e.key === 'Enter') { const v = inp.value.trim(); this.hidePopup(); done(v); } }; setTimeout(() => inp.focus(), 50); }
+  }
+
+  // Güvenli kasaba tüccarı
+  trade(T) {
+    const g = this.g;
+    const render = () => {
+      const rows = T.list.map((t, i) => {
+        const can = g.inv.has(t.give);
+        const giv = Object.keys(t.give).map((k) => `${t.give[k]} ${ITEMS[k].i}`).join(' + ');
+        return `<button data-p="t${i}" class="shoprow ${can ? '' : 'off'}"><i>${ITEMS[t.get[0]].i}</i><span>${ITEMS[t.get[0]].n}${t.get[1] > 1 ? ' x' + t.get[1] : ''}</span><b>${giv}</b></button>`;
+      }).join('');
+      const keep = this.popup.querySelector('.shop'); const st = keep ? keep.scrollTop : 0;
+      this.showPopup(`<div class="ptitle">🛒 ${T.n} <span class="muted">· Hurdan: <b>${g.inv.count('scrap')}</b></span> <button class="x" data-p="x">✖</button></div><div class="muted">Sağdakini ver, soldakini al.</div><div class="shop">${rows}</div>`, (p) => {
+        if (p === 'x') { this.hidePopup(); return; }
+        const t = T.list[Number(p.slice(1))];
+        if (!t || !g.inv.has(t.give)) { this.notify('Yeterli eşyan yok', 'warn'); sfx('hurt'); return; }
+        g.inv.take(t.give); g.give(t.get[0], t.get[1]); sfx('pick');
+        render();
+      });
+      const sh = this.popup.querySelector('.shop'); if (sh) sh.scrollTop = st;
+    };
+    render();
+  }
+
+  // Karışım masası
+  mixMenu(TEAS) {
+    const g = this.g;
+    const render = () => {
+      const rows = TEAS.map((t, i) => {
+        const can = g.inv.has(t.cost);
+        return `<button data-p="m${i}" class="shoprow ${can ? '' : 'off'}"><i>${ITEMS[t.id].i}</i><span>${ITEMS[t.id].n}<br><small class="muted">${ITEMS[t.id].d}</small></span><b>${Object.keys(t.cost).map((k) => `${t.cost[k]} ${ITEMS[k].i}`).join(' ')}</b></button>`;
+      }).join('');
+      this.showPopup(`<div class="ptitle">⚗️ Karışım Masası <button class="x" data-p="x">✖</button></div><div class="shop">${rows}</div>`, (p) => {
+        if (p === 'x') { this.hidePopup(); return; }
+        const t = TEAS[Number(p.slice(1))];
+        if (!t || !g.inv.has(t.cost)) { this.notify('Malzemen eksik', 'warn'); sfx('hurt'); return; }
+        g.inv.take(t.cost); g.give(t.id, 1); sfx('drink');
+        render();
       });
     };
     render();
