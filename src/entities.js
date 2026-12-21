@@ -1,6 +1,6 @@
 // Yerleştirilebilir eşyalar ve yerdeki çantalar: kamp ateşi, sandık, uyku tulumu, ölüm çantası, düşen eşya
 import * as THREE from 'three';
-import { Inventory, ITEMS } from './items.js';
+import { Inventory, ITEMS, SMELT } from './items.js';
 import { boxTexture, hdMaterial } from './textures.js';
 import { arrowMesh, buildModel } from './animals.js';
 import { RECYCLE } from './loot.js';
@@ -531,6 +531,7 @@ export class Entities {
   }
 
   update(dt, t, game) {
+    const cl = !!(game && game.isClient), sdt = cl ? 0 : dt; // istemcide üretim sunucudan gelir
     for (const e of this.list.slice()) {
       if (updateExtra(this, e, dt, t, game)) continue;
       if (e.type === 'planter') {
@@ -546,14 +547,14 @@ export class Entities {
       }
       if (e.type === 'watercatch') {
         const rain = game && game.weather ? game.weather.k : 0;
-        e.acc = (e.acc || 0) + dt * (1 + rain * 5);
+        e.acc = (e.acc || 0) + sdt * (1 + rain * 5);
         if (e.acc >= 120) { e.acc = 0; if (e.inv.add('water_bottle', 1) === 0 && game) game.onContainerChanged(e); }
         e.wMesh.position.y = 0.12 + Math.min(1, e.inv.count('water_bottle') / 10 + e.acc / 1200) * 0.75;
         continue;
       }
       if (e.type === 'recycler') {
         if (e.on) {
-          e.burn = (e.burn || 0) + dt;
+          e.burn = (e.burn || 0) + sdt;
           if (e.burn >= 2) {
             e.burn = 0;
             const i = e.inv.s.findIndex((x) => x && RECYCLE[x.id]);
@@ -571,14 +572,14 @@ export class Entities {
       }
       if (e.type === 'furnace' || e.type === 'large_furnace') {
         if (e.on) {
-          e.burn = (e.burn || 0) + dt;
+          e.burn = (e.burn || 0) + sdt;
           if (e.burn >= 3) {
             e.burn = 0;
             if (e.inv.remove('wood', 1)) {
               e.coal = (e.coal || 0) + 1;
               if (e.coal >= 3) { e.coal = 0; e.inv.add('charcoal', 1); }
               let n = e.type === 'large_furnace' ? 8 : 2;
-              for (const [from, to] of [['metal_ore', 'metal_frag'], ['sulfur_ore', 'sulfur']]) {
+              for (const [from, to] of SMELT) {
                 const c = Math.min(n, e.inv.count(from));
                 if (c > 0 && e.inv.add(to, c) === 0) { e.inv.remove(from, c); n -= c; }
               }
@@ -591,7 +592,7 @@ export class Entities {
         continue;
       }
       if (e.type === 'horse') {
-        e.acc = (e.acc || 0) + dt;
+        e.acc = (e.acc || 0) + sdt;
         if (e.acc >= 60) {
           e.acc = 0;
           const food = ['corn', 'berry', 'pumpkin', 'mushroom', 'seed_hemp'].find((k) => e.inv.count(k) > 0);
@@ -610,10 +611,10 @@ export class Entities {
       if (e.type === 'electric_furnace') {
         e.fire.visible = !!(e.powered && e.on);
         if (e.powered && e.on) {
-          e.burn = (e.burn || 0) + dt;
+          e.burn = (e.burn || 0) + sdt;
           if (e.burn >= 3) {
             e.burn = 0; let n = 3;
-            for (const [from, to] of [['metal_ore', 'metal_frag'], ['sulfur_ore', 'sulfur']]) { const c = Math.min(n, e.inv.count(from)); if (c > 0 && e.inv.add(to, c) === 0) { e.inv.remove(from, c); n -= c; } }
+            for (const [from, to] of SMELT) { const c = Math.min(n, e.inv.count(from)); if (c > 0 && e.inv.add(to, c) === 0) { e.inv.remove(from, c); n -= c; } }
             if (game) game.onContainerChanged(e);
           }
         }
@@ -621,12 +622,12 @@ export class Entities {
       }
       if (e.type === 'water_purifier') {
         if (e.led) e.led.material = e.powered && e.on ? this.mats.greenGlow : this.mats.redGlow;
-        if (e.powered && e.on) { e.acc = (e.acc || 0) + dt; if (e.acc >= 45) { e.acc = 0; if (e.inv.add('water_bottle', 1) === 0 && game) game.onContainerChanged(e); } }
+        if (e.powered && e.on) { e.acc = (e.acc || 0) + sdt; if (e.acc >= 45) { e.acc = 0; if (e.inv.add('water_bottle', 1) === 0 && game) game.onContainerChanged(e); } }
         continue;
       }
       if (e.type === 'refinery') {
         if (e.on) {
-          e.burn = (e.burn || 0) + dt;
+          e.burn = (e.burn || 0) + sdt;
           if (e.burn >= 4) {
             e.burn = 0;
             if (e.inv.remove('wood', 1)) {
@@ -640,13 +641,13 @@ export class Entities {
         continue;
       }
       if (e.type === 'lantern') {
-        if (e.on) { e.burn = (e.burn || 0) + dt; if (e.burn >= 90) { e.burn = 0; if (!e.inv.remove('lowgrade', 1)) e.on = false; if (game) game.onContainerChanged(e); } }
+        if (e.on) { e.burn = (e.burn || 0) + sdt; if (e.burn >= 90) { e.burn = 0; if (!e.inv.remove('lowgrade', 1)) e.on = false; if (game) game.onContainerChanged(e); } }
         e.fire.visible = !!e.on;
         continue;
       }
       if (e.type === 'campfire' || e.type === 'bbq') {
         if (e.on) {
-          e.burn = (e.burn || 0) + dt;
+          e.burn = (e.burn || 0) + sdt;
           if (e.burn >= 4) {
             e.burn = 0;
             if (e.inv.remove('wood', 1)) {
@@ -655,7 +656,7 @@ export class Entities {
               if (game) game.onContainerChanged(e);
             } else { e.on = false; if (game) game.onContainerChanged(e); }
           }
-          e.cookT = (e.cookT || 0) + dt;
+          e.cookT = (e.cookT || 0) + sdt;
           if (e.cookT >= 7) {
             e.cookT = 0;
             for (let rep = e.type === 'bbq' ? 3 : 1; rep > 0; rep--) {
@@ -671,6 +672,8 @@ export class Entities {
           e.fire.scale.set(s, 0.85 + Math.sin(t * 13 + e.id * 3) * 0.15, s);
         }
         e.fire.visible = !!e.on;
+      } else if (cl) {
+        // istemci: boş çantayı sunucu kaldırır
       } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') && e.inv && e.inv.isEmpty()) {
         this.remove(e);
       } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow' || e.type === 'airdrop') && e.expire && game && game.time.total > e.expire) {
@@ -681,7 +684,7 @@ export class Entities {
 
   serialize() {
     return this.list.filter((e) => !e.mon).map((e) => ({
-      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, charge: e.charge, hpH: e.hpH, fert: e.fert, expire: e.expire, hp: e.hp, text: e.text, q: e.q, fu: e.fu, open: e.open, items: e.inv ? e.inv.toJSON() : undefined,
+      id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, rot: e.rot, pit: e.pit, on: e.on, falling: e.falling, ground: e.ground, crop: e.crop, grow: e.grow, acc: e.acc, charge: e.charge, hpH: e.hpH, fert: e.fert, expire: e.expire, hp: e.hp, text: e.text, own: e.own, auth: e.auth, corpse: e.corpse, refill: e.type === 'lockedcrate' ? e.refill : undefined, q: e.q, fu: e.fu, open: e.open, items: e.inv ? e.inv.toJSON() : undefined,
     }));
   }
 

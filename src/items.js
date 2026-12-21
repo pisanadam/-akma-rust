@@ -4,8 +4,8 @@ import { itemIcon } from './icons.js';
 export const ITEMS = {
   wood: { n: 'Odun', i: '🪵', s: 1000, d: 'İnşa ve üretim için temel malzeme. Ağaçlara vurarak toplanır.' },
   stone: { n: 'Taş', i: '🪨', s: 1000, d: 'Taş kayalarından ve taş yığınlarından toplanır.' },
-  metal_ore: { n: 'Metal Cevheri', i: '🟫', s: 1000, d: 'Paslı damarlı kayalardan çıkar. (Fırın ileriki aşamada)' },
-  sulfur_ore: { n: 'Sülfür Cevheri', i: '🟨', s: 1000, d: 'Sarı damarlı kayalardan çıkar. (İleriki aşamada barut)' },
+  metal_ore: { n: 'Metal Cevheri', i: '🟫', s: 1000, d: 'Paslı damarlı kayalardan çıkar. Fırında eritilir.' },
+  sulfur_ore: { n: 'Sülfür Cevheri', i: '🟨', s: 1000, d: 'Sarı damarlı kayalardan çıkar. Fırında eritilir, barut yapımında kullanılır.' },
   cloth: { n: 'Kumaş', i: '🧶', s: 1000, d: 'Kenevir bitkilerinden toplanır.' },
   charcoal: { n: 'Kömür', i: '⚫', s: 1000, d: 'Kamp ateşinde odun yanınca oluşur.' },
   mushroom: { n: 'Mantar', i: '🍄', s: 10, d: 'Ormanlık alanlarda yetişir. Açlığı biraz giderir.', food: { f: 14, w: 3, h: 3 } },
@@ -16,7 +16,7 @@ export const ITEMS = {
   fish_cooked_big: { n: 'Pişmiş Büyük Balık', i: '🍱', s: 10, d: 'Çok doyurucu.', food: { f: 45, w: 6, h: 10 } },
   fishing_rod: { n: 'Olta', i: '🎣', s: 1, d: 'Suya nişan al ve at. Şamandıra batınca hemen Vur tuşuna bas!', rod: 1 },
   cooked_meat: { n: 'Pişmiş Et', i: '🍖', s: 20, d: 'Doyurucu ve sağlıklı.', food: { f: 32, w: 2, h: 8 } },
-  leather: { n: 'Deri', i: '🟤', s: 1000, d: 'Hayvan derisi. (Kıyafetler ileriki aşamada)' },
+  leather: { n: 'Deri', i: '🟤', s: 1000, d: 'Hayvan derisi. Kıyafet yapımında kullanılır.' },
   arrow: { n: 'Tahta Ok', i: '➶', s: 64, d: 'Av Yayı ile atılır. Yere saplanan oklar geri toplanabilir.' },
   metal_frag: { n: 'Metal Parçası', i: '🔩', s: 1000, d: 'Fırında metal cevheri eritilerek elde edilir.' },
   sulfur: { n: 'Sülfür', i: '🧂', s: 1000, d: 'Fırında sülfür cevheri eritilerek elde edilir.' },
@@ -146,7 +146,7 @@ export const ITEMS = {
   thompson: { n: 'Kesatura', i: '🔫', s: 1, dur: 400, d: 'Tam otomatik, isabetli. Tabanca mermisi, 20 atım. (Tezgâh 2)', gun: { dmg: 28, cd: 0.12, mag: 20, reload: 2.6, speed: 170, ammo: 'ammo_pistol', spread: 0.02, recoil: 0.014 } },
   python: { n: 'Büyük Altıpatlar', i: '🔫', s: 1, dur: 300, d: 'Çok güçlü altı atımlık. Tabanca mermisi. (Tezgâh 2)', gun: { dmg: 55, cd: 0.4, mag: 6, reload: 2.6, speed: 170, ammo: 'ammo_pistol', spread: 0.008, recoil: 0.06 } },
   lmg: { n: 'Ağır Makineli', i: '🔫', s: 1, dur: 600, d: '100 mermilik dev şarjör. Tüfek mermisi. (Tezgâh 3)', gun: { dmg: 38, cd: 0.11, mag: 100, reload: 5, speed: 240, ammo: 'ammo_rifle', spread: 0.03, recoil: 0.018 } },
-  molotov: { n: 'Molotof', i: '🍾', s: 10, d: 'At, çarptığı yerde patlayıp yakar.', throw: { fuse: 2, r: 3.5, dmg: 70, build: 25 } },
+  molotov: { n: 'Molotof', i: '🍾', s: 10, d: 'At, çarptığı yerde patlar ve 9 saniye boyunca yakar.', throw: { fuse: 4, r: 3, dmg: 45, build: 20, impact: 1, grav: 1, fire: [2.8, 9, 12] } },
   saddle: { n: 'Eyer', i: '🐴', s: 1, d: 'Yabani bir ata yaklaş ve Etkileşim ile eyerle. Sonra binebilirsin.' },
   horse_dung: { n: 'At Gübresi', i: '💩', s: 100, d: 'Saksıya koyunca bitkiler iki kat hızlı büyür (elinde tutup saksıya Etkileşim).' },
   car: { n: 'Araba', i: '🚗', s: 1, d: 'Yere koy, Etkileşim ile bin. Düşük Kalite Yakıtla çalışır. Eğilip Etkileşim: bagaj/yakıt.', deploy: 'car' },
@@ -193,8 +193,38 @@ export const ITEMS = {
   tea_scrap: { n: 'Hurdacı Çayı', i: '🍵', s: 5, d: '10 dk boyunca variller ve sandıklardan 2 kat hurda.', food: { f: 2, w: 15, h: 0 }, buff: { k: 'scrap', t: 600 } },
   horse_armor: { n: 'At Zırhı', i: '🐴', s: 1, d: 'Atın heybesine koy: binerken aldığın hasar %30 azalır.' },
   horse_shoes: { n: 'Nal', i: '🐴', s: 1, d: 'Atın heybesine koy: at %25 daha hızlı koşar.' },
+  // --- v0.17: yüksek kaliteli metal ve onarım ---
+  hq_ore: { n: 'Yüksek Kaliteli Cevher', i: '💎', s: 100, d: 'Metal kayaları tükenince az miktarda çıkar. Fırında eritilir.' },
+  hqm: { n: 'Yüksek Kaliteli Metal', i: '💠', s: 100, d: 'Zırhlı yapı kademesi, zırhlı kapı ve en iyi zırhlar için gerekir. Fırında eritilir ya da askerî sandıklardan çıkar.' },
+  door_armored: { n: 'Zırhlı Kapı', i: '🚪', s: 2, d: 'En sağlam kapı. Kapı çerçevesine takılır. (Tezgâh 3)', deploy: 'door' },
+  repair_bench: { n: 'Tamir Tezgâhı', i: '🔧', s: 1, d: 'Yıpranan alet, silah ve zırhları malzeme karşılığı onarır; silah ve giysilere kaplama uygular.', deploy: 'repair_bench' },
+  hqm_mask: { n: 'Zırhlı Maske', i: '🪖', s: 1, d: 'En iyi baş koruması. Kafa vuruşlarının etkisini de azaltır. (Tezgâh 3)', wear: { slot: 'head', prot: 0.32, warm: -1, bul: 0.14, hs: 0.35 } },
+  hqm_plate: { n: 'Zırhlı Göğüslük', i: '🛡️', s: 1, d: 'En iyi gövde koruması. (Tezgâh 3)', wear: { slot: 'body', prot: 0.38, warm: -2, bul: 0.16, exp: 0.1 } },
+  // --- v0.17: özel mühimmat ---
+  ammo_pistol_hv: { n: 'Delici Tabanca Mermisi', i: '•', s: 128, d: 'Daha hızlı gider, zırhın yarısını yok sayar.', av: { for: 'ammo_pistol', t: 'Delici', sp: 1.35, pierce: 1 } },
+  ammo_pistol_inc: { n: 'Yangın Tabanca Mermisi', i: '•', s: 128, d: 'Vurduğunu tutuşturur.', av: { for: 'ammo_pistol', t: 'Yangın', sp: 0.9, dmg: 0.85, fire: 1 } },
+  ammo_rifle_hv: { n: 'Delici Tüfek Mermisi', i: '▪', s: 128, d: 'Çok hızlı; zırhı deler, bir hedefin arkasına geçer. Tank ve helikoptere daha etkili.', av: { for: 'ammo_rifle', t: 'Delici', sp: 1.35, pierce: 1 } },
+  ammo_rifle_inc: { n: 'Yangın Tüfek Mermisi', i: '▪', s: 128, d: 'Vurduğunu tutuşturur, bazen yeri de yakar.', av: { for: 'ammo_rifle', t: 'Yangın', sp: 0.9, dmg: 0.85, fire: 1 } },
+  ammo_rifle_exp: { n: 'Patlayıcı Tüfek Mermisi', i: '▪', s: 128, d: 'Çarptığı yerde küçük patlama: yapılara ve kapılara hasar verir. Silahı iki kat yıpratır. (Tezgâh 3)', av: { for: 'ammo_rifle', t: 'Patlayıcı', sp: 0.85, exp: { r: 1.6, dmg: 14, build: 12 }, wear: 2 } },
+  ammo_shell_slug: { n: 'Tek Kurşun Fişeği', i: '🧨', s: 64, d: 'Saçma yerine tek ağır kurşun: uzun menzil, isabetli.', av: { for: 'ammo_shell', t: 'Tek Kurşun', slug: 1, sp: 1.3 } },
+  ammo_shell_inc: { n: 'Yangın Fişeği', i: '🧨', s: 64, d: 'Yakın mesafede hedefi ve yeri tutuşturur.', av: { for: 'ammo_shell', t: 'Yangın', dmg: 0.75, fire: 1 } },
+  arrow_hv: { n: 'Hızlı Ok', i: '➶', s: 64, d: 'Metal uçlu hafif ok: çok daha hızlı ve uzağa gider.', av: { for: 'arrow', t: 'Hızlı', sp: 1.45, dmg: 0.8 } },
+  arrow_fire: { n: 'Ateşli Ok', i: '➶', s: 64, d: 'Vurduğu hedefi ve yeri tutuşturur.', av: { for: 'arrow', t: 'Ateşli', sp: 0.9, dmg: 0.85, fire: 1 } },
+  rocket_hv: { n: 'Hızlı Roket', i: '🚀', s: 3, d: 'Çok hızlı ve düz gider; helikopter ve tanka karşı ideal. Yapılara daha az zarar.', av: { for: 'rocket', t: 'Hızlı', sp: 2.4 }, proj: { fuse: 5, r: 3.5, dmg: 95, build: 160, impact: 1, grav: 0.03 } },
+  rocket_inc: { n: 'Yangın Roketi', i: '🚀', s: 3, d: 'Çarptığı yeri 14 saniye boyunca yakar.', av: { for: 'rocket', t: 'Yangın' }, proj: { fuse: 6, r: 3.5, dmg: 45, build: 60, impact: 1, grav: 0.12, fire: [3.6, 14, 14] } },
+  // --- v0.17: taktik ekipman ---
+  smoke_grenade: { n: 'Sis Bombası', i: '🌫️', s: 10, d: 'At; 25 saniye yoğun duman çıkarır. Duman arkasını kimse göremez, haydut ve taretler nişan alamaz.', throw: { fuse: 1.6, r: 4.5, dmg: 0, build: 0, smoke: 25 } },
+  flashbang: { n: 'Flaş Bombası', i: '💥', s: 10, d: 'Yakındakileri kör edip sersemletir. Sen de bakma!', throw: { fuse: 1.8, r: 16, dmg: 0, build: 0, flash: 5 } },
+  nvg: { n: 'Gece Görüş Gözlüğü', i: '🥽', s: 1, dur: 900, d: 'Başa tak: 👁️ tuşu ile gece görüşünü aç/kapat. Açıkken pili tükenir (15 dk); tamir tezgâhında yenilenir. (Tezgâh 2)', wear: { slot: 'head', prot: 0.04, warm: 0, nv: 1 } },
+  binoculars: { n: 'El Dürbünü', i: '🔭', s: 1, d: 'Vur tuşu ile bak. Uzaklığı gösterir; Yapı tuşu ile baktığın yeri haritada işaretlersin.', bino: 1 },
 };
 for (const k of ['bandage', 'medkit', 'rad_pills']) ITEMS[k].med = 1;
+// Fırında eriyenler
+export const SMELT = [['metal_ore', 'metal_frag'], ['sulfur_ore', 'sulfur'], ['hq_ore', 'hqm']];
+// Bir silahın kabul ettiği mühimmatlar (ilki standart)
+export function ammoKinds(base) { return [base].concat(Object.keys(ITEMS).filter((k) => ITEMS[k].av && ITEMS[k].av.for === base)); }
+// Silahta seçili mühimmat türü
+export function ammoOf(it, base) { return it && it.at && ITEMS[it.at] && ITEMS[it.at].av && ITEMS[it.at].av.for === base ? it.at : base; }
 
 // Emoji yerine özel çizilmiş SVG ikonlar
 for (const k in ITEMS) ITEMS[k].i = itemIcon(k);
@@ -335,6 +365,25 @@ export const RECIPES = [
   { id: 'mixing_table', cost: { wood: 200, metal_frag: 75 }, t: 6, cat: 'Eşyalar', wb: 1 },
   { id: 'horse_armor', cost: { wood: 200, leather: 40, metal_frag: 100 }, t: 8, cat: 'Araçlar', wb: 1 },
   { id: 'horse_shoes', cost: { metal_frag: 50 }, t: 4, cat: 'Araçlar', wb: 1 },
+  { id: 'repair_bench', cost: { metal_frag: 125 }, t: 6, cat: 'Eşyalar' },
+  { id: 'door_armored', cost: { hqm: 20, gears: 5 }, t: 14, cat: 'İnşa', wb: 3 },
+  { id: 'hqm_mask', cost: { hqm: 15, leather: 50, sewing: 3 }, t: 12, cat: 'Giyim', wb: 3 },
+  { id: 'hqm_plate', cost: { hqm: 25, leather: 50, sewing: 4 }, t: 15, cat: 'Giyim', wb: 3 },
+  { id: 'nvg', cost: { metal_frag: 100, scrap: 60, hqm: 3 }, t: 10, cat: 'Giyim', wb: 2 },
+  { id: 'binoculars', cost: { metal_frag: 50, scrap: 15 }, t: 5, cat: 'Aletler', wb: 1 },
+  { id: 'ammo_pistol_hv', cost: { metal_frag: 10, gunpowder: 15 }, t: 2, cat: 'Silahlar', wb: 1, out: 4 },
+  { id: 'ammo_pistol_inc', cost: { metal_frag: 10, gunpowder: 8, sulfur: 5 }, t: 2, cat: 'Silahlar', wb: 1, out: 4 },
+  { id: 'ammo_rifle_hv', cost: { metal_frag: 10, gunpowder: 20 }, t: 3, cat: 'Silahlar', wb: 2, out: 3 },
+  { id: 'ammo_rifle_inc', cost: { metal_frag: 10, gunpowder: 15, sulfur: 5 }, t: 3, cat: 'Silahlar', wb: 2, out: 3 },
+  { id: 'ammo_rifle_exp', cost: { metal_frag: 10, gunpowder: 25, sulfur: 10 }, t: 3, cat: 'Silahlar', wb: 3, out: 2 },
+  { id: 'ammo_shell_slug', cost: { metal_frag: 8, gunpowder: 5 }, t: 2, cat: 'Silahlar', wb: 1, out: 2 },
+  { id: 'ammo_shell_inc', cost: { metal_frag: 5, gunpowder: 8, sulfur: 5 }, t: 2, cat: 'Silahlar', wb: 1, out: 2 },
+  { id: 'arrow_hv', cost: { wood: 25, metal_frag: 6 }, t: 1.5, cat: 'Silahlar', out: 3 },
+  { id: 'arrow_fire', cost: { arrow: 2, cloth: 2, lowgrade: 2 }, t: 1.5, cat: 'Silahlar', out: 2 },
+  { id: 'rocket_hv', cost: { metal_frag: 40, gunpowder: 100, pipe: 1 }, t: 10, cat: 'Patlayıcı', wb: 3 },
+  { id: 'rocket_inc', cost: { metal_frag: 40, gunpowder: 100, lowgrade: 50, pipe: 1 }, t: 10, cat: 'Patlayıcı', wb: 3 },
+  { id: 'smoke_grenade', cost: { metal_frag: 15, gunpowder: 20 }, t: 5, cat: 'Patlayıcı', wb: 1 },
+  { id: 'flashbang', cost: { metal_frag: 20, gunpowder: 30 }, t: 5, cat: 'Patlayıcı', wb: 2 },
 ];
 // Karışım masası tarifleri (çaylar)
 export const TEAS = [

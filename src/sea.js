@@ -105,7 +105,7 @@ export class CargoShip {
       deck: (x, z) => this.onDeck(x, z, 0.6), deckY: () => DECK };
     s.sci = SCI.slice(0, saved ? saved.sci ?? SCI.length : SCI.length).map(([u, v]) => { const p = this.w(u, v); return g.animals.spawnScientist(p.x, DECK, p.z, home); });
     s.mesh.position.set(s.cx, 0, s.cz);
-    if (!saved) g.hud.notify('🚢 Kargo gemisi adanın açıklarından geçiyor! Güvertede askerî sandıklar ve bilim adamları var — yanlarındaki merdivenlerle çık.', 'big');
+    if (!saved) g.announce('🚢 Kargo gemisi adanın açıklarından geçiyor! Güvertede askerî sandıklar ve bilim adamları var — yanlarındaki merdivenlerle çık.', 'big');
     return true;
   }
 
@@ -139,8 +139,18 @@ export class CargoShip {
     this.next = g.time.total + 2400 + Math.random() * 1800;
   }
 
+  // Ağ: gemi durumu (sunucu → istemci)
+  snap() { const s = this.ship; return s ? [+s.th.toFixed(4), +s.D.toFixed(2), +s.u.toFixed(2), s.anchored && s.anchorT > 0 ? 1 : 0] : 0; }
+  mirror(a) {
+    if (!a) { if (this.ship) this.end(); return; }
+    if (!this.ship) this.start({ th: a[0], D: a[1], u: a[2], anchorT: 0, anchored: true, crates: CRATES.map(() => null), sci: 0 });
+    this.ship.nu = a[2]; this.ship.stop = !!a[3];
+  }
+  // güverteye bağlı eşya (gemiyle birlikte gider)
+  attach(e) { const s = this.ship; if (!s) return; const dx = e.x - s.cx, dz = e.z - s.cz; e._u = dx * s.cos - dz * s.sin; e._v = dx * s.sin + dz * s.cos; }
   update(dt) {
     const g = this.g;
+    if (!this.ship && g.isClient) return;
     if (!this.ship) {
       if (g.time.total >= this.next) { if (!this.start()) this.next = g.time.total + 1800; }
       return;
@@ -148,10 +158,13 @@ export class CargoShip {
     const s = this.ship;
     const mid = Math.abs(s.u) < 4;
     let sp = 3.5;
-    if (mid && s.anchorT > 0) {
+    if (g.isClient) {
+      if (s.stop) sp = 0;
+      if (s.nu != null) { s.nu += sp * dt; const d = s.nu - s.u; if (Math.abs(d) > 12) s.u = s.nu; else sp += d * 0.8; }
+    } else if (mid && s.anchorT > 0) {
       sp = 0; s.anchorT -= dt;
-      if (!s.anchored) { s.anchored = true; g.hud.notify('⚓ Kargo gemisi demir attı — 4 dakika sonra yola çıkacak.'); }
-      if (s.anchorT <= 0) g.hud.notify('🚢 Kargo gemisi yeniden yola çıktı!');
+      if (!s.anchored) { s.anchored = true; g.announce('⚓ Kargo gemisi demir attı — 4 dakika sonra yola çıkacak.'); }
+      if (s.anchorT <= 0) g.announce('🚢 Kargo gemisi yeniden yola çıktı!');
     }
     const ox = s.cx, oz = s.cz;
     s.u += sp * dt;
@@ -163,11 +176,11 @@ export class CargoShip {
       if (!g.boat && P.y > -2.5 && P.y < DECK + 20 && (this.onDeck(P.x, P.z, -1.2))) { P.x += dx; P.z += dz; }
       for (const b of s.boxes) { b[0] += dx; b[3] += dx; b[2] += dz; b[5] += dz; }
       s.mesh.position.set(s.cx, 0, s.cz);
-      for (const e of s.ents.concat(s.home.carry)) { e.x += dx; e.z += dz; if (e.mesh) e.mesh.position.set(e.x, e.y, e.z); }
+      for (const e of g.ents.list) if (e._u != null) { const p = this.w(e._u, e._v); e.x = p.x; e.z = p.z; if (e.mesh) e.mesh.position.set(e.x, e.y, e.z); }
       for (const a of g.animals.list) if (a.home === s.home) { a.x += dx; a.z += dz; a.tx += dx; a.tz += dz; a.g.position.set(a.x, a.y, a.z); }
       s.home.x = s.cx; s.home.z = s.cz;
     } else s.mesh.position.set(s.cx, 0, s.cz);
     s.mesh.position.y = Math.sin(g.time.total * 0.6) * 0.05;
-    if (s.u > s.L) this.end();
+    if (s.u > s.L && !g.isClient) this.end();
   }
 }

@@ -166,7 +166,11 @@ export class Menu {
       <div class="lbl">FPS Sınırı (pil tasarrufu)</div><div class="seg" id="s-cap">${[[0, 'Sınırsız'], [30, '30'], [45, '45'], [60, '60']].map(([v, n]) => `<button data-c="${v}" class="${(s.fpsCap || 0) === v ? 'on' : ''}">${n}</button>`).join('')}</div>
       ${tog('s-fps', 'FPS Göster', s.showFps)}
       <div class="sh">🔊 Ses</div>
-      ${slider('s-vol', 'Ses Seviyesi', 0, 1, 0.05, s.volume, pct)}
+      ${slider('s-vol', 'Ana Ses', 0, 1, 0.05, s.volume, pct)}
+      ${slider('s-amb', 'Ortam (rüzgâr, yağmur, deniz)', 0, 1, 0.05, s.volAmb, pct)}
+      ${slider('s-mus', 'Müzik', 0, 1, 0.05, s.volMus, pct)}
+      <div class="sh">📋 Oyun</div>
+      ${tog('s-qst', 'Başlangıç Görevlerini Göster', s.quests)}
       </div><div>
       <div class="sh">🎮 Kontroller</div>
       ${slider('s-sens', 'Bakış Hassasiyeti', 0.2, 3, 0.05, s.sens, (v) => Number(v).toFixed(2))}
@@ -184,16 +188,16 @@ export class Menu {
     });
     const hook = (id, key, fmt, num = true) => {
       const inp = this.el.querySelector('#' + id);
-      inp.oninput = () => { s[key] = num ? Number(inp.value) : inp.value; this.el.querySelector(`#${id}-v`).textContent = fmt(s[key]); if (key === 'volume') setVolume(s.volume); };
+      inp.oninput = () => { s[key] = num ? Number(inp.value) : inp.value; this.el.querySelector(`#${id}-v`).textContent = fmt(s[key]); if (key.startsWith('vol')) setVolume(s); };
       inp.onchange = () => { if (['renderScale', 'viewDist', 'fov'].includes(key)) s.quality = 'custom'; changed(); };
     };
     hook('s-rs', 'renderScale', pct); hook('s-vd', 'viewDist', (v) => v + ' m'); hook('s-fov', 'fov', (v) => v + '°');
-    hook('s-vol', 'volume', pct); hook('s-sens', 'sens', (v) => Number(v).toFixed(2)); hook('s-bs', 'btnScale', pct); hook('s-bo', 'btnOpacity', pct);
+    hook('s-vol', 'volume', pct); hook('s-amb', 'volAmb', pct); hook('s-mus', 'volMus', pct); hook('s-sens', 'sens', (v) => Number(v).toFixed(2)); hook('s-bs', 'btnScale', pct); hook('s-bo', 'btnOpacity', pct);
     const tg = (id, key) => {
       const b = this.el.querySelector('#' + id);
       b.onclick = () => { s[key] = !s[key]; b.classList.toggle('on', s[key]); b.textContent = s[key] ? 'Açık' : 'Kapalı'; if (key === 'shadows') s.quality = 'custom'; changed(); sfx('ui'); };
     };
-    tg('s-sh', 'shadows'); tg('s-lite', 'lite'); tg('s-ar', 'autoRes'); tg('s-fps', 'showFps');
+    tg('s-sh', 'shadows'); tg('s-lite', 'lite'); tg('s-ar', 'autoRes'); tg('s-fps', 'showFps'); tg('s-qst', 'quests');
     this.el.querySelectorAll('#s-tex button').forEach((b) => { b.onclick = () => { s.tex = b.dataset.t; s.quality = 'custom'; changed(); this.settings(); sfx('ui'); }; });
     this.el.querySelectorAll('#s-gr button').forEach((b) => { b.onclick = () => { s.grass = Number(b.dataset.g); s.quality = 'custom'; changed(); this.settings(); sfx('ui'); }; });
     this.el.querySelectorAll('#s-cap button').forEach((b) => { b.onclick = () => { s.fpsCap = Number(b.dataset.c); changed(); this.settings(); sfx('ui'); }; }); tg('s-inv', 'invertY');

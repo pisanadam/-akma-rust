@@ -16,6 +16,35 @@ export const ANIMALS = {
   wolf: { n: 'Kurt', hp: 75, walk: 1.8, run: 7.4, r: 0.55, h: 0.95, behave: 'hunt', sense: 22, dmg: 11, loot: { raw_meat: 3, leather: 12, animal_fat: 8 }, hits: 4, w: 2 },
 };
 
+// Kafa isabet küresi: [öne mesafe, yükseklik, yarıçap]
+const HEADS = {
+  chicken: [0.18, 0.52, 0.15], deer: [0.75, 1.7, 0.32], boar: [0.72, 0.62, 0.32], wolf: [0.72, 0.98, 0.28], bear: [1.1, 1.38, 0.4], horse: [1.15, 2.15, 0.4], shark: [1.5, 0.4, 0.42],
+  bandit: [0, 1.78, 0.24], scientist: [0, 1.78, 0.24],
+};
+// Doğru parçası – küre: en yakın kesişimin 0..1 oranı ya da -1
+export function segSphere(p0, p1, cx, cy, cz, R) {
+  const dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z, fx = p0.x - cx, fy = p0.y - cy, fz = p0.z - cz;
+  const a = dx * dx + dy * dy + dz * dz, c = fx * fx + fy * fy + fz * fz - R * R;
+  if (c <= 0) return 0;
+  if (a < 1e-12) return -1;
+  const b = fx * dx + fy * dy + fz * dz, q = b * b - a * c;
+  if (q < 0) return -1;
+  const t = (-b - Math.sqrt(q)) / a;
+  return t >= 0 && t <= 1 ? t : -1;
+}
+// İnsan gövdesi (dikey kapsül) + kafa. H: boy (ayakta 1.8, eğilince 1.15). Dönüş: { t, head } ya da null
+export function segHuman(p0, p1, x, y, z, H = 1.8, pad = 0) {
+  let best = null;
+  const th = segSphere(p0, p1, x, y + H - 0.04, z, 0.2 + pad);
+  if (th >= 0) best = { t: th, head: true };
+  const R = 0.34 + pad, lo = R, hi = Math.max(lo + 0.05, H - 0.42);
+  for (let k = 0, n = 5; k < n; k++) {
+    const t = segSphere(p0, p1, x, y + lo + ((hi - lo) * k) / (n - 1), z, R);
+    if (t >= 0 && (!best || t < best.t - (best.head ? 0 : 0))) if (!best || t < best.t) best = { t, head: false };
+  }
+  return best;
+}
+
 const mats = {};
 function mat(c) { return mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c, flatShading: true })); }
 const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -162,10 +191,12 @@ export class Animals {
     let tot = 0; for (const k in w) tot += w[k];
     let r = Math.random() * tot, type = 'chicken';
     for (const k in w) { r -= w[k]; if (r <= 0) { type = k; break; } }
+    const pl = game.plist(), others = pl.length > 1, near0 = pl[Math.floor(Math.random() * pl.length)];
     for (let k = 0; k < 15; k++) {
       const a = Math.random() * Math.PI * 2, d = near ? 25 + Math.random() * 60 : 55 + Math.random() * 60;
-      const x = game.pos.x + Math.cos(a) * d, z = game.pos.z + Math.sin(a) * d;
+      const x = near0.pos.x + Math.cos(a) * d, z = near0.pos.z + Math.sin(a) * d;
       const h = this.world.heightAt(x, z);
+      if (others && game.minPD(x, z) < 25) continue;
       if (h < 1 || this.world.slopeAt(x, z) > 0.6) continue;
       if (game.safeAt && game.safeAt(x, z, 20)) continue;
       if (this.building.pieces.some((p) => Math.abs(p.x - x) < 15 && Math.abs(p.z - z) < 15)) continue;
@@ -179,10 +210,10 @@ export class Animals {
     }
   }
 
-  spawnShark(game) {
+  spawnShark(game, T = game) {
     for (let k = 0; k < 20; k++) {
       const ang = Math.random() * Math.PI * 2, d = 30 + Math.random() * 25;
-      const x = game.pos.x + Math.cos(ang) * d, z = game.pos.z + Math.sin(ang) * d;
+      const x = T.pos.x + Math.cos(ang) * d, z = T.pos.z + Math.sin(ang) * d;
       const fl = this.world.heightAt(x, z);
       if (fl > -4.5) continue;
       const D = ANIMALS.shark, md = buildModel('shark');
@@ -197,9 +228,9 @@ export class Animals {
   }
 
   // Köpek balığı: suda yüzeni kovalar, ısırır (kanama), botları rahat bırakır
-  sharkAI(a, dt, game, dist) {
-    const P = game.pos, D = a.D;
-    const swim = (game.inWater || game.underwater) && !game.boat && !game.dead;
+  sharkAI(a, dt, game, dist, T) {
+    const P = T.pos, D = a.D;
+    const swim = (T.inWater || T.underwater) && !T.boat && !T.dead;
     a.dry = swim ? 0 : a.dry + dt;
     if (a.dry > 45 && dist > 35) { this.remove(a); return; }
     a.t -= dt; a.atk -= dt; a.hurt -= dt;
@@ -209,7 +240,7 @@ export class Animals {
       const dy = (P.y + 0.8) - (a.y + 0.4);
       if (Math.hypot(dist, dy) < 2.2) {
         speed = 1;
-        if (a.atk <= 0) { a.atk = 1.5; game.damage(D.dmg, true, true, 'bite'); sfx('bite'); }
+        if (a.atk <= 0) { a.atk = 1.5; T.damage(D.dmg, true, true, 'bite'); game.sfxAll('bite', a.x, a.y, a.z); }
       }
     } else if (a.t <= 0 || Math.hypot(tx - a.x, tz - a.z) < 2) {
       a.t = 4 + Math.random() * 5;
@@ -235,7 +266,7 @@ export class Animals {
   spawnBandit(mon, spot) {
     const kind = SCI_MON[mon.type] ? 'scientist' : 'bandit';
     const D = ANIMALS[kind], m = buildModel(kind);
-    const x = mon.x + spot.x, z = mon.z + spot.z, h = mon.deck ? mon.y : Math.max(this.world.heightAt(x, z), mon.type !== 'camp' ? mon.y : -99);
+    const x = mon.x + spot.x, z = mon.z + spot.z, h = mon.deck ? (mon.deckY ? mon.deckY(x, z) : mon.y) : Math.max(this.world.heightAt(x, z), mon.type !== 'camp' ? mon.y : -99);
     const an = { type: kind, D, x, y: h, z, yaw: Math.random() * 6.28, hp: D.hp, state: 'wander', t: 0, tx: x, tz: z, speed: 0, phase: 0, atk: 1, hurt: 0, aggro: 0, dead: false, deadT: 0, home: mon, spot, ...m };
     an.g.position.set(x, h, z);
     this.scene.add(an.g);
@@ -265,21 +296,23 @@ export class Animals {
   los(game, ax, ay, az, bx, by, bz) {
     const d = new THREE.Vector3(bx - ax, by - ay, bz - az), L = d.length();
     d.divideScalar(L);
+    if (game.explosives && game.explosives.smokeBlocks(ax, ay, az, bx, by, bz)) return false;
     const o = new THREE.Vector3(ax, ay, az);
     if (game.building.rayCast(o, d, L - 0.5) || game.monuments.rayCast(o, d, L - 0.5)) return false;
-    for (let t = 2; t < L; t += 2) if (this.world.heightAt(ax + d.x * t, az + d.z * t) > ay + d.y * t) return false;
+    const M = game.metro;
+    for (let t = 2; t < L; t += 2) { const x = ax + d.x * t, y = ay + d.y * t, z = az + d.z * t; if (this.world.heightAt(x, z) > y && !(M && M.inside(x, y, z))) return false; }
     return true;
   }
 
-  banditAI(a, dt, game, dist, dx, dz) {
-    const P = game.pos;
+  banditAI(a, dt, game, dist, dx, dz, T) {
+    const P = T.pos;
     const home = a.home;
     const hd = Math.hypot(a.x - home.x, a.z - home.z);
-    const eyeY = a.y + 1.6, pe = P.y + game.eyeH;
-    const sense = a.aggro > 0 ? 80 : a.D.sense * (game.crouch ? 0.65 : 1);
+    const eyeY = a.y + 1.6, pe = P.y + T.eyeH;
+    const sense = a.aggro > 0 ? 80 : a.D.sense * (T.crouch ? 0.65 : 1);
     a.losT = (a.losT || 0) - dt;
-    if (a.losT <= 0 && dist < sense && !game.dead) { a.losT = 0.4; a.see = this.los(game, a.x, eyeY, a.z, P.x, pe, P.z); }
-    if (dist >= sense || game.dead || game.inSafe) a.see = false;
+    if (a.losT <= 0 && dist < sense && !T.dead) { a.losT = 0.4; a.see = this.los(game, a.x, eyeY, a.z, P.x, pe, P.z); }
+    if (dist >= sense || T.dead || T.inSafe || T.creative) a.see = false;
     let tx = a.tx, tz = a.tz, speed = 0;
     if (a.see) {
       a.state = 'combat'; a.lastSeen = 4;
@@ -289,18 +322,18 @@ export class Animals {
       if (a.atk <= 0) {
         a.atk = 0.9 + Math.random() * 0.8;
         let p = Math.max(0.1, Math.min(0.55, 0.65 - dist / 55)) * (a.D.acc || 1);
-        if (game.crouch) p *= 0.8;
-        if (game.vel.lengthSq() > 9) p *= 0.75;
+        if (T.crouch) p *= 0.8;
+        if (T.vel.lengthSq() > 9) p *= 0.75;
         const hit = Math.random() < p;
         const tgt = new THREE.Vector3(P.x, pe - 0.4, P.z);
         if (!hit) tgt.add(new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.3) * 2, (Math.random() - 0.5) * 3));
         game.tracer(new THREE.Vector3(a.x + Math.sin(a.yaw) * 0.6, eyeY - 0.15, a.z + Math.cos(a.yaw) * 0.6), tgt);
-        sfx('gun', Math.max(0.05, 1 - dist / 120));
-        if (hit) game.damage(a.D.dmg, true, true, 'bullet');
+        game.sfxAll('gun', a.x, a.y, a.z, 1, 120);
+        if (hit) { const hs = Math.random() < 0.08; T.damage(a.D.dmg * (hs ? 1.8 : 1), true, true, 'bullet', { head: hs, by: a.D.n }); }
       }
     } else {
       a.lastSeen = (a.lastSeen || 0) - dt;
-      if (a.lastSeen > 0 && !game.dead) { tx = P.x; tz = P.z; speed = a.D.walk * 1.5; }
+      if (a.lastSeen > 0 && !T.dead) { tx = P.x; tz = P.z; speed = a.D.walk * 1.5; }
       else {
         a.state = 'wander';
         if (a.t <= 0 || (home.raid && hd > 24 && a.state !== 'wander')) {
@@ -327,82 +360,104 @@ export class Animals {
     a.tx = a.x; a.tz = a.z;
   }
 
-  damage(a, amt, game) {
+  // src: { head, by: vuran uzak oyuncu, trap, fire }
+  damage(a, amt, game, src = null) {
     if (a.dead) return;
+    if (game.isClient) { game.net.hitAnimal(a, amt, src); return; }
     a.hp -= amt; a.hurt = 6; a.aggro = 12;
+    const by = src && src.by;
+    const tell = (t) => { if (by) by.notify(t); else game.hud.notify(t); };
     const human = a.D.behave === 'bandit';
-    if (human) { a.aggro = 25; a.lastSeen = 6; } else if (a.type !== 'horse') sfx(a.type === 'wolf' ? 'growl' : 'squeal');
+    if (human) { a.aggro = 25; a.lastSeen = 6; } else if (a.type !== 'horse' && !(src && src.fire)) game.sfxAll(a.type === 'wolf' ? 'growl' : 'squeal', a.x, a.y, a.z);
+    if (a.hp <= 0 && !(src && src.trap)) { if (by) by.credit('kill', a.type, src); else game.credit('kill', a.type, src); }
     if (a.hp <= 0 && human) {
       a.dead = true; a.deadT = 0; a.speed = 0;
       const e = game.ents.add({ type: 'bag', x: a.x, y: a.y, z: a.z, rot: 0, expire: game.time.total + 900, mon: !!(a.home && a.home.moving) });
-      if (a.home && a.home.moving) a.home.carry.push(e);
+      if (a.home && a.home.moving) { a.home.carry.push(e); game.sea.attach(e); }
       for (const [id, n] of rollLoot(a.type === 'scientist' ? 'scientist' : 'bandit')) e.inv.add(id, n);
       if (a.spot) { a.spot.alive = null; a.spot.respawnAt = game.time.total + 300; }
-      game.hud.notify(a.type === 'scientist' ? '💀 Bilim adamı öldürüldü! Çantasını yağmala.' : '💀 Haydut öldürüldü! Çantasını yağmala.');
+      tell((src && src.head ? '🎯 Kafadan! ' : '') + (a.type === 'scientist' ? '💀 Bilim adamı öldürüldü! Çantasını yağmala.' : '💀 Haydut öldürüldü! Çantasını yağmala.'));
       return;
     }
     if (a.hp <= 0) {
       a.dead = true; a.deadT = 0; a.speed = 0;
       a.left = Object.assign({}, a.D.loot); a.hitsLeft = a.D.hits;
-      game.hud.notify(`🎯 ${a.D.n} öldü! Leşe vurarak et ve deri topla.`);
+      tell(`🎯 ${a.D.n} ${src && src.head ? 'kafadan vuruldu' : 'öldü'}! Leşe vurarak et ve deri topla.`);
     }
   }
 
   // Leşi parçala: vuruş başına ganimet ver
   harvest(a, mult, game) {
+    if (game.isClient) { game.net.harvest(a, mult); return; }
+    this.cut(a, mult, game, game);
+  }
+  // to: ganimeti alan oyuncu (yerel ya da uzak)
+  cut(a, mult, game, to) {
+    if (!a.left) return;
     const share = Math.max(1, a.hitsLeft) / mult;
     for (const k in a.left) {
       const n = Math.min(a.left[k], Math.ceil(a.left[k] / share));
-      if (n > 0) { a.left[k] -= n; game.give(k, n); }
+      if (n > 0) { a.left[k] -= n; to.give(k, n); }
     }
     a.hitsLeft -= mult;
-    if (Object.values(a.left).every((v) => v <= 0)) { this.remove(a); game.hud.notify('Leş tamamen parçalandı'); }
+    if (Object.values(a.left).every((v) => v <= 0)) { this.remove(a); if (to === game) game.hud.notify('Leş tamamen parçalandı'); }
   }
 
-  rayCast(o, d, maxD) {
+  // Tek canlıyla kesişim: { t (0..1), head } ya da null
+  hitOne(a, p0, p1, pad = 0) {
+    const D = a.D;
+    if (a.dead) { const t = segSphere(p0, p1, a.x, a.y + 0.3, a.z, D.r * 1.4 + pad); return t >= 0 ? { t, head: false } : null; }
+    if (D.behave === 'bandit') return segHuman(p0, p1, a.x, a.y, a.z, 1.82, pad + 0.02);
+    const H = HEADS[a.type], s = Math.sin(a.yaw), c = Math.cos(a.yaw);
     let best = null;
-    for (const a of this.list) {
-      const R = a.D.r * (a.dead ? 1.4 : 1.25);
-      const cy = a.y + (a.dead ? 0.3 : a.D.h * 0.6);
-      const lx = a.x - o.x, ly = cy - o.y, lz = a.z - o.z;
-      const tca = lx * d.x + ly * d.y + lz * d.z;
-      if (tca < 0) continue;
-      const d2 = lx * lx + ly * ly + lz * lz - tca * tca;
-      if (d2 > R * R) continue;
-      const t = tca - Math.sqrt(R * R - d2);
-      if (t <= maxD && (!best || t < best.t)) best = { a, t: Math.max(0, t) };
+    if (H) { const t = segSphere(p0, p1, a.x + s * H[0], a.y + H[1], a.z + c * H[0], H[2] + pad * 0.5); if (t >= 0) best = { t, head: true }; }
+    // gövde: boy eksenine dizilmiş üç küre
+    const L = { deer: 0.45, boar: 0.35, wolf: 0.4, bear: 0.5, horse: 0.6, shark: 0.9 }[a.type] || 0;
+    const by = a.y + D.h * (a.type === 'shark' ? 0.5 : 0.62), R = Math.max(0.2, D.r * (a.type === 'chicken' ? 0.9 : 0.85)) + pad;
+    for (const k of L ? [-1, 0, 1] : [0]) {
+      const t = segSphere(p0, p1, a.x + s * L * k, by, a.z + c * L * k, R);
+      if (t >= 0 && (!best || t < best.t - 1e-6)) best = { t, head: false };
     }
     return best;
   }
 
-  // Doğru parçası ile kesişim (oklar için)
-  segHit(p0, p1) {
-    const dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z, L2 = dx * dx + dy * dy + dz * dz;
+  rayCast(o, d, maxD) {
+    const p1 = { x: o.x + d.x * maxD, y: o.y + d.y * maxD, z: o.z + d.z * maxD };
+    let best = null;
     for (const a of this.list) {
-      if (a.dead) continue;
-      const cx = a.x, cy = a.y + a.D.h * 0.6, cz = a.z;
-      let t = ((cx - p0.x) * dx + (cy - p0.y) * dy + (cz - p0.z) * dz) / (L2 || 1);
-      t = Math.max(0, Math.min(1, t));
-      const qx = p0.x + dx * t - cx, qy = p0.y + dy * t - cy, qz = p0.z + dz * t - cz;
-      const R = a.D.r * 1.3;
-      if (qx * qx + qy * qy + qz * qz < R * R) return a;
+      if (Math.abs(a.x - o.x) > maxD + 3 || Math.abs(a.z - o.z) > maxD + 3) continue;
+      const h = this.hitOne(a, o, p1, 0.12);
+      if (h && (!best || h.t * maxD < best.t)) best = { a, t: h.t * maxD, head: h.head };
     }
-    return null;
+    return best;
+  }
+
+  // Doğru parçası ile kesişim (ok ve mermiler için): { a, t, head } ya da null
+  segHit(p0, p1, skip = null) {
+    let best = null;
+    for (const a of this.list) {
+      if (a.dead || (skip && skip.includes(a))) continue;
+      if (Math.min(p0.x, p1.x) - 3 > a.x || Math.max(p0.x, p1.x) + 3 < a.x || Math.min(p0.z, p1.z) - 3 > a.z || Math.max(p0.z, p1.z) + 3 < a.z) continue;
+      const h = this.hitOne(a, p0, p1, 0.05);
+      if (h && (!best || h.t < best.t)) best = { a, t: h.t, head: h.head };
+    }
+    return best;
   }
 
   update(dt, game) {
-    const P = game.pos;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 2;
-      for (const a of this.list.slice()) if ((a.D.behave !== 'bandit' && Math.hypot(a.x - P.x, a.z - P.z) > 170) || (a.dead && a.deadT > (a.D.behave === 'bandit' ? 3 : 300))) this.remove(a);
-      for (const m of game.monuments.list) for (const sp of m.spots || []) {
-        if (!sp.alive && game.time.total >= (sp.respawnAt || 0) && Math.hypot(m.x - P.x, m.z - P.z) > 70) this.spawnBandit(m, sp);
+      for (const a of this.list.slice()) if ((a.D.behave !== 'bandit' && game.minPD(a.x, a.z) > 170) || (a.dead && a.deadT > (a.D.behave === 'bandit' ? 3 : 300))) this.remove(a);
+      for (const m of game.monuments.list.concat(game.metro ? game.metro.homes : [])) for (const sp of m.spots || []) {
+        if (!sp.alive && game.time.total >= (sp.respawnAt || 0) && game.minPD(m.x, m.z) > 70) this.spawnBandit(m, sp);
       }
       const alive = this.list.filter((a) => !a.dead && a.D.behave !== 'bandit' && a.D.behave !== 'shark').length;
-      if (alive < this.max) this.spawn(game, this.list.length === 0);
-      const wet = (game.inWater && !game.boat) || (game.boat && ['boat', 'rhib', 'submarine'].includes(game.boat.type));
-      if (wet && !game.creative && this.list.filter((a) => a.type === 'shark' && !a.dead).length < 2 && Math.random() < 0.3) this.spawnShark(game);
+      if (alive < this.max * (1 + (game.plist().length - 1) * 0.5)) this.spawn(game, this.list.length === 0);
+      for (const T of game.plist()) {
+        const wet = (T.inWater && !T.boat) || (T.boat && ['boat', 'rhib', 'submarine'].includes(T.boat.type));
+        if (wet && !game.creative && this.list.filter((a) => a.type === 'shark' && !a.dead && Math.hypot(a.x - T.pos.x, a.z - T.pos.z) < 90).length < 2 && Math.random() < 0.3) this.spawnShark(game, T);
+      }
     }
     const night = game.isNight();
     for (const a of this.list) {
@@ -416,26 +471,32 @@ export class Animals {
         for (const l of a.legs) l.rotation.z = k * 1.45;
         continue;
       }
+      if (a.burn) {
+        a.burn.t -= dt; a.burn.k = (a.burn.k || 0) + dt;
+        if (Math.random() < dt * 14) game.particles.burst(new THREE.Vector3(a.x, a.y + D.h * (0.3 + Math.random() * 0.6), a.z), '#ff8a30', 1);
+        if (a.burn.k >= 0.5) { const n = a.burn; n.k = 0; if (n.t <= 0) a.burn = null; this.damage(a, n.dps * 0.5, game, { fire: true, by: n.by }); if (a.dead) continue; }
+      }
+      const T = game.nearP(a.x, a.z), P = T.pos;
       const dx = P.x - a.x, dz = P.z - a.z, dist = Math.hypot(dx, dz);
       if (dist > 140 && !a.raider && !(a.home && a.home.moving)) continue;
       if (a.stunT > 0) { a.stunT -= dt; a.speed = 0; continue; }
-      if (D.behave === 'shark') { this.sharkAI(a, dt, game, dist); continue; }
+      if (D.behave === 'shark') { this.sharkAI(a, dt, game, dist, T); continue; }
       a.t -= dt; a.hurt -= dt; a.aggro -= dt; a.atk -= dt;
-      const pAlive = !game.dead;
+      const pAlive = !T.dead && !(T.creative && T !== game);
       let want = 'wander';
       let bt = null;
-      if (D.behave === 'bandit') { bt = this.banditAI(a, dt, game, dist, dx, dz); want = 'bandit'; }
+      if (D.behave === 'bandit') { bt = this.banditAI(a, dt, game, dist, dx, dz, T); want = 'bandit'; }
       if (D.behave === 'flee') {
-        const sense = D.sense * (game.crouch ? 0.45 : game.sprinting ? 1.4 : 1);
+        const sense = Math.max(D.sense * (T.crouch ? 0.45 : T.sprinting ? 1.4 : 1), T.noise > 20 ? 45 : 0);
         if (pAlive && (dist < sense || a.hurt > 0)) want = 'flee';
       } else if (D.behave === 'defend') {
         if (pAlive && (a.aggro > 0 || dist < D.sense)) want = a.hp < D.hp * 0.25 ? 'flee' : 'chase';
       } else if (D.behave === 'hunt') {
-        const sense = D.sense * (night ? 1.6 : 1) * (game.crouch ? 0.6 : 1);
+        const sense = D.sense * (night ? 1.6 : 1) * (T.crouch ? 0.6 : 1);
         if (pAlive && (dist < sense || a.aggro > 0)) want = a.hp < D.hp * 0.3 ? 'flee' : 'chase';
       }
-      if (want === 'chase' && game.inSafe) want = 'wander';
-      if (want === 'chase' && a.state !== 'chase' && (a.type === 'wolf' || a.type === 'bear')) sfx('growl');
+      if (want === 'chase' && T.inSafe) want = 'wander';
+      if (want === 'chase' && a.state !== 'chase' && (a.type === 'wolf' || a.type === 'bear')) game.sfxAll('growl', a.x, a.y, a.z);
       a.state = want;
 
       let speed = 0;
@@ -447,7 +508,7 @@ export class Animals {
         tx = P.x; tz = P.z; speed = D.run;
         if (dist < D.r + 1.2) {
           speed = 0;
-          if (a.atk <= 0 && Math.abs(P.y - a.y) < 2) { a.atk = 1.2; game.damage(D.dmg, true, true, 'melee'); sfx('bite'); }
+          if (a.atk <= 0 && Math.abs(P.y - a.y) < 2) { a.atk = 1.2; T.damage(D.dmg, true, true, 'melee', { by: D.n }); game.sfxAll('bite', a.x, a.y, a.z); }
         }
       } else {
         if (a.t <= 0) {
@@ -468,7 +529,7 @@ export class Animals {
         const nx = a.x + Math.sin(mvA) * a.speed * dt, nz = a.z + Math.cos(mvA) * a.speed * dt;
         const nh = this.world.heightAt(nx, nz);
         const dk = a.home && a.home.deck;
-        let blocked = dk ? !dk(nx, nz) : nh < 0.3;
+        let blocked = dk ? !dk(nx, nz) : nh < 0.3 || (game.metro && game.metro.hole(nx, nz));
         if (!blocked && game.safeAt && game.safeAt(nx, nz) && !game.safeAt(a.x, a.z)) blocked = true;
         if (!blocked) {
           const chk = (b) => {
@@ -482,7 +543,7 @@ export class Animals {
         else {
           a.x = nx; a.z = nz;
           this.world.nearby(a.x, a.z, 2, (r) => {
-            if (!r.cr) return;
+            if (!r.cr || Math.abs(r.y - a.y) > 7) return;
             const ex = a.x - r.x, ez = a.z - r.z, d = Math.hypot(ex, ez), min = r.cr + D.r * 0.6;
             if (d < min && d > 1e-4) { a.x = r.x + ex / d * min; a.z = r.z + ez / d * min; }
           });
@@ -490,13 +551,17 @@ export class Animals {
       }
       a.y = a.home && a.home.deck && a.home.deck(a.x, a.z) ? a.home.deckY(a.x, a.z) : this.world.heightAt(a.x, a.z);
       if (a.home && a.home.type === 'radar' && Math.hypot(a.x - a.home.x, a.z - a.home.z) < a.home.R) a.y = Math.max(a.y, a.home.y + 0.05);
-      a.phase += a.speed * dt * (a.type === 'chicken' ? 9 : 3.2);
-      const amp = Math.min(0.7, a.speed * 0.25);
-      a.legs.forEach((l, i) => { l.rotation.x = Math.sin(a.phase + [0, Math.PI, Math.PI, 0][i]) * amp; });
-      a.body.position.y = Math.abs(Math.sin(a.phase)) * amp * 0.05;
-      a.g.position.set(a.x, a.y, a.z);
-      a.g.rotation.y = a.yaw;
+      this.pose(a, dt);
     }
+  }
+
+  pose(a, dt) {
+    a.phase += a.speed * dt * (a.type === 'chicken' ? 9 : 3.2);
+    const amp = Math.min(0.7, a.speed * 0.25);
+    a.legs.forEach((l, i) => { l.rotation.x = Math.sin(a.phase + [0, Math.PI, Math.PI, 0][i]) * amp; });
+    a.body.position.y = Math.abs(Math.sin(a.phase)) * amp * 0.05;
+    a.g.position.set(a.x, a.y, a.z);
+    a.g.rotation.y = a.yaw;
   }
 
   clear() { for (const a of this.list) this.scene.remove(a.g); this.list = []; }
@@ -514,15 +579,26 @@ export function arrowMesh() {
   return g;
 }
 
+const BUL_GEO = new THREE.BoxGeometry(0.02, 0.02, 0.9);
+const BUL_MAT = {};
+for (const [k, c] of [['std', '#ffe8a0'], ['fire', '#ff7a2a'], ['exp', '#ff4a3a'], ['pierce', '#a0e0ff']]) BUL_MAT[k] = new THREE.MeshBasicMaterial({ color: c });
+
 export class Arrows {
   constructor(scene) { this.scene = scene; this.list = []; this.q = new THREE.Quaternion(); this.fwd = new THREE.Vector3(0, 0, -1); }
 
+  // bullet: { dmg, hs, pierce, fire, exp, arrow, ghost }
   fire(pos, vel, bullet = null) {
-    const m = bullet ? new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.9), new THREE.MeshBasicMaterial({ color: '#ffe8a0' })) : arrowMesh();
+    const isB = bullet && !bullet.arrow;
+    const m = isB ? new THREE.Mesh(BUL_GEO, bullet.fire ? BUL_MAT.fire : bullet.exp ? BUL_MAT.exp : bullet.pierce ? BUL_MAT.pierce : BUL_MAT.std) : arrowMesh();
     m.position.copy(pos);
     this.scene.add(m);
-    this.list.push({ m, p: pos.clone(), v: vel.clone(), life: bullet ? 1.5 : 6, bullet });
+    const a = { m, p: pos.clone(), v: vel.clone(), life: isB ? 1.5 : 6, bullet: isB ? bullet : null, ar: isB ? null : bullet, ghost: !!(bullet && bullet.ghost) };
+    this.list.push(a);
+    return a;
   }
+
+  // Zırhlı araçlara etkisi
+  static vsArmor(b, base) { return base * (b ? (b.exp ? 1.6 : b.pierce ? 1.35 : 1) : 1); }
 
   update(dt, game) {
     for (const a of this.list.slice()) {
@@ -533,36 +609,61 @@ export class Arrows {
       const dir = a.v.clone().normalize();
       a.m.position.copy(a.p);
       a.m.quaternion.setFromUnitVectors(this.fwd, dir);
+      const B = a.bullet || a.ar || {};
       let end = false;
-      const an = game.animals.segHit(p0, a.p);
-      if (!an && game.tank && game.tank.segHit(p0, a.p)) {
-        game.tank.damage((a.bullet ? a.bullet.dmg : 10) * (a.bullet ? 0.3 : 0.1));
-        game.particles.burst(a.p, '#ffcc66', 4); sfx('thud', 0.4);
-        end = true;
-      } else if (!an && game.attackHeli && game.attackHeli.segHit(p0, a.p)) {
-        game.attackHeli.damage(a.bullet ? a.bullet.dmg : 10);
-        game.particles.burst(a.p, '#ffcc66', 4);
-        end = true;
-      } else if (an) {
-        const dmg = a.bullet ? a.bullet.dmg : 14 + a.v.length() * 0.75;
-        game.animals.damage(an, dmg, game);
-        game.particles.burst(a.p, '#8a1a12', 10);
-        game.hud.hitMarker();
-        end = true;
-      } else {
-        const seg = a.p.clone().sub(p0), L = seg.length();
-        const sd = seg.clone().divideScalar(L || 1);
-        const bh = L > 0 ? (game.building.rayCast(p0, sd, L) || game.monuments.rayCast(p0, sd, L)) : null;
-        const gh = game.world.heightAt(a.p.x, a.p.z);
-        if (bh || a.p.y <= gh) {
-          const at = bh ? bh.point : new THREE.Vector3(a.p.x, Math.max(gh, a.p.y), a.p.z);
-          sfx('thud');
-          if (a.bullet) game.particles.burst(at, '#9a8a70', 3);
-          else if (Math.random() < 0.75 && at.y > -1) {
-            const e = game.ents.add({ type: 'arrow', x: at.x, y: at.y, z: at.z, rot: Math.atan2(-dir.x, -dir.z), pit: Math.asin(Math.max(-1, Math.min(1, dir.y))), expire: game.time.total + 600 });
-            e.inv.s[0] = { id: 'arrow', n: 1 };
-          }
+      // bu adımda çizgi üzerindeki en yakın çarpışma
+      const seg = a.p.clone().sub(p0), L = seg.length(), sd = seg.clone().divideScalar(L || 1);
+      let hit = null;
+      const take = (k, t, o) => { if (t != null && t >= 0 && t <= 1 && (!hit || t < hit.t)) hit = Object.assign({ k, t }, o); };
+      if (L > 0) {
+        const bh = game.building.rayCast(p0, sd, L), mh = game.monuments.rayCast(p0, sd, L);
+        if (bh) take('wall', bh.t / L, { point: bh.point });
+        if (mh) take('wall', mh.t / L, { point: mh.point });
+      }
+      const gh = game.world.heightAt(a.p.x, a.p.z);
+      if (a.p.y <= gh && !(game.metro && game.metro.inside(a.p.x, a.p.y, a.p.z))) take('ground', 1);
+      const an = game.animals.segHit(p0, a.p, a.skip); if (an) take('animal', an.t, an);
+      const pl = game.net ? game.net.segHit(p0, a.p, a) : null; if (pl) take('player', pl.t, pl);
+      if (game.tank && game.tank.segHit(p0, a.p)) take('tank', 0.5);
+      if (game.attackHeli && game.attackHeli.segHit(p0, a.p)) take('heli', 0.5);
+      if (hit) {
+        const at = hit.point || p0.clone().addScaledVector(seg, hit.t);
+        if (hit.k === 'ground') at.y = Math.max(gh, at.y);
+        if (a.ghost) {
+          if (hit.k === 'animal' || hit.k === 'player') game.particles.burst(at, '#8a1a12', 6); else game.particles.burst(at, '#9a8a70', 2);
           end = true;
+        } else {
+          const base = a.bullet ? B.dmg : 14 + a.v.length() * 0.75 * (B.dmgK || 1);
+          if (hit.k === 'animal' || hit.k === 'player') {
+            const dmg = base * (hit.head ? B.hs || 2 : 1);
+            const src = { head: hit.head, dist: Math.hypot(at.x - game.pos.x, at.z - game.pos.z) };
+            if (hit.k === 'animal') {
+              game.animals.damage(hit.a, dmg, game, src);
+              if (B.fire && !hit.a.dead) game.igniteAnimal(hit.a, 5, 7);
+            } else game.net.hitPlayer(hit.p, dmg, 'bullet', { head: hit.head, pierce: !!B.pierce, fire: B.fire ? 4 : 0 });
+            game.particles.burst(at, '#8a1a12', hit.head ? 16 : 10);
+            game.hud.hitMarker(hit.head);
+            game.credit('hit', 1 / (B.n || 1));
+            if (hit.head) game.credit('head', 1);
+            // delici mermi bir hedefin arkasına geçer
+            if (B.pierce && !a.skip && hit.k === 'animal') { a.skip = [hit.a]; B.dmg *= 0.6; a.bullet = Object.assign({}, B); hit = null; } else end = true;
+          } else if (hit.k === 'tank') {
+            game.tank.damage(Arrows.vsArmor(a.bullet, base) * (a.bullet ? 0.3 : 0.1));
+            game.particles.burst(at, '#ffcc66', 4); sfx('thud', 0.4); end = true;
+          } else if (hit.k === 'heli') {
+            game.attackHeli.damage(a.bullet ? Arrows.vsArmor(a.bullet, base) : 10);
+            game.particles.burst(at, '#ffcc66', 4); end = true;
+          } else {
+            sfx('thud', Math.max(0.1, 1 - Math.hypot(at.x - game.pos.x, at.z - game.pos.z) / 60));
+            if (a.bullet) { game.particles.burst(at, B.fire ? '#ff9a40' : '#9a8a70', 3); if (B.fire && Math.random() < 0.25) game.explosives.fireAt(at, 0.8, 4, 6); }
+            else if (B.fire) game.explosives.fireAt(at, 1.1, 7, 7);
+            else if (Math.random() < 0.75 && at.y > -1) {
+              const e = game.ents.add({ type: 'arrow', x: at.x, y: at.y, z: at.z, rot: Math.atan2(-dir.x, -dir.z), pit: Math.asin(Math.max(-1, Math.min(1, dir.y))), expire: game.time.total + 600 });
+              e.inv.s[0] = { id: B.id || 'arrow', n: 1 };
+            }
+            end = true;
+          }
+          if (end && B.exp) game.explosives.boom(at, B.exp);
         }
       }
       if (end || a.life <= 0) { this.scene.remove(a.m); this.list = this.list.filter((x) => x !== a); }

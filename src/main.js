@@ -4,13 +4,13 @@ import { loadSettings } from './settings.js';
 import { Controls } from './controls.js';
 import { Menu } from './menu.js';
 import { Game } from './game.js';
-import { initAudio, setVolume } from './audio.js';
+import { initAudio, setVolume, tickAudio, suspendAudio } from './audio.js';
 import { installEmojiReplacer } from './icons.js';
 
 class App {
   constructor() {
     this.settings = loadSettings();
-    setVolume(this.settings.volume);
+    setVolume(this.settings);
     this.canvas = document.getElementById('c');
     const hq = this.settings.quality === 'high' || this.settings.quality === 'ultra';
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: hq, powerPreference: 'high-performance' });
@@ -41,7 +41,7 @@ class App {
   }
 
   applySettings() {
-    setVolume(this.settings.volume);
+    setVolume(this.settings);
     if (this.game) this.game.applySettings(); else this.resize();
   }
 

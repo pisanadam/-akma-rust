@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { sfx } from './audio.js';
 import { rollLoot } from './loot.js';
+import { glide } from './events.js';
 
 const mat = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
 const box = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
@@ -45,14 +46,14 @@ export class HackCrates {
     if (!tg) return;
     const E = G.world.ext / 2 - 5, a = Math.random() * 6.28;
     this.heli = { x: Math.cos(a) * E, z: Math.sin(a) * E, y: 70, tg, dropped: false, mesh: this.chopper() };
-    G.hud.notify('🚁 Bir nakliye helikopteri <b>kilitli hack sandığı</b> bırakmaya geliyor! Haritada 💻 işaretli.', 'big');
+    G.announce('🚁 Bir nakliye helikopteri <b>kilitli hack sandığı</b> bırakmaya geliyor! Haritada 💻 işaretli.', 'big');
     sfx('growl', 0.4);
   }
   hack(e) {
     const G = this.g;
     if (e.hackUntil || !e.locked) return;
     e.hackUntil = G.time.total + 120;
-    sfx('ui'); G.hud.notify('💻 Hackleme başladı! 2 dakika dayan — bilim adamları geliyor!', 'big');
+    sfx('ui'); G.announce('💻 Hackleme başladı! 2 dakika dayan — bilim adamları geliyor!', 'big');
     const home = { x: e.x, z: e.z, R: 30, raid: true };
     for (let i = 0, k = 0; i < 4 && k < 40; k++) {
       const a = Math.random() * 6.28, r = 16 + Math.random() * 10, x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r, h = G.world.heightAt(x, z);
@@ -61,8 +62,23 @@ export class HackCrates {
     }
   }
   clearGuards() { for (const a of this.guards) if (this.g.animals.list.includes(a)) this.g.animals.remove(a); this.guards = []; }
+  snap() { const h = this.heli; return h ? [+h.x.toFixed(1), +h.y.toFixed(1), +h.z.toFixed(1), +h.mesh.rotation.y.toFixed(2)] : 0; }
+  mirror(s) {
+    if (!s) { if (this.heli) { this.g.scene.remove(this.heli.mesh); this.heli = null; } return; }
+    if (!this.heli) this.heli = { x: s[0], y: s[1], z: s[2], rot: s[3], mesh: this.chopper() };
+    this.heli.n = { x: s[0], y: s[1], z: s[2], rot: s[3] };
+  }
   update(dt) {
     const G = this.g;
+    if (G.isClient) {
+      const h = this.heli;
+      if (h) { for (const r of h.mesh.userData.rot) r.rotation.y += dt * 25; glide(h, h.n, dt); h.mesh.position.set(h.x, h.y, h.z); h.mesh.rotation.set(0.08, h.rot, 0, 'YXZ'); }
+      for (const e of G.ents.list) if (e.type === 'hackcrate') {
+        if (e.falling) { e.y = Math.max(e.ground || 0, e.y - 6 * dt); if (e.y <= (e.ground || 0)) e.falling = false; e.mesh.position.y = e.y; }
+        if (e.led && e.hackUntil && e.locked) e.led.material.color.setHSL(0.55 + Math.sin(G.time.total * 6) * 0.05, 0.9, 0.55);
+      }
+      return;
+    }
     if (G.creative) return;
     if (!this.heli && !this.crate && G.time.total >= this.next) { this.next = G.time.total + 2700 + Math.random() * 1500; this.spawn(); }
     const h = this.heli;
@@ -95,10 +111,10 @@ export class HackCrates {
           e.locked = false;
           for (const [id, n] of rollLoot('elite').concat(rollLoot('elite'), rollLoot('crate'))) e.inv.add(id, n);
           e.inv.add('keycard', 1);
-          G.hud.notify('🔓 Hack sandığı açıldı! Ganimeti al.', 'big'); sfx('door');
+          G.announce('🔓 Hack sandığı açıldı! Ganimeti al.', 'big'); G.sfxAll('door', e.x, e.y, e.z); if (e.hackBy !== undefined) (G.playerById(e.hackBy) || G).credit('hack', 1);
         }
       }
-      if (G.time.total > e.expire && Math.hypot(e.x - G.pos.x, e.z - G.pos.z) > 30) { G.ents.remove(e); this.crate = null; this.clearGuards(); }
+      if (G.time.total > e.expire && G.minPD(e.x, e.z) > 30) { G.ents.remove(e); this.crate = null; this.clearGuards(); }
     }
   }
 }
@@ -148,10 +164,11 @@ export class Tank {
     const k = Math.max(0, Math.min(L, c.clone().sub(p0).dot(d)));
     return p0.clone().addScaledVector(d, k).distanceTo(c) < 2.5;
   }
-  damage(n) {
+  damage(n, by = null) {
     const t = this.t, G = this.g; if (!t || n <= 0) return;
+    if (G.isClient) { G.net.hurtBoss('tank', n); G.hud.hitMarker(); return; }
     t.hp -= n; t.alert = 20;
-    G.hud.hitMarker && G.hud.hitMarker();
+    if (!by) G.hud.hitMarker();
     if (t.hp <= 0) {
       G.explosives.blast(new THREE.Vector3(t.x, t.y + 1.2, t.z), { r: 6, dmg: 70, build: 60 }, 'tank');
       for (let k = 0; k < 3; k++) {
@@ -160,26 +177,38 @@ export class Tank {
         for (const [id, n2] of rollLoot('elite')) e.inv.add(id, n2);
         if (Math.random() < 0.5) e.inv.add('keycard', 1);
       }
-      G.hud.notify('💥 <b>Zırhlı tank imha edildi!</b> Enkazdaki sandıkları yağmala.', 'big');
+      (by || G).credit('tank', 1);
+      G.announce('💥 <b>Zırhlı tank imha edildi!</b> Enkazdaki sandıkları yağmala.', 'big');
       G.scene.remove(t.mesh); this.t = null; this.next = G.time.total + 1800;
     }
   }
   boxesNear(x, z, cb) { const t = this.t; if (!t || Math.abs(t.x - x) > 6 || Math.abs(t.z - z) > 6) return; cb([t.x - 1.9, t.y, t.z - 1.9, t.x + 1.9, t.y + 2.3, t.z + 1.9]); }
+  snap() { const t = this.t; return t ? [+t.x.toFixed(1), +t.y.toFixed(1), +t.z.toFixed(1), +t.rot.toFixed(2), +t.mesh.userData.tur.rotation.y.toFixed(2), t.see || t.alert > 0 ? 1 : 0] : 0; }
+  mirror(s) {
+    if (!s) { if (this.t) { this.g.scene.remove(this.t.mesh); this.t = null; } return; }
+    if (!this.t) this.t = { x: s[0], y: s[1], z: s[2], rot: s[3], ty: s[4], hp: 1, mesh: this.build() };
+    this.t.n = { x: s[0], y: s[1], z: s[2], rot: s[3], ty: s[4] }; this.t.see = !!s[5];
+  }
   update(dt) {
     const G = this.g;
+    if (G.isClient) {
+      const t = this.t;
+      if (t) { glide(t, t.n, dt); t.mesh.position.set(t.x, t.y, t.z); t.mesh.rotation.set(0, t.rot, 0); t.mesh.userData.tur.rotation.y = t.ty; t.mesh.userData.eye.visible = t.see; }
+      return;
+    }
     if (G.creative) { if (this.t) { G.scene.remove(this.t.mesh); this.t = null; } return; }
     if (!this.t) {
       const m = this.home();
-      if (m && G.time.total >= this.next && Math.hypot(m.x - G.pos.x, m.z - G.pos.z) > 90) this.spawn(m);
+      if (m && G.time.total >= this.next && G.minPD(m.x, m.z) > 90) this.spawn(m);
       return;
     }
-    const t = this.t, P = G.pos;
+    const t = this.t, T = G.nearP(t.x, t.z, true) || G.nearP(t.x, t.z), P = T.pos;
     const dp = Math.hypot(P.x - t.x, P.z - t.z);
     if (dp > 220) return;
     t.alert = (t.alert || 0) - dt;
     // hedef
     t.losT = (t.losT || 0) - dt;
-    if (t.losT <= 0) { t.losT = 0.5; t.see = !G.dead && !G.inSafe && dp < 75 && G.animals.los(G, t.x, t.y + 2.2, t.z, P.x, P.y + G.eyeH, P.z); }
+    if (t.losT <= 0) { t.losT = 0.5; t.see = !T.dead && !T.inSafe && dp < 75 && G.animals.los(G, t.x, t.y + 2.2, t.z, P.x, P.y + T.eyeH, P.z); }
     const engage = t.see;
     // devriye
     if (!engage || dp > 30) {
@@ -204,11 +233,11 @@ export class Tank {
       if (aimed && t.mgT <= 0) {
         t.mgT = 3;
         for (let k = 0; k < 6; k++) setTimeout(() => {
-          if (!this.t || G.dead) return;
+          if (!this.t || T.dead) return;
           G.tracer(from, to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 2.5)));
-          if (Math.random() < Math.max(0.12, 0.4 - dp / 200)) G.damage(6, true, true, 'bullet');
+          if (Math.random() < Math.max(0.12, 0.4 - dp / 200)) T.damage(6, true, true, 'bullet', { by: 'Zırhlı Tank' });
         }, k * 110);
-        sfx('gun', Math.max(0.2, 1 - dp / 120));
+        G.sfxAll('gun', t.x, t.y, t.z, 1, 140);
       }
       if (aimed && t.canT <= 0 && dp > 8) {
         t.canT = 7;
@@ -216,7 +245,7 @@ export class Tank {
         const tip = from.clone().addScaledVector(dir, 3.2);
         const v = to.clone().sub(tip).normalize().multiplyScalar(45); v.y += dp * 0.02;
         G.explosives.throw(tip, v, 'rocket', 'tank');
-        sfx('shotgun', Math.max(0.3, 1.2 - dp / 100));
+        G.sfxAll('shotgun', t.x, t.y, t.z, 1.1, 150);
         G.particles.burst(tip, '#d8d0c0', 8);
       }
     }

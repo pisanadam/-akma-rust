@@ -1,10 +1,12 @@
 // Oyun içi arayüz: HUD, hızlı çubuk, envanter, üretim, konteyner, inşa/çekiç menüleri, ölüm ekranı
 import { emo, ui, iconImage } from './icons.js';
 import { ITEMS, RECIPES, moveSlot, costText, WEAR_SLOTS } from './items.js';
-import { PIECES, GRADES, GRADE_ORDER, DOORLIKE, doorName } from './building.js';
+import { PIECES, GRADES, GRADE_ORDER, DOORLIKE, doorName, maxHp } from './building.js';
 import { ENT } from './entities.js';
 import { layoutOf, DEFAULT_LAYOUT } from './settings.js';
 import { sfx } from './audio.js';
+import { HUD2_HTML, HudMixin } from './hud2.js';
+import { skinSwatch, SKINS } from './skins.js';
 
 export const HUD_HTML = `
 <div id="look"></div>
@@ -21,7 +23,7 @@ export const HUD_HTML = `
 <div id="scopeov"><i></i></div>
 <div id="notes"></div>
 <div id="queue"></div>
-<div id="ammo"></div>
+<div id="ammo" data-btn="ammo"></div>
 <div class="mv" data-id="hotbar" id="hotbar"></div>
 <div class="mv btn" data-id="joy" id="joy"><div class="ring"></div><div class="knob"></div></div>
 <div class="mv btn big" data-id="attack" data-btn="attack"><i>${ui('fist')}</i><span>Vur</span></div>
@@ -35,9 +37,9 @@ export const HUD_HTML = `
 <div class="mv btn sm" data-id="map" data-btn="map"><i>${ui('map')}</i></div>
 <div class="mv btn sm" data-id="full" data-btn="full" id="btn-full"><i>${ui('full')}</i></div>
 <div id="mapov"><canvas></canvas><div class="maplg">🗺️ Haritaya dokun: 📍 işaret koy / kaldır · Kenara dokun: kapat</div></div>
-`;
+` + HUD2_HTML;
 
-const SIZES = { map: 52, joy: 150, attack: 92, use: 68, jump: 68, crouch: 58, piece: 60, inv: 52, craft: 52, pause: 46 };
+const SIZES = { map: 52, joy: 150, attack: 92, use: 68, jump: 68, crouch: 58, piece: 60, inv: 52, craft: 52, pause: 46, nv: 50, chat: 46, players: 46 };
 
 export function applyLayout(root, s) {
   root.querySelectorAll('.mv').forEach((el) => {
@@ -56,11 +58,13 @@ export function applyLayout(root, s) {
 export function slotHTML(it, extra = '') {
   if (!it) return `<div class="slot ${extra}"></div>`;
   const d = ITEMS[it.id];
-  const dur = it.dur != null && d.dur ? `<em style="width:${Math.max(0, it.dur / d.dur) * 100}%"></em>` : '';
+  const mx = d.dur ? d.dur * Math.max(0.5, 1 - (it.rp || 0) * 0.07) : 0;
+  const dur = it.dur != null && d.dur ? `<em style="width:${Math.max(0, Math.min(1, it.dur / d.dur)) * 100}%${it.dur < mx * 0.2 ? ';background:#d6452c' : ''}"></em>${it.rp ? `<em class="mx" style="left:calc(3px + ${mx / d.dur * 88}%)"></em>` : ''}` : '';
+  const sk = it.sk && SKINS[it.sk] ? `<u class="sk" style="${skinSwatch(it.sk)}"></u>` : '';
   const n = it.n > 1 ? `<b>${it.n >= 10000 ? Math.floor(it.n / 1000) + 'k' : it.n}</b>` : '';
   const q = it.q ? `<s class="q">${'★'.repeat(it.q)}</s>` : '';
   const o2 = it.o2 != null && d.o2 ? `<em style="width:${Math.max(0, it.o2 / d.o2) * 100}%;background:#4ab0ff"></em>` : '';
-  return `<div class="slot full ${extra}"><i>${d.i}</i>${n}${dur}${o2}${q}</div>`;
+  return `<div class="slot full ${extra}"><i>${d.i}</i>${n}${dur}${o2}${q}${sk}</div>`;
 }
 
 const SHOP = [
@@ -149,7 +153,7 @@ export class HUD {
   }
 
   showPieceBtn(v, icon = '🧱', label = 'Yapı') { const b = this.$('#btn-piece'); b.style.display = v ? '' : 'none'; if (b.dataset.ic !== icon) { b.dataset.ic = icon; b.querySelector('i').innerHTML = emo(icon); } b.querySelector('span').textContent = label; }
-  setAmmo(t) { const a = this.$('#ammo'); a.textContent = t; a.style.display = t ? 'block' : 'none'; }
+  setAmmo(t, multi) { const a = this.$('#ammo'); a.textContent = t; a.style.display = t ? 'block' : 'none'; a.classList.toggle('multi', !!(t && multi)); }
   setCrouch(v) { this.$('#btn-crouch').classList.toggle('on', v); }
 
   notify(txt, cls = '') {
@@ -163,9 +167,9 @@ export class HUD {
     setTimeout(() => n.remove(), 2800);
   }
 
-  hitMarker() {
+  hitMarker(head) {
     const c = this.$('#crosshair');
-    c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
+    c.classList.remove('hit', 'head'); void c.offsetWidth; c.classList.add('hit'); if (head) c.classList.add('head');
   }
 
   flashDamage() {
@@ -213,6 +217,7 @@ export class HUD {
     c.font = `${Math.round(14 * devicePixelRatio)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const icon = (name, x, y, sz = 20) => { const im = iconImage(name); const s = sz * devicePixelRatio; if (im.complete && im.naturalWidth) c.drawImage(im, x - s / 2, y - s / 2, s, s); else im.onload = () => { if (this.mapOpen()) this.drawMap(); }; };
     for (const e of g.ents.list) {
+      if (g.net && (e.type === 'sleepbag' || e.type === 'bag') && (e.own || 0) !== g.pid) continue;
       if (e.type === 'sleepbag') icon('sleepbag', X(e.x), Z(e.z));
       if (e.type === 'bag') icon('backpack', X(e.x), Z(e.z), 16);
       if (e.type === 'airdrop') icon('plane', X(e.x), Z(e.z), 24);
@@ -225,6 +230,10 @@ export class HUD {
     if (g.sea && g.sea.ship) { const s = g.sea.ship; icon('boat', X(s.cx), Z(s.cz), 30); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); c.fillText('Kargo Gemisi', X(s.cx), Z(s.cz) + 20 * devicePixelRatio); }
     if (g.rail && g.rail.path) { c.strokeStyle = '#3a2a1a'; c.lineWidth = 2 * devicePixelRatio; c.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]); c.beginPath(); g.rail.path.forEach((p, i) => (i ? c.lineTo(X(p.x), Z(p.z)) : c.moveTo(X(p.x), Z(p.z)))); c.stroke(); c.setLineDash([]); }
     for (const m of g.monuments ? g.monuments.list : []) { icon('monument', X(m.x), Z(m.z), 24); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 3; c.strokeText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); c.fillText(m.n, X(m.x), Z(m.z) + 18 * devicePixelRatio); }
+    if (g.net) for (const p of g.net.mapPlayers()) {
+      const s3 = 6 * devicePixelRatio; c.fillStyle = p.col || '#7fd0ff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(X(p.pos.x), Z(p.pos.z), s3, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.lineWidth = 3; c.strokeText(p.name, X(p.pos.x), Z(p.pos.z) - s3 * 2); c.fillText(p.name, X(p.pos.x), Z(p.pos.z) - s3 * 2);
+    }
     (g.markers || []).forEach((mk, i) => {
       const col = ['#ff5a3a', '#3ab0ff', '#ffd23a', '#5aff7a', '#d05aff', '#ffffff', '#ff9a3a', '#3affe0'][i % 8], s2 = 7 * devicePixelRatio;
       c.fillStyle = col; c.strokeStyle = '#000'; c.lineWidth = 2;
@@ -302,19 +311,21 @@ export class HUD {
         const d = ITEMS[it.id];
         const btns = [];
         if (d.food) btns.push(`<button data-a="use">${d.med ? 'Kullan' : 'Ye'}</button>`);
-        if (this.sel.k === 'p' && this.sel.i >= 6 && (d.tool || d.bow || d.plan || d.hammer || d.deploy || d.food)) btns.push('<button data-a="tohot">Hızlı Çubuğa</button>');
+        if (this.sel.k === 'p' && this.sel.i >= 6 && (d.tool || d.bow || d.gun || d.throw || d.rod || d.bino || d.plan || d.hammer || d.deploy || d.food)) btns.push('<button data-a="tohot">Hızlı Çubuğa</button>');
         if (it.n > 1) btns.push('<button data-a="split">Böl</button>');
         if (d.wear && this.sel.k !== 'w') btns.push('<button data-a="wear" class="green">Giy</button>');
         if (this.sel.k === 'w') btns.push('<button data-a="unwear">Çıkar</button>');
         if (this.container) btns.push('<button data-a="move">Aktar ⇄</button>');
         btns.push('<button data-a="drop" class="red">At</button>');
         let attH = '';
+        const kinds = d.gun || d.bow ? g.ammoChoices(it) : [];
+        if (kinds.length > 1) { const cur = g.ammoSel(it); attH = `<div class="sub">Mühimmat türü</div><div class="ibtns">${kinds.map((k) => `<button data-a="amm:${k}" class="${k === cur ? 'on' : ''}">${ITEMS[k].i} ${ITEMS[k].av ? ITEMS[k].av.t : 'Standart'} <small>${g.creative ? '∞' : g.inv.count(k)}</small></button>`).join('')}</div>`; }
         if (d.gun && !d.gun.rocket) {
           const on = it.att || [];
           const have = [...new Set(g.inv.s.filter((x) => x && ITEMS[x.id].att && !on.includes(ITEMS[x.id].att)).map((x) => x.id))];
-          attH = `<div class="sub">Ekler (${on.length}/3)</div><div class="ibtns">${on.map((a) => `<button data-a="att-${a}">${ITEMS['att_' + a].i} ${ITEMS['att_' + a].n} ✖</button>`).join('')}${on.length < 3 ? have.map((k) => `<button data-a="att+${k}" class="green">${ITEMS[k].i} Tak: ${ITEMS[k].n}</button>`).join('') : ''}${!on.length && !have.length ? '<span class="muted">Ek yok — susturucu, dürbün, fener, lazer üret ya da bul.</span>' : ''}</div>`;
+          attH += `<div class="sub">Ekler (${on.length}/3)</div><div class="ibtns">${on.map((a) => `<button data-a="att-${a}">${ITEMS['att_' + a].i} ${ITEMS['att_' + a].n} ✖</button>`).join('')}${on.length < 3 ? have.map((k) => `<button data-a="att+${k}" class="green">${ITEMS[k].i} Tak: ${ITEMS[k].n}</button>`).join('') : ''}${!on.length && !have.length ? '<span class="muted">Ek yok — susturucu, dürbün, fener, lazer üret ya da bul.</span>' : ''}</div>`;
         }
-        info = `<div class="iname">${d.i} ${d.n} ${it.n > 1 ? 'x' + it.n : ''}${it.q ? ' ' + '★'.repeat(it.q) : ''}</div><div class="idesc">${d.d || ''}${it.dur != null && d.dur ? `<br>Dayanıklılık: ${Math.ceil(it.dur)}/${d.dur}` : ''}${it.o2 != null ? `<br>Oksijen: ${Math.ceil(it.o2)} sn` : ''}${d.seed ? `<br>Tohum kalitesi: ${it.q ? '★'.repeat(it.q) : 'normal'} (gübre ve komşu saksılarla artar)` : ''}</div><div class="ibtns">${btns.join('')}</div>${attH}`;
+        info = `<div class="iname">${d.i} ${d.n} ${it.n > 1 ? 'x' + it.n : ''}${it.q ? ' ' + '★'.repeat(it.q) : ''}</div><div class="idesc">${d.d || ''}${it.dur != null && d.dur ? `<br>Dayanıklılık: ${Math.ceil(it.dur)}/${g.maxDur(it)}${it.rp ? ` · ${it.rp} kez onarıldı` : ''}` : ''}${it.sk && SKINS[it.sk] ? `<br>Kaplama: ${SKINS[it.sk].n}` : ''}${it.o2 != null ? `<br>Oksijen: ${Math.ceil(it.o2)} sn` : ''}${d.seed ? `<br>Tohum kalitesi: ${it.q ? '★'.repeat(it.q) : 'normal'} (gübre ve komşu saksılarla artar)` : ''}</div><div class="ibtns">${btns.join('')}</div>${attH}`;
       }
     }
 
@@ -335,7 +346,7 @@ export class HUD {
       const gr = g.creativeGrade || 'twig';
       const grBtn = (k, n) => `<button data-cg="${k}" class="${gr === k ? 'on' : ''}">${n}</button>`;
       right = `${tabs}<div class="cre">
-        <div class="cbar"><span class="muted">Yapı malzemesi:</span>${grBtn('twig', 'Dal')}${grBtn('wood', 'Ahşap')}${grBtn('stone', 'Taş')}${grBtn('metal', 'Metal')}</div>
+        <div class="cbar"><span class="muted">Yapı malzemesi:</span>${grBtn('twig', 'Dal')}${grBtn('wood', 'Ahşap')}${grBtn('stone', 'Taş')}${grBtn('metal', 'Metal')}${grBtn('armored', 'Zırhlı')}</div>
         <div class="cbar"><span class="muted">Zaman:</span><button data-ct="0.3">☀️ Sabah</button><button data-ct="0.5">Öğle</button><button data-ct="0.78">Akşam</button><button data-ct="0.0">🌙 Gece</button></div>
         <div class="cbar"><span class="muted">Hava:</span><button data-cw="clear">Açık</button><button data-cw="rain">Yağmur</button><button data-cw="storm">Fırtına</button><button data-cw="fog">Sis</button></div>
         <div class="cbar"><button data-a="cfly" class="${g.flying ? 'on' : ''}">🕊️ Uçuş ${g.flying ? 'Açık' : 'Kapalı'}</button><button data-a="cclear" class="red">🗑 Envanteri Boşalt</button></div>
@@ -362,8 +373,8 @@ export class HUD {
       if (c.type === 'flame_turret') extra = `<div class="cextra"><div class="muted">5 m içine gelen hayvan ve haydutları yakar. İçine ⛽ Düşük Kalite Yakıt koy.</div></div>`;
       if (c.type === 'fish_trap') extra = `<div class="cextra"><div class="muted">İçine yem koy (çiğ et, mantar, mısır, böğürtlen). Her 1.5 dakikada bir yem yer ve balık yakalar.</div></div>`;
       if (c.type === 'autoturret') extra = `<div class="cextra"><div class="muted">Tüfek veya tabanca mermisi koy. ⚡ Elektriğe bağlıyken (8⚡) menzili 40 m'ye çıkar ve daha hızlı ateş eder.</div>${pw}</div>`;
-      if (c.type === 'furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🟫 Metal Cevheri → 🔩 Metal Parçası, 🟨 Sülfür Cevheri → 🧂 Sülfür olarak erir. Odun kömüre dönüşür.</div></div>`;
-      if (c.type === 'quarry' || c.type === 'pumpjack') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Durdur' : '▶ Çalıştır'}</button><div class="muted">⛽ Düşük Kalite Yakıt koy. Her 12 sn'de 1 yakıt yakar ve ${c.type === 'quarry' ? '🪨 taş ile 🟫 metal / 🟨 sülfür cevheri' : '🛢️ Ham Petrol'} çıkarır.</div></div>`;
+      if (c.type === 'furnace') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '🔥 Söndür' : '🔥 Yak'}</button><div class="muted">Odun koy ve yak. 🟫 Metal Cevheri → 🔩 Metal Parçası, 🟨 Sülfür Cevheri → 🧂 Sülfür, 💎 Yüksek Kaliteli Cevher → 💠 Yüksek Kaliteli Metal olarak erir. Odun kömüre dönüşür.</div></div>`;
+      if (c.type === 'quarry' || c.type === 'pumpjack') extra = `<div class="cextra"><button data-a="fire" class="${c.on ? 'red' : 'green'}">${c.on ? '⏹ Durdur' : '▶ Çalıştır'}</button><div class="muted">⛽ Düşük Kalite Yakıt koy. Her 12 sn'de 1 yakıt yakar ve ${c.type === 'quarry' ? '🪨 taş ile 🟫 metal / 🟨 sülfür cevheri ve az miktarda 💎 yüksek kaliteli cevher' : '🛢️ Ham Petrol'} çıkarır.</div></div>`;
       if (c.type === 'composter') extra = `<div class="cextra"><div class="muted">İçine 💩 at gübresi, et, balık, mısır, kabak, böğürtlen ya da mantar koy. Her 30 sn'de birini 🧪 Gübreye çevirir.</div></div>`;
       if (c.type === 'horse') extra = `<div class="cextra"><div class="muted">Yem koy (mısır, böğürtlen, kabak, mantar): yaralı at iyileşir. 🐴 At Zırhı: binerken hasar −%30 · Nal: +%25 hız.</div></div>`;
       if (c.type === 'stash') extra = `<div class="cextra"><div class="muted">Zula yalnızca çok yakından görünür.</div></div>`;
@@ -452,7 +463,8 @@ export class HUD {
     } else if (a.startsWith('att-')) {
       const A = a.slice(4), k = 'att_' + A;
       if (it.att && it.att.includes(A)) { it.att = it.att.filter((x) => x !== A); g.give(k, 1); sfx('ui'); }
-    } else if (a === 'use') { g.consume(inv, this.sel.i); if (!inv.s[this.sel.i]) this.sel = null; }
+    } else if (a.startsWith('amm:')) { g.setAmmoType(it, a.slice(4)); }
+    else if (a === 'use') { g.consume(inv, this.sel.i); if (!inv.s[this.sel.i]) this.sel = null; }
     else if (a === 'wear') {
       moveSlot(inv, this.sel.i, g.wear, WEAR_SLOTS.indexOf(ITEMS[it.id].wear.slot));
       this.sel = null; sfx('ui');
@@ -628,32 +640,37 @@ export class HUD {
     const g = this.g;
     const idx = GRADE_ORDER.indexOf(piece.g);
     let opts = '';
-    if (DOORLIKE[piece.t]) opts = '<div class="muted">Kapılar yükseltilemez.</div>' + (piece.lock ? '<button data-p="unlock">🔓 Kilidi Sök</button>' : '');
+    const hp = piece.hp, mh = maxHp(piece);
+    if (hp < mh - 0.5) { const c = g.fixCost(piece, true); opts = `<button data-p="fix" class="${g.creative || g.inv.has(c) ? 'green' : 'off'}">🔧 Onar (%${Math.max(1, Math.round(hp / mh * 100))} sağlam) <small>${costText(c, g.creative ? null : g.inv) || 'Bedava'}</small></button>`; }
+    if (DOORLIKE[piece.t]) opts += '<div class="muted">Kapılar yükseltilemez.</div>' + (piece.lock ? '<button data-p="unlock">🔓 Kilidi Sök</button>' : '');
     else for (let i = idx + 1; i < GRADE_ORDER.length; i++) {
       const gr = GRADES[GRADE_ORDER[i]];
-      const can = g.inv.has(gr.cost);
+      const can = g.creative || g.inv.has(gr.cost);
       opts += `<button data-p="up:${GRADE_ORDER[i]}" class="${can ? 'green' : 'off'}">⬆ ${gr.n} <small>${costText(gr.cost, g.inv)}</small></button>`;
     }
     const name = DOORLIKE[piece.t] ? doorName(piece) : `${PIECES[piece.t].n} (${GRADES[piece.g].n})`;
     const html = `<div class="ptitle">🔨 ${name} <button class="x" data-p="x">✖</button></div><div class="hopts">${opts}<button data-p="rm" class="red">🗑 Yık (yarı malzeme iade)</button></div>`;
     this.showPopup(html, (p) => {
       if (p.startsWith('up:')) g.upgradePiece(piece, p.slice(3));
+      else if (p === 'fix') g.fixObj(piece, true);
       else if (p === 'rm') g.demolish(piece);
       else if (p === 'unlock') { piece.lock = null; g.building.makeMesh(piece); g.give('codelock', 1); }
       this.hidePopup();
     });
   }
 
-  deathScreen(bags, onSpawn) {
+  deathScreen(bags, onSpawn, cause = '') {
     const el = document.getElementById('death');
-    el.innerHTML = `<div class="dbox"><h1>ÖLDÜN</h1><p>Eşyaların öldüğün yerde bir çantada kaldı.</p>
+    el.innerHTML = `<div class="dbox"><h1>ÖLDÜN</h1>${cause ? `<p class="dcause">${cause}</p>` : ''}<p>Eşyaların öldüğün yerde bir çantada kaldı.</p>
       <button data-s="beach" class="big">🏖️ Sahilde Uyan</button>
-      ${bags.map((b, i) => `<button data-s="${i}" class="big">🛏️ Uyku Tulumunda Uyan (${Math.round(b.dist)}m)</button>`).join('')}</div>`;
+      ${bags.map((b, i) => `<button data-s="${i}" class="big">🛏️ ${b.e.type === 'bed' ? 'Yatakta' : 'Uyku Tulumunda'} Uyan (${Math.round(b.dist)}m)</button>`).join('')}</div>`;
     el.classList.add('show');
     el.querySelectorAll('[data-s]').forEach((b) => {
       b.onclick = () => { el.classList.remove('show'); onSpawn(b.dataset.s === 'beach' ? null : bags[Number(b.dataset.s)].e); };
     });
   }
 }
+
+Object.assign(HUD.prototype, HudMixin);
 
 export { DEFAULT_LAYOUT };

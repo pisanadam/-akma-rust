@@ -15,6 +15,7 @@ export const MON_TYPES = {
   outpost: { n: 'Güvenli Kasaba', r: 26 },
   cave: { n: 'Mağara', r: 20 },
   bunker: { n: 'Askerî Sığınak', r: 18 },
+  metro: { n: 'Metro İstasyonu', r: 11 },
 };
 
 // Dünya üretiminde: yer seç
@@ -465,6 +466,9 @@ export class Monuments {
       }
     }
   }
+
+  // kayda yazılacak yer listesi (metro ayrı saklanır)
+  saveList() { return this.list.filter((m) => m.type !== 'metro').map((m) => ({ type: m.type, x: m.x, z: m.z, y: m.y, n: m.n, R: m.R, sea: m.sea })); }
 
   boxesNear(x, z, r, cb) {
     for (const b of this.boxes) if (x + r > b[0] && x - r < b[3] && z + r > b[2] && z - r < b[5]) cb(b);

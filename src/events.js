@@ -3,6 +3,12 @@ import * as THREE from 'three';
 import { rollLoot } from './loot.js';
 import { sfx } from './audio.js';
 
+// Ağdan gelen konuma yumuşak kayma (çok oyunculuda istemci tarafı)
+export function glide(o, n, dt, sp = 8) {
+  const k = Math.min(1, dt * sp);
+  for (const c in n) { const d = n[c] - o[c]; o[c] += c === 'yaw' || c === 'rot' || c === 'ty' ? Math.atan2(Math.sin(d), Math.cos(d)) * k : Math.abs(d) > 40 ? d : d * k; }
+}
+
 export class Weather {
   constructor(scene) {
     this.scene = scene;
@@ -100,15 +106,15 @@ export class Weather {
     const bm = game.world.biome(cam.x, cam.z);
     this.snowK += (bm.snow - this.snowK) * Math.min(1, dt * 0.5);
     this.sandK += (bm.desert - this.sandK) * Math.min(1, dt * 0.5);
-    if (this.t <= 0) {
+    if (this.t <= 0 && !game.isClient) {
       this.t = 180 + Math.random() * 300;
       const r = Math.random();
       const next = r < 0.4 ? 'clear' : r < 0.62 ? 'cloudy' : r < 0.82 ? 'rain' : r < 0.9 ? 'storm' : 'fog';
       if (next !== this.state) {
         this.set(next);
         const k = this.kind();
-        if (next === 'rain' || next === 'storm') game.hud.notify(k === 'snow' ? (next === 'storm' ? '🌨️ Tipi başladı — çok soğuk, sığınak bul!' : '🌨️ Kar yağmaya başladı — üşüyebilirsin') : k === 'sand' ? '🌪️ Kum fırtınası yaklaşıyor — görüş azalacak' : next === 'storm' ? '⛈️ Fırtına başladı — şimşekler çakıyor' : '🌧️ Yağmur başladı — üşüyebilirsin');
-        if (next === 'fog') game.hud.notify('🌫️ Sis çöktü');
+        if (next === 'rain' || next === 'storm') game.announce(k === 'snow' ? (next === 'storm' ? '🌨️ Tipi başladı — çok soğuk, sığınak bul!' : '🌨️ Kar yağmaya başladı — üşüyebilirsin') : k === 'sand' ? '🌪️ Kum fırtınası yaklaşıyor — görüş azalacak' : next === 'storm' ? '⛈️ Fırtına başladı — şimşekler çakıyor' : '🌧️ Yağmur başladı — üşüyebilirsin');
+        if (next === 'fog') game.announce('🌫️ Sis çöktü');
       }
     }
     this.k += (this.target - this.k) * Math.min(1, dt * 0.25);
@@ -119,8 +125,9 @@ export class Weather {
     const rainK = this.k * (1 - this.snowK) * (1 - this.sandK);
     this.wet += ((rainK > 0.3 ? 1 : 0) - this.wet) * Math.min(1, dt * (rainK > 0.3 ? 0.03 : 0.008));
     // yağmur
+    const dry = (game.ugK || 0) > 0.4; // yer altında yağış görünmez
     this.rain.material.opacity = rainK * 0.55;
-    this.rain.visible = rainK > 0.02;
+    this.rain.visible = rainK > 0.02 && !dry;
     if (this.rain.visible) {
       const p = this.rain.geometry.attributes.position.array, sp = (storm ? 34 : 24) * dt;
       for (let i = 0; i < this.N; i++) {
@@ -133,7 +140,7 @@ export class Weather {
     }
     // kar: yavaş, savrulan taneler (tipide yatay)
     const snowA = this.k * this.snowK;
-    this.snow.visible = snowA > 0.02;
+    this.snow.visible = snowA > 0.02 && !dry;
     if (this.snow.visible) {
       this.snow.material.opacity = Math.min(0.95, snowA * 1.1);
       this.snow.material.size = Math.max(1.5, game.renderer.domElement.height / 140);
@@ -150,7 +157,7 @@ export class Weather {
     }
     // kum: yatay savrulan zerreler
     const sandA = this.dust();
-    this.sand.visible = sandA > 0.02;
+    this.sand.visible = sandA > 0.02 && !dry;
     if (this.sand.visible) {
       this.sand.material.opacity = Math.min(0.85, sandA);
       this.sand.material.size = Math.max(1, game.renderer.domElement.height / 220);
@@ -224,7 +231,7 @@ export class Airdrops {
       const e = g.ents.add({ type: 'airdrop', x, y: h + 90, z, rot: Math.random() * 6, falling: true, ground: h, expire: g.time.total + 1800 });
       for (const [id, n] of rollLoot('elite').concat(rollLoot('crate'))) e.inv.add(id, n);
       this.decorate(e);
-      g.hud.notify('✈️ <b>Yardım kargosu</b> atıldı! Haritada 📦 olarak işaretli.', 'big');
+      g.announce('✈️ <b>Yardım kargosu</b> atıldı! Haritada 📦 olarak işaretli.', 'big');
       sfx('growl', 0.4);
       return;
     }
@@ -241,7 +248,7 @@ export class Airdrops {
   }
   update(dt) {
     const g = this.g;
-    if (g.time.total >= this.next) { this.next = g.time.total + 1200 + Math.random() * 900; this.spawn(); }
+    if (!g.isClient && g.time.total >= this.next) { this.next = g.time.total + 1200 + Math.random() * 900; this.spawn(); }
     for (const e of g.ents.list) {
       if (e.type !== 'airdrop') continue;
       if (!e.chuteMesh) this.decorate(e);
@@ -290,7 +297,7 @@ export class AttackHeli {
     const x = Math.cos(a) * E, z = Math.sin(a) * E;
     const tx = -x * 0.8 + (Math.random() - 0.5) * E, tz = -z * 0.8 + (Math.random() - 0.5) * E;
     this.h = { x, y: 60, z, tx, tz, yaw: 0, hp: 1000, max: 1000, state: 'patrol', t: 0, fireT: 3, life: 300, mesh: this.build() };
-    this.g.hud.notify('🚁 Bir saldırı helikopteri adada devriye geziyor! Saklan ya da düşür.', 'warn');
+    this.g.announce('🚁 Bir saldırı helikopteri adada devriye geziyor! Saklan ya da düşür.', 'warn');
   }
   // mermi/ok çizgisi helikoptere değdi mi?
   segHit(p0, p1) {
@@ -300,20 +307,29 @@ export class AttackHeli {
     const t = Math.max(0, Math.min(L, c.clone().sub(p0).dot(d)));
     return p0.clone().addScaledVector(d, t).distanceTo(c) < 3.2;
   }
-  damage(n) {
+  damage(n, by = null) {
     const h = this.h; if (!h || h.state === 'crash') return;
-    h.hp -= n; h.state = 'attack'; h.life = Math.max(h.life, 90);
-    this.g.hud.hitMarker && this.g.hud.hitMarker();
-    if (h.hp <= 0) { h.state = 'crash'; h.vy = 0; this.g.hud.notify('💥 Saldırı helikopteri vuruldu, düşüyor!', 'big'); }
+    if (this.g.isClient) { this.g.net.hurtBoss('heli', n); this.g.hud.hitMarker(); return; }
+    h.hp -= n; h.by = by; h.state = 'attack'; h.life = Math.max(h.life, 90);
+    if (!by) this.g.hud.hitMarker();
+    if (h.hp <= 0) { h.state = 'crash'; h.vy = 0; this.g.announce('💥 Saldırı helikopteri vuruldu, düşüyor!', 'big'); (by || this.g).credit('heli', 1); }
+  }
+  // Ağ: konum özeti (sunucu) ve onu izleme (istemci)
+  snap() { const h = this.h; return h ? [+h.x.toFixed(1), +h.y.toFixed(1), +h.z.toFixed(1), +h.yaw.toFixed(2), h.state === 'crash' ? 1 : 0] : 0; }
+  mirror(s) {
+    if (!s) { this.remove(); return; }
+    if (!this.h) this.h = { x: s[0], y: s[1], z: s[2], yaw: s[3], hp: 1, state: 'patrol', mesh: this.build() };
+    this.h.n = { x: s[0], y: s[1], z: s[2], yaw: s[3] }; this.h.state = s[4] ? 'crash' : 'patrol';
   }
   update(dt) {
     const G = this.g;
+    if (G.isClient) { const h = this.h; if (h) { h.mesh.userData.rotor.rotation.y += dt * 30; glide(h, h.n, dt); this.place(); } return; }
     if (G.creative) { if (this.h) this.remove(); return; }
     if (!this.h) {
       if (G.time.total >= this.next) { this.next = G.time.total + 3000 + Math.random() * 2400; this.spawn(); }
       return;
     }
-    const h = this.h, P = G.pos;
+    const h = this.h, T = G.nearP(h.x, h.z, true) || G.nearP(h.x, h.z), P = T.pos;
     h.t += dt; h.life -= dt;
     h.mesh.userData.rotor.rotation.y += dt * 30;
     if (h.state === 'crash') {
@@ -329,17 +345,17 @@ export class AttackHeli {
           for (const [id, n] of rollLoot('elite')) e.inv.add(id, n);
           if (Math.random() < 0.6) e.inv.add('keycard', 1);
         }
-        G.hud.notify('📦 Helikopter enkazında değerli sandıklar var!', 'big');
+        G.announce('📦 Helikopter enkazında değerli sandıklar var!', 'big');
         this.remove();
       }
       this.place();
       return;
     }
     const dp = Math.hypot(P.x - h.x, P.z - h.z);
-    if (h.state === 'patrol' && dp < 90 && !G.dead && G.pos.y > -0.5) { h.state = 'attack'; h.life = Math.max(h.life, 120); sfx('growl', 0.3); }
+    if (h.state === 'patrol' && dp < 90 && !T.dead && !T.inSafe && P.y > -0.5 && !(G.metro && G.metro.inside(P.x, P.y, P.z))) { h.state = 'attack'; h.life = Math.max(h.life, 120); sfx('growl', 0.3); }
     let tx = h.tx, tz = h.tz, ty = 60;
     if (h.state === 'attack') {
-      if (G.dead || dp > 160) { h.state = 'patrol'; }
+      if (T.dead || dp > 160) { h.state = 'patrol'; }
       const a = h.t * 0.35;
       tx = P.x + Math.cos(a) * 32; tz = P.z + Math.sin(a) * 32; ty = Math.max(P.y, 0) + 24;
     }
@@ -353,24 +369,23 @@ export class AttackHeli {
     const face = h.state === 'attack' ? Math.atan2(-(P.x - h.x), -(P.z - h.z)) : Math.atan2(-dx, -dz);
     let dy = face - h.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); h.yaw += dy * Math.min(1, dt * 2);
     // ateş
-    if (h.state === 'attack' && !G.dead) {
+    if (h.state === 'attack' && !T.dead) {
       h.fireT -= dt;
       if (h.fireT <= 0) {
         h.fireT = 4;
         // görüş hattı: yapı arkasında saklanan oyuncuya ateş etmez
         const from = new THREE.Vector3(h.x, h.y - 0.6, h.z), to = new THREE.Vector3(P.x, P.y + 1.2, P.z);
         const d = to.clone().sub(from), L = d.length(); d.divideScalar(L);
-        const blocked = G.building.rayCast(from, d, L - 0.5) || G.monuments.rayCast(from, d, L - 0.5);
+        const blocked = G.building.rayCast(from, d, L - 0.5) || G.monuments.rayCast(from, d, L - 0.5) || G.explosives.smokeBlocks(from.x, from.y, from.z, to.x, to.y, to.z);
         for (let k = 0; k < 8; k++) {
           setTimeout(() => {
-            if (!this.h || G.dead) return;
+            if (!this.h || T.dead) return;
             const off = new THREE.Vector3((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 3);
             G.tracer(from, to.clone().add(off));
-            if (!blocked && Math.random() < 0.25) G.damage(3.5, true, true, 'bullet');
+            if (!blocked && Math.random() < 0.25) T.damage(3.5, true, true, 'bullet', { by: 'Saldırı Helikopteri' });
           }, k * 90);
         }
-        const dpp = from.distanceTo(to);
-        sfx('gun', Math.max(0.2, 1 - dpp / 120));
+        G.sfxAll('gun', from.x, from.y, from.z, 1, 140);
       }
     }
     if (h.life <= 0 && (Math.abs(h.x) > G.world.ext / 2 + 20 || Math.abs(h.z) > G.world.ext / 2 + 20)) { this.remove(); return; }

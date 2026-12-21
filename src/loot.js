@@ -18,6 +18,7 @@ const CRATE = [
   [1.4, 'blueprint', 1, 1], [0.6, 'syringe', 1, 2], [0.4, 'molotov', 1, 2], [0.2, 'double_barrel', 1, 1], [0.1, 'semi_rifle', 1, 1], [0.1, 'thompson', 1, 1], [0.12, 'python', 1, 1], [0.03, 'lmg', 1, 1], [0.4, 'crude_oil', 10, 25], [0.4, 'seed_berry', 2, 5], [0.15, 'solar_panel', 1, 1], [0.15, 'battery_small', 1, 1],
   [0.6, 'fuse', 1, 1], [0.25, 'att_silencer', 1, 1], [0.3, 'att_flash', 1, 1], [0.2, 'att_laser', 1, 1], [0.12, 'att_scope', 1, 1], [0.3, 'bucket_helmet', 1, 1], [0.12, 'kevlar_vest', 1, 1], [0.08, 'bomb_suit', 1, 1],
   [0.15, 'dive_tank', 1, 1], [0.12, 'diving_mask', 1, 1], [0.12, 'diving_fins', 1, 1], [0.2, 'horse_shoes', 1, 1],
+  [0.5, 'smoke_grenade', 1, 2], [0.3, 'flashbang', 1, 2], [0.15, 'nvg', 1, 1], [0.25, 'binoculars', 1, 1], [0.35, 'ammo_pistol_hv', 6, 14], [0.3, 'ammo_pistol_inc', 6, 14], [0.25, 'ammo_rifle_hv', 4, 10], [0.2, 'ammo_rifle_inc', 4, 10], [0.08, 'ammo_rifle_exp', 3, 6], [0.3, 'ammo_shell_slug', 3, 8], [0.04, 'rocket_hv', 1, 1], [0.3, 'arrow_hv', 5, 10],
 ];
 // batık sandıklar
 const UW = [
@@ -25,6 +26,8 @@ const UW = [
   [1, 'keycard', 1, 1], [1.2, 'blueprint', 1, 1], [1, 'gears', 1, 2], [1, 'pipe', 1, 2], [0.6, 'att_silencer', 1, 1], [0.5, 'att_laser', 1, 1], [0.4, 'att_scope', 1, 1],
   [0.6, 'medkit', 1, 1], [0.6, 'ammo_rifle', 8, 20], [0.3, 'smg', 1, 1], [0.2, 'semi_rifle', 1, 1], [0.1, 'ak', 1, 1], [0.4, 'kevlar_vest', 1, 1], [0.8, 'lowgrade', 20, 40],
 ];
+// elit sandıklar: ek olarak yüksek kaliteli metal
+const ELITE = CRATE.concat([[3, 'hqm', 4, 12], [0.12, 'hqm_mask', 1, 1], [0.1, 'hqm_plate', 1, 1], [0.6, 'ammo_rifle_hv', 6, 16], [0.4, 'ammo_rifle_exp', 4, 10]]);
 const BANDIT = [
   [3, 'ammo_pistol', 4, 10], [3, 'scrap', 5, 10], [2, 'metal_frag', 15, 30], [2, 'can_beans', 1, 1], [2, 'bandage', 1, 2],
   [1.5, 'cloth', 10, 20], [0.5, 'medkit', 1, 1], [0.3, 'keycard', 1, 1], [1, 'lowgrade', 5, 15], [0.3, 'pistol', 1, 1], [0.6, 'ammo_shell', 2, 6], [0.5, 'water_bottle', 1, 1], [0.4, 'blueprint', 1, 1], [0.4, 'syringe', 1, 1],
@@ -38,13 +41,14 @@ export const RECYCLE = {
   double_barrel: { metal_frag: 60, pipe: 1 }, semi_rifle: { metal_frag: 120, spring: 1 }, thompson: { metal_frag: 120, spring: 1 }, python: { metal_frag: 80, pipe: 1 }, lmg: { metal_frag: 300, gears: 2, spring: 1 }, blueprint: { scrap: 20 },
   metal_mask: { metal_frag: 30 }, metal_plate: { metal_frag: 75 }, door_metal: { metal_frag: 75 },
   att_silencer: { metal_frag: 25, scrap: 5 }, att_flash: { metal_frag: 12, scrap: 5 }, att_laser: { metal_frag: 20, scrap: 15 }, att_scope: { metal_frag: 35, gears: 1 },
-  kevlar_vest: { metal_frag: 100, cloth: 20 }, bucket_helmet: { metal_frag: 10 }, bomb_suit: { metal_frag: 60, cloth: 30 }, dive_tank: { metal_frag: 40, pipe: 1 }, fuse: { scrap: 10, metal_frag: 5 }, shark_fin: { scrap: 15, cloth: 5 },
+  kevlar_vest: { metal_frag: 100, cloth: 20 }, bucket_helmet: { metal_frag: 10 }, bomb_suit: { metal_frag: 60, cloth: 30 }, hqm_mask: { hqm: 7 }, hqm_plate: { hqm: 12 }, door_armored: { hqm: 10 }, nvg: { metal_frag: 50, scrap: 25 }, binoculars: { metal_frag: 25, scrap: 5 }, repair_bench: { metal_frag: 60 },
+  dive_tank: { metal_frag: 40, pipe: 1 }, fuse: { scrap: 10, metal_frag: 5 }, shark_fin: { scrap: 15, cloth: 5 },
 };
 const SCIENTIST = [
   [3, 'ammo_rifle', 6, 16], [2, 'ammo_pistol', 8, 20], [3, 'scrap', 10, 25], [2, 'syringe', 1, 2], [1.5, 'medkit', 1, 1], [1, 'keycard', 1, 1],
-  [1, 'blueprint', 1, 1], [0.6, 'smg', 1, 1], [0.4, 'semi_rifle', 1, 1], [0.15, 'ak', 1, 1], [0.8, 'hazmat', 1, 1], [1, 'rad_pills', 1, 2], [1, 'can_beans', 1, 2],
+  [1, 'blueprint', 1, 1], [0.6, 'smg', 1, 1], [0.4, 'semi_rifle', 1, 1], [0.15, 'ak', 1, 1], [0.8, 'hazmat', 1, 1], [1, 'rad_pills', 1, 2], [1, 'can_beans', 1, 2], [0.8, 'hqm', 1, 4], [0.4, 'smoke_grenade', 1, 1], [0.4, 'flashbang', 1, 1], [0.8, 'ammo_rifle_hv', 4, 10], [0.15, 'nvg', 1, 1],
 ];
-export const LOOT = { scientist: [SCIENTIST, 2, 4], bandit: [BANDIT, 2, 3], barrel: [BARREL, 2, 3], crate: [CRATE, 2, 4], elite: [CRATE, 4, 6], uw: [UW, 3, 5] };
+export const LOOT = { scientist: [SCIENTIST, 2, 4], bandit: [BANDIT, 2, 3], barrel: [BARREL, 2, 3], crate: [CRATE, 2, 4], elite: [ELITE, 4, 6], uw: [UW, 3, 5] };
 
 export function rollLoot(kind) {
   const [table, a, b] = LOOT[kind];

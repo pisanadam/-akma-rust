@@ -24,11 +24,14 @@ export const DEFAULT_LAYOUT = {
   full: { x: 0.66, y: 0.09, k: 1 },
   hotbar: { x: 0.5, y: 0.915, k: 1 },
   stats: { x: 0.12, y: 0.12, k: 1 },
+  nv: { x: 0.955, y: 0.24, k: 1 },
+  chat: { x: 0.885, y: 0.24, k: 1 },
+  players: { x: 0.82, y: 0.24, k: 1 },
 };
 
 export const LAYOUT_NAMES = {
   joy: 'Hareket Çubuğu', attack: 'Vur / Kullan', use: 'Etkileşim', jump: 'Zıpla', crouch: 'Eğil',
-  piece: 'Yapı Seçimi', inv: 'Envanter', craft: 'Üretim', map: 'Harita', full: 'Tam Ekran', pause: 'Duraklat', hotbar: 'Hızlı Çubuk', stats: 'Durum Barları',
+  piece: 'Yapı Seçimi', inv: 'Envanter', craft: 'Üretim', map: 'Harita', full: 'Tam Ekran', pause: 'Duraklat', hotbar: 'Hızlı Çubuk', stats: 'Durum Barları', nv: 'Gece Görüşü', chat: 'Sohbet', players: 'Oyuncular',
 };
 
 export const DEFAULTS = {
@@ -42,6 +45,9 @@ export const DEFAULTS = {
   btnScale: 1,
   btnOpacity: 0.7,
   volume: 0.7,
+  volAmb: 0.6,
+  volMus: 0.35,
+  quests: true,
   showFps: true,
   layout: {},
   lite: false,

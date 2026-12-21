@@ -1,6 +1,7 @@
 // Birinci şahıs el ve tutulan alet modeli
 import * as THREE from 'three';
 import { planTexture } from './textures.js';
+import { skinModel, SKINS } from './skins.js';
 
 export class ViewModel {
   constructor() {
@@ -44,7 +45,7 @@ export class ViewModel {
 
   model(id) {
     if (this.cache[id] !== undefined) return this.cache[id];
-    const ALIAS = { double_barrel: ['shotgun', 0.85, '#3a3a3a'], semi_rifle: ['ak', 1, '#2c2e30'], thompson: ['smg', 1.05, '#6b4a2b'], python: ['revolver', 1.15, '#8a8c90'], lmg: ['ak', 1.2, '#1f2022'], syringe: ['bandage', 0.7, '#9ad0e0'], blueprint: ['bandage', 1, '#3a6ad0'], molotov: ['grenade', 1, '#6a8a3a'] };
+    const ALIAS = { double_barrel: ['shotgun', 0.85, '#3a3a3a'], semi_rifle: ['ak', 1, '#2c2e30'], thompson: ['smg', 1.05, '#6b4a2b'], python: ['revolver', 1.15, '#8a8c90'], lmg: ['ak', 1.2, '#1f2022'], syringe: ['bandage', 0.7, '#9ad0e0'], blueprint: ['bandage', 1, '#3a6ad0'], molotov: ['grenade', 1, '#6a8a3a'], rocket_hv: ['rocket', 1, '#8a8c90'], rocket_inc: ['rocket', 1, '#a8432c'], repair_bench: ['box', 1, '#6a7076'], door_metal: ['door', 1, '#8a8c90'], door_armored: ['door', 1, '#3a4046'] };
     if (ALIAS[id]) {
       const [base, sc, col] = ALIAS[id];
       const b = this.model(base);
@@ -171,6 +172,15 @@ export class ViewModel {
         g.rotation.set(0, 0, 0); g.position.set(-0.12, 0.02, 0);
         this.cache[id] = g; return g;
       }
+      case 'smoke_grenade': case 'flashbang': {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.13, 10), new THREE.MeshLambertMaterial({ color: id === 'flashbang' ? '#c8ccd0' : '#5a6a4a' })); m.position.y = 0.07; g.add(m);
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.037, 0.022, 10), new THREE.MeshLambertMaterial({ color: id === 'flashbang' ? '#2a2c30' : '#e8e0c8' })); r.position.y = 0.09; g.add(r);
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.05, 0.018), M.metal); p.position.set(0, 0.16, 0); g.add(p); break;
+      }
+      case 'binoculars': {
+        for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.17, 10).rotateX(Math.PI / 2), M.metal); t.position.set(s * 0.04 - 0.02, 0.1, -0.06); g.add(t); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 10).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#4a7a9a' })); l.position.set(s * 0.04 - 0.02, 0.1, -0.148); g.add(l); }
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.08), M.metal); b.position.set(-0.02, 0.1, -0.04); g.add(b); break;
+      }
       case 'grenade': case 'rocket': {
         const m = id === 'grenade' ? new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshLambertMaterial({ color: '#4a6a3a', flatShading: true })) : new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 8).rotateX(Math.PI / 2), M.metal);
         m.position.set(0, 0.06, 0); g.add(m); break;
@@ -192,11 +202,19 @@ export class ViewModel {
 
   kick() { this.kickT = 1; }
 
-  setItem(id) {
-    if (this.cur === id) return;
-    this.cur = id;
+  // sk: kaplama
+  skinned(id, sk) {
+    const m = this.model(id); if (!m || !sk || !SKINS[sk]) return m;
+    const k = `${id}|${sk}`;
+    return this.cache[k] || (this.cache[k] = skinModel(m, sk, new Set([this.mats.rope, this.mats.fire, this.mats.fire2, this.mats.plan])));
+  }
+
+  setItem(id, sk = null) {
+    const key = id ? `${id}|${sk || ''}` : null;
+    if (this.cur === key) return;
+    this.cur = key;
     while (this.holder.children.length) this.holder.remove(this.holder.children[0]);
-    const m = id ? this.model(id) : null;
+    const m = id ? this.skinned(id, sk) : null;
     this.flame = m ? m.userData.flame || null : null;
     this.bow = m ? m.userData.bow || null : null;
     if (m) this.holder.add(m);

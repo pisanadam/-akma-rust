@@ -26,10 +26,11 @@ export const ENT2 = {
   balloon: { n: 'Sıcak Hava Balonu', slots: 3, r: 1.2, tall: 2 },
   composter: { n: 'Kompost Kutusu', slots: 9, r: 0.6 },
   mixing_table: { n: 'Karışım Masası', slots: 0, r: 0.8 },
+  repair_bench: { n: 'Tamir Tezgâhı', slots: 0, r: 0.8 },
 };
 // Dikdörtgen çarpışma (yarı genişlik, yarı derinlik, yükseklik) — kapalıyken
 export const RECT2 = { gate_high_wood: [2, 0.25, 5.5], gate_high_stone: [2, 0.3, 5.5], mondoor: [0.85, 0.2, 2.6] };
-export const S2 = { shelf: [0.45, 2.0], quarry: [1.1, 2.6], pumpjack: [1.0, 2.4], composter: [0.5, 1.0], mixing_table: [0.7, 0.9], fusebox: [0.3, 1.8], trader: [0.3, 1.8], hackcrate: [0.7, 0.9], uwcrate: [0.5, 0.6] };
+export const S2 = { shelf: [0.45, 2.0], quarry: [1.1, 2.6], pumpjack: [1.0, 2.4], composter: [0.5, 1.0], mixing_table: [0.7, 0.9], repair_bench: [0.75, 0.95], fusebox: [0.3, 1.8], trader: [0.3, 1.8], hackcrate: [0.7, 0.9], uwcrate: [0.5, 0.6] };
 // Kompostlanabilir: eşya → gübre
 export const COMPOST = { horse_dung: 2, raw_meat: 1, cooked_meat: 1, fish_raw: 1, fish_cooked: 1, corn: 1, pumpkin: 2, berry: 1, mushroom: 1, seed_hemp: 1 };
 // Konfor kaynakları
@@ -267,19 +268,32 @@ export function buildExtra(ents, e, g) {
     B(g, 0.5, 0.02, 0.3, M.bpaper, 0.1, 0.9, -0.2);
     return true;
   }
+  if (t === 'repair_bench') {
+    B(g, 1.7, 0.09, 0.8, M.metal, 0, 0.88, 0);
+    for (const [x, z] of [[-0.76, -0.32], [0.76, -0.32], [-0.76, 0.32], [0.76, 0.32]]) B(g, 0.09, 0.88, 0.09, M.dark, x, 0.44, z);
+    B(g, 1.6, 0.05, 0.7, M.log, 0, 0.3, 0); B(g, 0.45, 0.3, 0.4, M.red, -0.45, 0.48, 0);
+    // takım panosu
+    B(g, 1.6, 0.7, 0.04, M.log, 0, 1.35, 0.38);
+    for (let k = 0; k < 5; k++) B(g, 0.05, 0.3 + (k % 2) * 0.12, 0.03, k % 2 ? M.metal : M.red, -0.6 + k * 0.28, 1.35, 0.35);
+    // mengene ve zımpara taşı
+    B(g, 0.16, 0.14, 0.26, m('#3a5a7a'), 0.55, 0.99, -0.2); B(g, 0.2, 0.08, 0.05, M.metal, 0.55, 1.06, -0.36);
+    const w = C(g, 0.13, 0.13, 0.06, M.stonew || M.metal, -0.5, 1.08, -0.05, 12); w.rotation.z = Math.PI / 2; e.wheel = w;
+    B(g, 0.22, 0.1, 0.16, M.dark, -0.42, 0.97, -0.05);
+    return true;
+  }
   return false;
 }
 
 // true dönerse işlendi
 export function updateExtra(ents, e, dt, t, game) {
-  const ty = e.type;
+  const ty = e.type, sdt = game && game.isClient ? 0 : dt;
   if (ty === 'gate_high_wood' || ty === 'gate_high_stone') {
     const tg = e.open ? 1 : 0;
     if (Math.abs(e.k - tg) > 0.001) { e.k += (tg - e.k) * Math.min(1, dt * 3); for (const l of e.leaves) l.piv.rotation.y = l.s * e.k * 1.45; }
     return true;
   }
   if (ty === 'mondoor') {
-    if (e.open && game && game.time.total > (e.openUntil || 0)) { e.open = false; if (e.fuse) { e.fuse.on = false; if (e.fuse.led) e.fuse.led.material = ents.mats.redGlow; } if (e.reader && e.reader.led) e.reader.led.material = ents.mats.redGlow; if (game && Math.hypot(e.x - game.pos.x, e.z - game.pos.z) < 40) game.hud.notify('🚪 Sığınağın güvenlik kapısı kapandı · sigorta yandı', 'warn'); }
+    if (e.open && game && !game.isClient && game.time.total > (e.openUntil || 0)) { e.open = false; if (e.fuse) { e.fuse.on = false; if (e.fuse.led) e.fuse.led.material = ents.mats.redGlow; } if (e.reader && e.reader.led) e.reader.led.material = ents.mats.redGlow; if (game && Math.hypot(e.x - game.pos.x, e.z - game.pos.z) < 40) game.hud.notify('🚪 Sığınağın güvenlik kapısı kapandı · sigorta yandı', 'warn'); }
     const tg = e.open ? 1 : 0;
     if (Math.abs(e.k - tg) > 0.001) { e.k += (tg - e.k) * Math.min(1, dt * 2); e.leaf.position.x = e.k * 1.75; }
     return true;
@@ -292,12 +306,12 @@ export function updateExtra(ents, e, dt, t, game) {
   }
   if (ty === 'quarry' || ty === 'pumpjack') {
     if (e.on) {
-      e.burn = (e.burn || 0) + dt;
+      e.burn = (e.burn || 0) + sdt;
       if (e.burn >= 12) {
         e.burn = 0;
         if (e.inv.remove('lowgrade', 1) || (game && game.creative)) {
           if (ty === 'pumpjack') e.inv.add('crude_oil', 6);
-          else { e.inv.add('stone', 40); if (Math.random() < 0.6) e.inv.add('metal_ore', 10); else e.inv.add('sulfur_ore', 8); }
+          else { e.inv.add('stone', 40); if (Math.random() < 0.18) e.inv.add('hq_ore', 1); if (Math.random() < 0.6) e.inv.add('metal_ore', 10); else e.inv.add('sulfur_ore', 8); }
         } else e.on = false;
         if (game) game.onContainerChanged(e);
       }
@@ -308,7 +322,7 @@ export function updateExtra(ents, e, dt, t, game) {
     return true;
   }
   if (ty === 'composter') {
-    e.acc = (e.acc || 0) + dt;
+    e.acc = (e.acc || 0) + sdt;
     if (e.acc >= 30) {
       e.acc = 0;
       const i = e.inv.s.findIndex((x) => x && COMPOST[x.id]);
@@ -322,7 +336,7 @@ export function updateExtra(ents, e, dt, t, game) {
     return true;
   }
   if (ty === 'uwcrate') {
-    if (e.inv.isEmpty() && game) {
+    if (e.inv.isEmpty() && game && !game.isClient) {
       if (!e.refill) e.refill = game.time.total + 1200;
       else if (game.time.total > e.refill) { e.refill = 0; fillUw(e); }
     }
@@ -330,7 +344,7 @@ export function updateExtra(ents, e, dt, t, game) {
   }
   if (ty === 'balloon') {
     e.fire.visible = !!e.burning;
-    if (game && game.boat !== e) {
+    if (game && game.boat !== e && e.drv == null && !game.isClient) {
       e.burning = false;
       const gh = Math.max(game.world.heightAt(e.x, e.z), 0);
       if (e.y > gh + 0.01) { e.y = Math.max(gh, e.y - dt * 1.5); e.mesh.position.y = e.y; }
@@ -338,8 +352,8 @@ export function updateExtra(ents, e, dt, t, game) {
     return true;
   }
   if (ty === 'submarine') {
-    if (game && game.boat !== e && e.y < -0.05) { e.y = Math.min(-0.05, e.y + dt * 0.6); e.mesh.position.y = e.y; }
-    if (e.fire) e.fire.visible = game && game.boat === e;
+    if (game && game.boat !== e && e.drv == null && !game.isClient && e.y < -0.05) { e.y = Math.min(-0.05, e.y + dt * 0.6); e.mesh.position.y = e.y; }
+    if (e.fire) e.fire.visible = !!game && (game.boat === e || e.drv != null);
     return true;
   }
   if (ty === 'hackcrate') return true;

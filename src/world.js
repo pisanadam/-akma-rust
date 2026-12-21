@@ -441,7 +441,7 @@ export class World {
     r.im.setMatrixAt(r.ii, this.composeMatrix(r)); r.im.instanceMatrix.needsUpdate = true;
   }
 
-  update(dt, gameTime, px, pz) {
+  update(dt, gameTime, far) {
     for (let i = this.falling.length - 1; i >= 0; i--) {
       const f = this.falling[i];
       f.t += dt;
@@ -455,10 +455,10 @@ export class World {
       f.r.im.instanceMatrix.needsUpdate = true;
     }
     this.respawnCheck -= dt;
-    if (this.respawnCheck <= 0) {
+    if (this.respawnCheck <= 0 && far) {
       this.respawnCheck = 3;
       for (const r of this.dead) {
-        if (gameTime >= r.respawn && !this.falling.some((f) => f.r === r) && Math.hypot(r.x - px, r.z - pz) > 25) this.revive(r);
+        if (gameTime >= r.respawn && !this.falling.some((f) => f.r === r) && far(r.x, r.z) > 25) this.revive(r);
       }
     }
     this.water.position.y = Math.sin(gameTime * 0.6) * 0.04;
@@ -500,7 +500,7 @@ export class World {
     const step = 0.25;
     for (let t = step; t <= maxD; t += step) {
       const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
-      if (y <= this.heightAt(x, z)) {
+      if (y <= this.heightAt(x, z) && !(this.holes && this.holes.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1))) {
         let a = prev, b = t;
         for (let k = 0; k < 8; k++) {
           const m = (a + b) / 2;

@@ -13,8 +13,12 @@ export const GRADES = {
   wood: { n: 'Ahşap', hp: 250, cost: { wood: 200 } },
   stone: { n: 'Taş', hp: 500, cost: { stone: 300 } },
   metal: { n: 'Metal', hp: 1000, cost: { metal_frag: 200 } },
+  armored: { n: 'Zırhlı', hp: 2000, cost: { hqm: 25, metal_frag: 50 } },
 };
-export const GRADE_ORDER = ['twig', 'wood', 'stone', 'metal'];
+export const GRADE_ORDER = ['twig', 'wood', 'stone', 'metal', 'armored'];
+// Kapı türü parçaların azami canı
+export function doorHp(t, g) { return { garage: 600, bars: 300, shutter: 150, double: g === 'metal' ? 500 : 250 }[t] || { wood: 200, metal: 350, armored: 900 }[g] || 200; }
+export function maxHp(p) { return DOORLIKE[p.t] ? doorHp(p.t, p.g) : GRADES[p.g].hp; }
 
 export const PIECES = {
   foundation: { n: 'Temel', i: '⬛' },
@@ -45,7 +49,7 @@ export const DOOR_NAMES = { garage: 'Garaj Kapısı', shutter: 'Ahşap Panjur', 
 // Üçgen temel: hücrenin köşegenle kesilmiş yarısı. o = dik açılı köşe (0:-x-z 1:+x-z 2:+x+z 3:-x+z)
 const TRI_C = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 export function triCorner(p) { return TRI_C[p.o || 0]; }
-export function doorName(p) { return p.t === 'door' ? (p.g === 'metal' ? 'Metal Kapı' : 'Ahşap Kapı') : DOOR_NAMES[p.t] || p.t; }
+export function doorName(p) { return p.t === 'door' ? ({ metal: 'Metal Kapı', armored: 'Zırhlı Kapı' }[p.g] || 'Ahşap Kapı') : DOOR_NAMES[p.t] || p.t; }
 
 export function pieceTop(p) {
   if (p.t === 'foundation' || p.t === 'tri') return p.y;
@@ -153,6 +157,8 @@ export class Building {
       wood: hdMaterial({ map: wd }, 1.6),
       stone: hdMaterial({ map: st }, 2.4),
       metal: hdMaterial({ map: metalTexture() }, 1.0),
+      armored: hdMaterial({ map: metalTexture(), color: '#6c7680' }, 0.8),
+      doorArmor: hdMaterial({ map: metalTexture(), color: '#4e565e' }, 0.8),
       doorMetal: hdMaterial({ map: metalTexture(), color: '#a8a8a8' }, 1.0),
       garage: hdMaterial({ map: metalTexture(), color: '#8a9098' }, 1.0),
       bars: new THREE.MeshLambertMaterial({ color: '#4a4c50' }),
@@ -176,7 +182,7 @@ export class Building {
       const pivot = new THREE.Group();
       const hinge = -0.6;
       if (p.o === 0) pivot.position.set(p.x + hinge, p.y, p.z); else pivot.position.set(p.x, p.y, p.z + hinge);
-      const leaf = new THREE.Mesh(this.boxGeo, p.g === 'metal' ? this.mats.doorMetal : this.mats.door);
+      const leaf = new THREE.Mesh(this.boxGeo, p.g === 'armored' ? this.mats.doorArmor : p.g === 'metal' ? this.mats.doorMetal : this.mats.door);
       const hand = new THREE.Mesh(this.boxGeo, this.mats.handle);
       if (p.o === 0) {
         leaf.scale.set(1.18, 2.18, 0.08); leaf.position.set(0.6, 1.1, 0);
@@ -260,7 +266,7 @@ export class Building {
     p.id = p.id || this.nextId++;
     this.nextId = Math.max(this.nextId, p.id + 1);
     if (!p.g) p.g = p.t === 'door' || p.t === 'shutter' || p.t === 'double' ? 'wood' : DOORLIKE[p.t] ? 'metal' : 'twig';
-    p.hp = p.hp || (!DOORLIKE[p.t] && GRADES[p.g] ? GRADES[p.g].hp : { garage: 600, bars: 300, shutter: 150, double: p.g === 'metal' ? 500 : 250 }[p.t] || 200);
+    p.hp = p.hp || (!DOORLIKE[p.t] && GRADES[p.g] ? GRADES[p.g].hp : doorHp(p.t, p.g));
     p.boxes = boxesOf(p);
     p.rayBoxes = rayBoxesOf(p);
     this.makeMesh(p);
