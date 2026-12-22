@@ -47,7 +47,7 @@ export class Host extends NetBase {
   // ---------- Aktarıcıdan gelen ----------
   onFrame(t) {
     const i = t.indexOf('\n'), h = i < 0 ? t : t.slice(0, i), id = Number(h.slice(1));
-    if (h[0] === 'C') { this.cl.set(id, { id, ip: safeStr(t.slice(i + 1), 45), st: 'new', last: Date.now(), t0: Date.now(), dm: [], an: new Map(), tmp: new Map(), ack: 0, bad: 0 }); this.send(id, { t: 'hi', v: PROTO, name: this.title, id: this.g.meta.id, mode: this.mode, nonce: this.nonce }); return; }
+    if (h[0] === 'C') { this.cl.set(id, { id, ip: safeStr(t.slice(i + 1), 45), st: 'new', last: Date.now(), t0: Date.now(), dm: [], an: new Map(), tmp: new Map(), ack: 0, bad: 0 }); this.send(id, { t: 'hi', v: PROTO, name: this.title, id: this.g.meta.mpid || this.g.meta.id, mode: this.mode, nonce: this.nonce }); return; }
     const c = this.cl.get(id); if (!c) return;
     if (h[0] === 'D') { this.leave(c); return; }
     if (h[0] !== 'M') return;

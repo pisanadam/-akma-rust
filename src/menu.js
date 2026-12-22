@@ -7,6 +7,7 @@ import { HUD_HTML, applyLayout } from './hud.js';
 import { hashStr } from './noise.js';
 import { sfx, setVolume, initAudio } from './audio.js';
 import { MpMenu } from './mpmenu.js';
+import { RecMenu } from './recmenu.js';
 
 const SIZES = { small: { n: 'Küçük', v: 320 }, medium: { n: 'Orta', v: 460 }, large: { n: 'Büyük', v: 640 } };
 const DENS = { low: { n: 'Az', v: 0.7 }, normal: { n: 'Normal', v: 1 }, high: { n: 'Bol', v: 1.4 } };
@@ -59,14 +60,15 @@ export class Menu {
       <div class="mmain">
         <div class="logo"><h1>YABAN</h1><div class="tag">HAYATTA KAL · TOPLA · ÜRET · İNŞA ET</div></div>
         <div class="mbtns">
-          ${last ? `<button data-go="cont" class="prime">▶ Devam Et <small>${esc(last.name)}</small></button>` : ''}
-          <button data-go="worlds">🌍 Dünyalar <small>${worlds.length} kayıt</small></button>
+          ${last ? `<button data-go="cont" class="prime w2">▶ Devam Et <small>${esc(last.name)}</small></button>` : ''}
+          <button data-go="worlds">🌍 Dünyalar <small>${worlds.length}</small></button>
           <button data-go="newWorld">➕ Yeni Dünya</button>
-          <button data-go="multi">🌐 Çok Oyunculu</button>
+          <button data-go="multi" class="w2">🌐 Çok Oyunculu <small>aynı Wi-Fi ya da internet</small></button>
+          <button data-go="records">🏆 Başarımlar</button>
           <button data-go="settings">⚙️ Ayarlar</button>
           <button data-go="howto">❓ Nasıl Oynanır</button>
           ${canFullscreen() ? `<button data-go="full">${ui(isFullscreen() ? 'unfull' : 'full')} ${isFullscreen() ? 'Tam Ekrandan Çık' : 'Tam Ekran'}</button>` : ''}
-          ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
+          ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncelle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
         <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.17</div>
@@ -87,13 +89,16 @@ export class Menu {
       <div class="wrow">
         <div class="winfo"><b>${esc(w.name)}</b><small>${SIZES[w.sizeKey] ? SIZES[w.sizeKey].n : ''} · ${w.mode === 'creative' ? '✨ Yaratıcı' : DIFFS[w.difficulty] || ''} · Tohum: ${esc(w.seedText)} · Oynama: ${fmtTime(w.playTime)}<br>Son: ${w.last ? new Date(w.last).toLocaleString('tr-TR') : '-'}</small></div>
         <button data-play="${w.id}" class="green">▶ Oyna</button>
+        <button data-bk="${w.id}" class="mini" title="Yedekle">💾</button>
         <button data-del="${w.id}" class="red">🗑</button>
       </div>`).join('');
     this.el.innerHTML = `<div class="mbg"></div><div class="mpanel">
       <div class="mtitle"><button data-go="main" class="backb">←</button> 🌍 Dünyalar</div>
       <div class="wlist">${rows || '<div class="muted">Henüz kayıtlı dünya yok. Yeni bir dünya oluştur!</div>'}</div>
-      <button data-go="newWorld" class="prime">➕ Yeni Dünya Oluştur</button></div>`;
-    this.bind();
+      <button data-go="newWorld" class="prime">➕ Yeni Dünya Oluştur</button>
+      <div class="srow2"><button data-go="backupIn">🗂️ Yedekten Yükle</button><button data-go="backupAll">💾 Tam Yedek Al</button></div></div>`;
+    this.bind({ backupAll: () => { this.bkId = null; this.show('backupOut'); } });
+    this.el.querySelectorAll('[data-bk]').forEach((b) => { b.onclick = () => { this.bkId = b.dataset.bk; this.show('backupOut'); }; });
     this.el.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => this.play(worlds.find((w) => w.id === b.dataset.play)); });
     this.el.querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = () => {
@@ -338,14 +343,15 @@ export class Menu {
     const p = this.pauseEl;
     const g = this.app.game, net = g.net, cl = g.isClient;
     p.innerHTML = `<div class="pbox"><h2>${net ? 'MENÜ' : 'DURAKLATILDI'}</h2><div class="muted">${esc(g.meta.name)}${net ? ' · oyun arka planda sürüyor' : ''}</div>
-      <button data-p="resume" class="prime">▶ Devam Et</button>
+      <div class="pgrid"><button data-p="resume" class="prime w2">▶ Devam Et</button>
       ${cl ? '' : '<button data-p="save">💾 Kaydet</button>'}
       ${net ? '<button data-p="players">👥 Oyuncular</button>' : '<button data-p="lan">🏠 Dünyayı Ağa Aç</button>'}
       ${net && !cl ? '<button data-p="closelan">🔒 Sunucuyu Kapat</button>' : ''}
+      <button data-p="records">🏆 Başarımlar</button>
       <button data-p="settings">⚙️ Ayarlar</button>
       <button data-p="howto">❓ Nasıl Oynanır</button>
-      ${canFullscreen() ? `<button data-p="full">${ui('full')} Tam Ekran Aç / Kapat</button>` : ''}
-      <button data-p="quit" class="red">🏠 ${cl ? 'Sunucudan Ayrıl' : 'Kaydet ve Ana Menüye Dön'}</button></div>`;
+      ${canFullscreen() ? `<button data-p="full">${ui('full')} Tam Ekran</button>` : ''}
+      <button data-p="quit" class="red w2">🚪 ${cl ? 'Sunucudan Ayrıl' : 'Kaydet ve Ana Menüye Dön'}</button></div></div>`;
     p.classList.add('show');
     p.querySelectorAll('[data-p]').forEach((b) => {
       b.onclick = () => {
@@ -354,7 +360,7 @@ export class Menu {
         if (a === 'resume') this.app.resume();
         else if (a === 'save') { const ok = this.app.game.save(); b.textContent = ok ? '✔ Kaydedildi' : '⚠ Kayıt başarısız (depolama dolu?)'; }
         else if (a === 'settings') { p.classList.remove('show'); this.show('settings'); }
-        else if (a === 'howto') { p.classList.remove('show'); this.show('howto'); }
+        else if (a === 'howto' || a === 'records') { p.classList.remove('show'); this.show(a); }
         else if (a === 'quit') this.app.exitToMenu();
         else if (a === 'lan') { p.classList.remove('show'); this.show('hostNew'); }
         else if (a === 'players') { this.app.resume(); g.net.playersMenu(); }
@@ -366,4 +372,4 @@ export class Menu {
 
   hidePause() { this.pauseEl.classList.remove('show'); }
 }
-Object.assign(Menu.prototype, MpMenu);
+Object.assign(Menu.prototype, MpMenu, RecMenu);

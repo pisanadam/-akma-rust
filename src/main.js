@@ -164,7 +164,7 @@ class App {
       return;
     }
     if (this.menu.screen === 'waiting' && this.joiner) this.joiner.cancel();
-    if (this.menu.screen !== 'main') this.menu.show(['serverForm', 'direct', 'hostNew', 'waiting'].includes(this.menu.screen) ? 'multi' : 'main');
+    if (this.menu.screen !== 'main') this.menu.show(['serverForm', 'direct', 'hostNew', 'waiting'].includes(this.menu.screen) ? 'multi' : ['backupOut', 'backupIn'].includes(this.menu.screen) ? 'worlds' : 'main');
     else if (window.AndroidApp) window.AndroidApp.exit();
   }
 

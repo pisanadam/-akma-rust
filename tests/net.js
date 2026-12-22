@@ -4,12 +4,14 @@ const fs = require('fs'), path = require('path');
 const bad = [], ok = []; { const pu = bad.push.bind(bad); bad.push = (x) => (bad.includes(x) ? 0 : pu(x)); } let brw = null; const T0 = Date.now();
 (async () => {
   const { startServer } = await import('../server/sunucu.mjs');
-  const srv = await startServer({ port: 0, lan: false, html: fs.readFileSync(path.resolve(__dirname, 'out/test.html')) });
-  const URL0 = `http://localhost:${srv.port}/`;
+  const html = path.resolve(__dirname, 'out/test.html'), java = process.env.SUNUCU === 'java', J = java ? require('./relay/java.js').control(html) : null;
+  // SUNUCU=java: telefondaki sunucu kodu (Relay.java) denenir; dünya sahibi uygulama köprüsünü taklit eder
+  const srv = await startServer({ port: 0, lan: false, html: fs.readFileSync(html) });
+  let URL0 = `http://localhost:${srv.port}/`;
   const b = brw = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const open = async (tag, name) => {
-    const c = await b.newContext({ viewport: { width: 860, height: 400 }, hasTouch: true }), p = await c.newPage(); p.tag = tag;
+    const c = await b.newContext({ viewport: { width: 860, height: 400 }, hasTouch: true }), p = await c.newPage(); p.tag = tag; if (java && tag === 'SAHİP') await p.addInitScript(J.bridge);
     p.on('pageerror', (e) => bad.push(`${tag} PAGEERR ${e.message} @ ${(e.stack || '').split('\n').slice(1, 4).join('|')}`));
     p.on('console', (m) => { if (m.type() === 'error' && !/net::ERR|status of 503|WebSocket/.test(m.text())) bad.push(`${tag} CONSOLE ${m.text().slice(0, 400)}`); });
     await p.goto(URL0); await p.waitForTimeout(300);
@@ -24,15 +26,17 @@ const bad = [], ok = []; { const pu = bad.push.bind(bad); bad.push = (x) => (bad
   const only = process.argv[2];
 
   // ---------- Kurulum ----------
-  const H = await open('SAHİP', 'Sahip'), C = await open('KONUK', 'Konuk');
+  const H = await open('SAHİP', 'Sahip'); let C = java ? null : await open('KONUK', 'Konuk');
   await H.click('text=Yeni Dünya'); await H.fill('#nw-seed', '4242'); await H.click('[data-v=small]'); await H.click('#nw-go');
   await H.waitForFunction(() => window.app && app.game, null, { timeout: 120000 }); await H.waitForTimeout(500); await drive(H);
   // tehlikesiz, sakin dünya
   await E(H, () => { const g = app.game; g.raids.next = g.attackHeli.next = g.tank.next = g.hack.next = 1e9; g.sea.next = 1e9; if (g.tank.t) { g.scene.remove(g.tank.t.mesh); g.tank.t = null; } g.animals.spawn = () => {}; g.animals.spawnBandit = () => {}; for (const a of g.animals.list.slice()) g.animals.remove(a); });
   const base = await E(H, () => { const g = app.game, W = g.world; for (let i = 0; i < 40000; i++) { const x = (Math.random() - 0.5) * W.ext * 0.5, z = (Math.random() - 0.5) * W.ext * 0.2, ok = W.heightAt(x, z) > 2 && W.slopeAt(x, z) < 0.12 && !g.inMonument(x, z) && !g.safeAt(x, z, 60); if (!ok) continue; let n = 0; W.nearby(x, z, 9, () => { n++; }); if (!n) { g.pos.set(x, W.heightAt(x, z) + 0.1, z); return { x, z }; } } return null; });
   check('düz alan', base);
-  await E(H, () => { app.pause(); }); await H.click('[data-p=lan]'); await H.click('#h-mode [data-v=ask]'); await H.click('#h-pvp [data-v="0"]'); await H.click('#h-go');
+  await E(H, () => { app.pause(); }); await H.click('[data-p=lan]'); await H.click('#h-mode [data-v=ask]'); await H.click('#h-pvp [data-v="0"]'); if (java) { const jp = await J.free(); await H.fill('#h-port', String(jp)); URL0 = `http://localhost:${jp}/`; }
+  await H.click('#h-go');
   await until(H, () => !!app.game.net); check('sunucu açıldı', await E(H, () => app.game.net && app.game.net.isHost));
+  if (java) C = await open('KONUK', 'Konuk');
   const info = await (await fetch(URL0 + 'info')).json(); check('/info', info.yaban === 1 && info.host === 'Sahip' && info.n === 1, info);
 
   // ---------- Katılma: istek → kabul ----------
@@ -149,5 +153,5 @@ const bad = [], ok = []; { const pu = bad.push.bind(bad); bad.push = (x) => (bad
   // sunucu kapanınca
   await E(H, () => app.closeLan()); await until(C, () => !app.game); check('kapanınca menü', await E(C, () => /Sunucu kapatıldı|Bağlantı/.test(document.querySelector('#menu').textContent))); check('sahip oynamaya devam ediyor', await E(H, () => app.game && !app.game.net)); await wait(400);
   console.log(ok.map((x) => 'ok ' + x).join('\n')); console.log(bad.join('\n')); console.log(`==== çok oyunculu: ${ok.length} geçti, ${bad.length} bulgu ====`);
-  await b.close(); srv.close(); process.exit(bad.length ? 1 : 0);
+  await b.close(); srv.close(); if (J) J.close(); process.exit(bad.length ? 1 : 0);
 })().catch(async (e) => { console.log(ok.map((x) => 'ok ' + x).join('\n')); console.log(bad.join('\n')); console.error('TEST ÇÖKTÜ', e.message.slice(0, 500)); if (brw) await brw.close(); process.exit(2); });

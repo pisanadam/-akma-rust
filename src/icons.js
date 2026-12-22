@@ -311,6 +311,18 @@ const UI = {
   boulder: ITEM_ICONS.stone,
   yarn: Ci(16, 17, 11, '#c86a8a') + P('M7 12 C12 16 20 16 26 12 M6 18 C12 22 20 22 27 18 M11 7 C13 14 13 22 11 27', 'none', 'stroke-opacity=".5"'),
   dot: Ci(16, 16, 7, '#7a7a7a'),
+  bell: P('M16 4 C10 4 8 9 8 14 C8 20 5 21 5 24 L27 24 C27 21 24 20 24 14 C24 9 22 4 16 4 Z', '#f0c030') + P('M13 25 C13 29 19 29 19 25 Z', '#c89a20') + Cn(16, 3.4, 1.6, O),
+  link: P('M13 19 L19 13 M11 15 L7 19 C3 23 9 29 13 25 L17 21 M21 17 L25 13 C29 9 23 3 19 7 L15 11', 'none', 'stroke="#1b130c" stroke-width="5.4"') + P('M13 19 L19 13 M11 15 L7 19 C3 23 9 29 13 25 L17 21 M21 17 L25 13 C29 9 23 3 19 7 L15 11', 'none', 'stroke="#a8c8e8" stroke-width="2.8"'),
+  folder: P('M3 7 L12 7 L15 10 L29 10 L29 26 L3 26 Z', '#d8a850') + P('M3 26 L7 14 L31 14 L29 26 Z', '#f0c878'),
+  search: Ci(13, 13, 8.5, '#c8e4f4') + L(19.5, 19.5, 28, 28, O, 5.4) + L(20, 20, 27.5, 27.5, '#8a5a32', 3),
+  dish: P('M5 6 C5 18 14 27 26 27 Z', '#c8ccd2') + L(15, 17, 23, 9, O, 2.4) + Ci(24, 8, 2.6, '#d03a30') + P('M12 27 L10 30 L22 30 L20 27', '#8a8e96'),
+  pencil: P('M5 27 L7 20 L22 5 L27 10 L12 25 Z', '#f0c030') + P('M5 27 L7 20 L12 25 Z', '#f0dcb8') + P('M19 8 L24 13', 'none') + Pn('M5 27 L6 23.5 L8.5 26 Z', O),
+  swords: P('M6 4 L9 4 L25 21 L22 24 L6 8 Z', '#c8ccd0') + P('M26 4 L23 4 L7 21 L10 24 L26 8 Z', '#dde0e4') + P('M20 26 L27 19 M12 26 L5 19', 'none', 'stroke-width="3"') + P('M24 23 L28 28 M8 23 L4 28', 'none', 'stroke="#7a4a2a" stroke-width="4"'),
+  snow: P('M8 19 C3 19 3 12 8 11 C8 5 15 3 18 7 C21 4 27 6 27 11 C31 12 30 19 26 19 Z', '#c0c8d4') + Cn(9, 24, 1.8, '#fff') + Cn(16, 27, 1.8, '#fff') + Cn(23, 24, 1.8, '#fff'),
+  flake: [0, 1, 2].map((i) => { const a = i * Math.PI / 3; return L(16 - Math.cos(a) * 12, 16 - Math.sin(a) * 12, 16 + Math.cos(a) * 12, 16 + Math.sin(a) * 12, '#a8dcf4', 3); }).join('') + Cn(16, 16, 3.4, '#e8f8ff'),
+  twister: [[4, 28, 6], [6, 25, 11], [9, 23, 16], [12, 21, 21], [14, 18, 26]].map(([a, b, y]) => L(a, y, b, y, '#d8b878', 3)).join(''),
+  anchor: P('M16 9 L16 28 M10 13 L22 13 M5 19 C6 26 11 28 16 28 C21 28 26 26 27 19', 'none', 'stroke="#1b130c" stroke-width="5"') + P('M16 9 L16 28 M10 13 L22 13 M5 19 C6 26 11 28 16 28 C21 28 26 26 27 19', 'none', 'stroke="#b8c0c8" stroke-width="2.8"') + Ci(16, 6, 3, '#b8c0c8'),
+  hole: `<ellipse cx="16" cy="19" rx="13" ry="8" fill="#8a7a62" ${sw}/><ellipse cx="16" cy="20.5" rx="9.5" ry="5" fill="#1b130c"/>`,
   eye: P('M2 16 C8 6 24 6 30 16 C24 26 8 26 2 16 Z', '#e8f4e8') + Ci(16, 16, 6, '#3ab05a') + Cn(16, 16, 2.6, O) + Cn(14.4, 14.2, 1.2, '#fff'),
   trophy: P('M9 4 L23 4 L23 13 C23 19 19 21 16 21 C13 21 9 19 9 13 Z', '#f0c030') + P('M9 7 L4 7 C4 13 6 15 9.5 15 M23 7 L28 7 C28 13 26 15 22.5 15', 'none', 'stroke-width="2.2"') + R(14, 21, 4, 4, '#c89a20', 0.5) + R(9, 25, 14, 4, '#7a5a3a', 1) + Pn('M12 7 h2.5 v7 h-2.5z', '#ffe890'),
   chart: R(4, 17, 6, 11, '#3a9ae0', 0.8) + R(13, 10, 6, 18, '#7ac04a', 0.8) + R(22, 4, 6, 24, '#f0a030', 0.8),
@@ -350,7 +362,8 @@ export const UI_NAMES = UI;
 
 // Emoji → ikon eşlemesi (metinlerdeki emojileri değiştirmek için)
 const EMO = {
-  '👁️': 'eye', '👁': 'eye', '🏆': 'trophy', '📊': 'chart', '🎵': 'music', '💬': 'chat', '👥': 'people', '👤': 'user', '🤝': 'shake', '📶': 'wifi', '🖥️': 'server', '🖥': 'server', '👑': 'crown', '🚇': 'metro', '🔑': 'key', '📋': 'list', '🌐': 'globe', '💎': 'hq_ore', '💠': 'hqm', '🔭': 'binoculars', '🥽': 'nvg', '🎬': 'play', '🚫': 'close', '🏴': 'skull', '📤': 'arrowUp', '📥': 'arrowDown', '✏️': 'palette', '✏': 'palette', '🎉': 'star',
+  '🔔': 'bell', '🔗': 'link', '🗂️': 'folder', '🔎': 'search', '📡': 'dish', '⚔️': 'swords', '🌨️': 'snow', '❄️': 'flake', '🌪️': 'twister', '⚓': 'anchor', '🕳️': 'hole', '🌦️': 'rain', '🏘️': 'home', '🏰': 'monument', '🛋️': 'chair', '🚤': 'boat', '🧑': 'user', '🧑‍🔬': 'user',
+  '👁️': 'eye', '👁': 'eye', '🏆': 'trophy', '📊': 'chart', '🎵': 'music', '💬': 'chat', '👥': 'people', '👤': 'user', '🤝': 'shake', '📶': 'wifi', '🖥️': 'server', '🖥': 'server', '👑': 'crown', '🚇': 'metro', '🔑': 'key', '📋': 'list', '🌐': 'globe', '💎': 'hq_ore', '💠': 'hqm', '🔭': 'binoculars', '🥽': 'nvg', '🎬': 'play', '🚫': 'close', '🏴': 'skull', '📤': 'arrowUp', '📥': 'arrowDown', '✏️': 'pencil', '✏': 'pencil', '🎉': 'star',
   '🛠️': 'craft', '📦': 'box', '🔥': 'campfire', '🚪': 'door', '⚙️': 'gear', '🧱': 'wall', '🎣': 'fishing_rod', '🔫': 'pistol', '✋': 'hand',
   '🌱': 'sprout', '🎒': 'backpack', '🔐': 'codelock', '✖': 'close', '🛶': 'boat', '🛢️': 'watercatch', '🛏️': 'sleepbag', '▶': 'play', '✊': 'fist',
   '⚡': 'solar_panel', '🔋': 'battery', '🔬': 'research_table', '📘': 'blueprint', '💉': 'syringe', '🐴': 'saddle', '🐎': 'saddle', '🩸': 'bandage', '💪': 'fist', '💻': 'lock', '🫧': 'dive_tank', '🍵': 'tea_heal', '🔌': 'fuse', '🦈': 'shark_fin', '🎈': 'balloon', '🤿': 'diving_mask', '🔧': 'toolbox', '🪧': 'sign', '⚗️': 'mixing_table', '⚗': 'mixing_table', '🏛️': 'monument', '🪖️': 'metal_mask', '⭐': 'star', '★': 'star', '🚗': 'car', '♨️': 'heater', '🎚️': 'elec_switch', '🫐': 'berry', '💩': 'horse_dung', '🍾': 'molotov', '🚂': 'car', '🛳️': 'boat', '🚢': 'boat',
