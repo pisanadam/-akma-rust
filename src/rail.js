@@ -2,10 +2,14 @@
 import * as THREE from 'three';
 
 export class Railway {
-  constructor(game) {
+  // saved: sunucudan gelen hat ([x, z, zemin, y] noktaları; 0 = hat yok). undefined: rota hesaplanır
+  constructor(game, saved) {
     this.g = game;
     this.path = null;
-    const W = game.world;
+    if (saved !== undefined) {
+      if (!Array.isArray(saved) || saved.length < 4 || saved.length > 2000 || !saved.every((p) => Array.isArray(p) && p.length >= 4 && p.every((v) => typeof v === 'number' && isFinite(v)))) return;
+      this.setup(saved.map(([x, z, t, y]) => ({ x, z, t, y }))); return;
+    }
     const land = game.monuments.list.filter((m) => !m.sea);
     // oyuncu yapıları (temeller) ve yerleştirilmiş eşyalar: hat bunlardan uzak geçmeli
     const pieces = (game.building ? game.building.pieces : []).filter((p) => p.t === 'foundation' || p.t === 'tri');
@@ -27,7 +31,11 @@ export class Railway {
     const N = pts.length - 1;
     const mx = pts.map((p, i) => { let m = -1e9; for (let k = -4; k <= 4; k++) { const q = pts[Math.min(N, Math.max(0, i + k))]; m = Math.max(m, q.t); } return m; });
     pts.forEach((p, i) => { let s = 0, c = 0; for (let k = -6; k <= 6; k++) { s += mx[Math.min(N, Math.max(0, i + k))]; c++; } p.y = Math.max(s / c, p.t + 0.15); });
-    let acc = 0;
+    this.setup(pts);
+  }
+
+  setup(pts) {
+    const game = this.g; let acc = 0;
     pts.forEach((p, i) => { if (i) acc += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y, p.z - pts[i - 1].z); p.s = acc; });
     this.path = pts; this.len = acc;
     this.buildMesh();

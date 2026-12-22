@@ -6,6 +6,7 @@ import { QUALITY, applyQuality, saveSettings, DEFAULT_LAYOUT, LAYOUT_NAMES, layo
 import { HUD_HTML, applyLayout } from './hud.js';
 import { hashStr } from './noise.js';
 import { sfx, setVolume, initAudio } from './audio.js';
+import { MpMenu } from './mpmenu.js';
 
 const SIZES = { small: { n: 'Küçük', v: 320 }, medium: { n: 'Orta', v: 460 }, large: { n: 'Büyük', v: 640 } };
 const DENS = { low: { n: 'Az', v: 0.7 }, normal: { n: 'Normal', v: 1 }, high: { n: 'Bol', v: 1.4 } };
@@ -61,13 +62,14 @@ export class Menu {
           ${last ? `<button data-go="cont" class="prime">▶ Devam Et <small>${esc(last.name)}</small></button>` : ''}
           <button data-go="worlds">🌍 Dünyalar <small>${worlds.length} kayıt</small></button>
           <button data-go="newWorld">➕ Yeni Dünya</button>
+          <button data-go="multi">🌐 Çok Oyunculu</button>
           <button data-go="settings">⚙️ Ayarlar</button>
           <button data-go="howto">❓ Nasıl Oynanır</button>
           ${canFullscreen() ? `<button data-go="full">${ui(isFullscreen() ? 'unfull' : 'full')} ${isFullscreen() ? 'Tam Ekrandan Çık' : 'Tam Ekran'}</button>` : ''}
           ${isApp && window.AndroidApp.checkUpdate ? '<button data-go="upd">🔄 Güncellemeyi Denetle</button>' : ''}
           ${isApp ? '<button data-go="exit">🚪 Çıkış</button>' : ''}
         </div>
-        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.16</div>
+        <div class="ver">Hayatta Kal · Avla · İnşa Et · Savaş · v0.17</div>
       </div>`;
     this.bind({ full: () => { toggleFullscreen(); setTimeout(() => this.show('main'), 400); }, cont: () => this.play(last), exit: () => window.AndroidApp && window.AndroidApp.exit(), upd: () => window.AndroidApp && window.AndroidApp.checkUpdate() });
   }
@@ -334,13 +336,16 @@ export class Menu {
   // ---------- Duraklatma ----------
   showPause() {
     const p = this.pauseEl;
-    p.innerHTML = `<div class="pbox"><h2>DURAKLATILDI</h2><div class="muted">${esc(this.app.game.meta.name)}</div>
+    const g = this.app.game, net = g.net, cl = g.isClient;
+    p.innerHTML = `<div class="pbox"><h2>${net ? 'MENÜ' : 'DURAKLATILDI'}</h2><div class="muted">${esc(g.meta.name)}${net ? ' · oyun arka planda sürüyor' : ''}</div>
       <button data-p="resume" class="prime">▶ Devam Et</button>
-      <button data-p="save">💾 Kaydet</button>
+      ${cl ? '' : '<button data-p="save">💾 Kaydet</button>'}
+      ${net ? '<button data-p="players">👥 Oyuncular</button>' : '<button data-p="lan">🏠 Dünyayı Ağa Aç</button>'}
+      ${net && !cl ? '<button data-p="closelan">🔒 Sunucuyu Kapat</button>' : ''}
       <button data-p="settings">⚙️ Ayarlar</button>
       <button data-p="howto">❓ Nasıl Oynanır</button>
       ${canFullscreen() ? `<button data-p="full">${ui('full')} Tam Ekran Aç / Kapat</button>` : ''}
-      <button data-p="quit" class="red">🏠 Kaydet ve Ana Menüye Dön</button></div>`;
+      <button data-p="quit" class="red">🏠 ${cl ? 'Sunucudan Ayrıl' : 'Kaydet ve Ana Menüye Dön'}</button></div>`;
     p.classList.add('show');
     p.querySelectorAll('[data-p]').forEach((b) => {
       b.onclick = () => {
@@ -351,6 +356,9 @@ export class Menu {
         else if (a === 'settings') { p.classList.remove('show'); this.show('settings'); }
         else if (a === 'howto') { p.classList.remove('show'); this.show('howto'); }
         else if (a === 'quit') this.app.exitToMenu();
+        else if (a === 'lan') { p.classList.remove('show'); this.show('hostNew'); }
+        else if (a === 'players') { this.app.resume(); g.net.playersMenu(); }
+        else if (a === 'closelan') { this.app.closeLan(); this.app.resume(); }
         else if (a === 'full') toggleFullscreen();
       };
     });
@@ -358,3 +366,4 @@ export class Menu {
 
   hidePause() { this.pauseEl.classList.remove('show'); }
 }
+Object.assign(Menu.prototype, MpMenu);

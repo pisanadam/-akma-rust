@@ -676,7 +676,7 @@ export class Entities {
         // istemci: boş çantayı sunucu kaldırır
       } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow') && e.inv && e.inv.isEmpty()) {
         this.remove(e);
-      } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow' || e.type === 'airdrop') && e.expire && game && game.time.total > e.expire) {
+      } else if ((e.type === 'bag' || e.type === 'drop' || e.type === 'arrow' || e.type === 'airdrop') && e.expire && game && !cl && game.time.total > e.expire) {
         this.remove(e);
       }
     }

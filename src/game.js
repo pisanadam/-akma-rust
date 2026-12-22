@@ -196,7 +196,7 @@ export class Game {
     scene.add(this.dGhost);
 
     if (data) this.load(data);
-    else this.newPlayer();
+    if (!data || data.fresh) this.newPlayer(data && data.near);
     this.airdrops = new Airdrops(this);
     this.explosives = new Explosives(this);
     this.raids = new Raids(this);
@@ -204,7 +204,7 @@ export class Game {
     this.attackHeli = new AttackHeli(this);
     this.power = new Power(this);
     this.sea = new CargoShip(this);
-    this.rail = new Railway(this);
+    this.rail = new Railway(this, data ? data.rail : undefined);
     this.hack = new HackCrates(this);
     this.tank = new Tank(this);
     if (data && data.nextCargo) this.sea.next = data.nextCargo;
@@ -241,6 +241,8 @@ export class Game {
 
     this.spawnWrecks();
     this.metro.addEnts();
+    // dünyanın sabit eşyaları her cihazda aynı sırayla kurulur: ağda bu numarayla anılırlar
+    this.ents.list.filter((e) => e.mon && e._u == null).forEach((e, i) => { e.nk = 'm' + i; });
     this.prog = new Progress(this, data && data.prog);
     this.hud = new HUD(this, document.getElementById('hud'), this.s);
     this.syncMarkers();
@@ -256,7 +258,7 @@ export class Game {
     this.selectSlot(this.active);
     this.prog.render();
     this.world.updateVisibility(this.pos.x, this.pos.z, this.s.viewDist);
-    if (!data) setTimeout(() => this.hud.notify('🏝️ Hayatta kal! Ağaçlara ve kayalara <b>Vur</b>. 🛠️ ile alet üret.', 'big'), 600);
+    if (!data || data.fresh) setTimeout(() => this.hud.notify('🏝️ Hayatta kal! Ağaçlara ve kayalara <b>Vur</b>. 🛠️ ile alet üret.', 'big'), 600);
   }
 
   // Deniz dibindeki batıklar ve sandıklar (her yüklemede tohumdan aynı yere)
@@ -288,8 +290,10 @@ export class Game {
   safeAt(x, z, pad = 0) { for (const m of this.monuments.list) if (m.safe && Math.hypot(m.x - x, m.z - z) < m.R - 3 + pad) return true; return false; }
 
   // ---------- Kurulum / kayıt ----------
-  newPlayer() {
-    const sp = this.world.findBeachSpawn();
+  // near: [x, z] verilirse (arkadaşla oyun) ona en yakın kıyı seçilir
+  newPlayer(near) {
+    let sp = this.world.findBeachSpawn();
+    if (near) { let bd = Math.hypot(sp.x - near[0], sp.z - near[1]); for (let k = 0; k < 14; k++) { const q = this.world.findBeachSpawn(), d = Math.hypot(q.x - near[0], q.z - near[1]); if (d < bd) { bd = d; sp = q; } } }
     this.pos.set(sp.x, sp.y + 0.2, sp.z);
     this.yaw = Math.atan2(sp.x, sp.z);
     if (this.creative) {
@@ -302,22 +306,29 @@ export class Game {
     this.hp = 100; this.food = 60; this.water = 60;
   }
 
-  serialize() {
+  // Yalnız oyuncuya ait kayıt (çok oyunculuda sunucuda saklanır)
+  selfData() {
     return {
-      v: 1,
-      time: this.time,
       player: {
         x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, pitch: this.pitch,
-        hp: this.hp, food: this.food, water: this.water, rads: this.rads || 0, bleed: this.bleed || 0, buffs: this.buffs, o2: this.o2, flying: this.flying, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead, boat: this.boat ? this.boat.id : null,
+        hp: this.hp, food: this.food, water: this.water, rads: this.rads || 0, bleed: this.bleed || 0, buffs: this.buffs, o2: this.o2, flying: this.flying, inv: this.inv.toJSON(), wear: this.wear.toJSON(), active: this.active, dead: this.dead, boat: this.boat && !this.net ? this.boat.id : null,
       },
+      queue: this.craftQueue,
+      buildType: this.buildType,
+      learned: [...this.learned], markers: this.markers, prog: this.prog.toJSON(),
+    };
+  }
+
+  serialize() {
+    return Object.assign({
+      v: 1,
+      time: this.time,
       res: this.world.serialize(),
       pieces: this.building.serialize(),
       ents: this.ents.serialize(),
-      queue: this.craftQueue,
-      buildType: this.buildType,
-      learned: [...this.learned], markers: this.markers, prog: this.prog.toJSON(), mons: this.monuments.saveList(), metro: this.metro.save(), mp: this.mpData || undefined,
+      mons: this.monuments.saveList(), metro: this.metro.save(), mp: this.mpData || undefined,
       weather: this.weather.state, nextDrop: this.airdrops.next, nextRaid: this.raids.next, nextHeli: this.attackHeli.next, nextCargo: this.sea ? this.sea.next : 0, cargo: this.sea ? this.sea.serialize() : null,
-    };
+    }, this.selfData());
   }
 
   load(d) {
@@ -697,7 +708,7 @@ export class Game {
       } else if (h.kind === 'ent') {
         const e = h.ent;
         if (e.type === 'repair_bench') c = { type: 'repair', e, label: 'Kullan', icon: '🔧', hint: 'Tamir Tezgâhı · onar ve kaplama uygula' };
-        else if (e.drv != null && RIDE_ALL.includes(e.type) && e.drv !== this.pid) c = { type: 'info', label: null, hint: `${ENT[e.type].n} · ${this.net ? this.net.nameOf(e.drv) : 'biri'} kullanıyor` };
+        else if (e.drv != null && RIDE_ALL.includes(e.type) && e.drv !== this.pid) c = (this.net && this.net.rideCtx(e)) || { type: 'info', label: null, hint: `${ENT[e.type].n} · ${this.net ? this.net.nameOf(e.drv) : 'biri'} kullanıyor` };
         else if (e.type === 'drop' || e.type === 'arrow') c = { type: 'pick', e, label: 'Al', icon: '✋', hint: this.ents.label(e) };
         else if (e.type === 'gate_high_wood' || e.type === 'gate_high_stone') c = { type: 'gate', e, label: e.open ? 'Kapat' : 'Aç', icon: '🚪', hint: ENT[e.type].n + (e.hp != null ? ` · ${Math.ceil(e.hp)} can` : '') };
         else if (e.type === 'sign') c = { type: 'sign', e, label: 'Yaz', icon: '📜', hint: e.text ? `Tabela: “${e.text}”` : 'Boş tabela' };
@@ -744,7 +755,7 @@ export class Game {
           else { const k = (e.grow || 0) / ITEMS[e.crop].seed.t, st = e.q ? ' ' + '★'.repeat(e.q) : ''; c = k >= 1 ? { type: 'harvest', e, label: 'Hasat', icon: '🧺', hint: ITEMS[e.crop].n.replace(' Tohumu', '') + st + ' · olgun!' } : { type: 'info', label: null, hint: `${ITEMS[e.crop].n.replace(' Tohumu', '')}${st} · büyüyor %${Math.floor(k * 100)}${e.fert > 0 ? ' · gübreli' : ''}` }; }
         }
         else if (e.type === 'airdrop' && e.falling) c = { type: 'info', label: null, hint: 'Yardım Kargosu düşüyor…' };
-        else c = { type: 'open', e, label: 'Aç', icon: { large_furnace: '🔥', bbq: '🔥', lantern: '🔥', autoturret: '🔫', cupboard: '🗄️', watercatch: '🛢️', airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: ENT[e.type].n };
+        else c = { type: 'open', e, label: 'Aç', icon: { large_furnace: '🔥', bbq: '🔥', lantern: '🔥', autoturret: '🔫', cupboard: '🗄️', watercatch: '🛢️', airdrop: '📦', campfire: '🔥', furnace: '🔥', box: '📦', box_large: '🗃️' }[e.type] || '🎒', hint: e.corpse ? `💀 ${e.corpse} · çantası` : ENT[e.type].n };
       } else if (h.kind === 'piece') {
         const p = h.piece;
         const hd = this.held();
@@ -836,7 +847,7 @@ export class Game {
     } else if (c.type === 'unboard') {
       this.leaveBoat();
     } else if (c.type === 'gate') {
-      c.e.open = !c.e.open; sfx('door');
+      c.e.open = !c.e.open; this.sfxAll('door', c.e.x, c.e.y, c.e.z, 1, 40);
     } else if (c.type === 'toggle') {
       if (!c.e.on) this.credit('light', c.e.type);
       c.e.on = !c.e.on; sfx(c.e.on ? 'build' : 'ui');
@@ -917,7 +928,7 @@ export class Game {
       this.hud.keypad('Yeni 4 haneli şifre belirle', (code) => {
         const hd = this.held();
         if (!hd || hd.id !== 'codelock' || c.p.lock) return;
-        c.p.lock = code;
+        c.p.lock = code; if (this.net) c.p.la = [this.pid];
         hd.n -= 1; if (hd.n <= 0) this.inv.s[this.active] = null;
         this.building.makeMesh(c.p);
         sfx('build'); this.hud.notify(`🔐 Kilit takıldı · şifre ${code}`);
@@ -942,6 +953,7 @@ export class Game {
     const h = this.aim(tool.reach || 2.8);
     if (!h) return;
     if (h.kind === 'player') {
+      if (!this.net.pvp || h.p.inSafe) { sfx('swing'); if (!this._frNote || this.time.total - this._frNote > 8) { this._frNote = this.time.total; this.hud.notify(`🤝 ${h.p.name} · dostluk açık, oyuncular birbirine zarar veremez`); } return; }
       this.net.hitPlayer(h.p, (tool.dmg || 5) * (h.head ? 1.5 : 1), 'melee', { head: h.head });
       this.particles.burst(h.point, '#8a1a12', 10); sfx('flesh'); this.hud.hitMarker(h.head);
       this.wearTool();
@@ -963,7 +975,7 @@ export class Game {
       const r = h.res;
       if (r.kind === 'tree') {
         const take = Math.min(tool.gather.tree, r.amt);
-        r.amt -= take;
+        r.amt -= take; this.world.dirty.add(r);
         this.give('wood', take * (this.buffs.wood ? 1.5 : 1));
         sfx('wood');
         this.particles.burst(h.point, '#7a5634', 7);
@@ -971,7 +983,7 @@ export class Game {
         this.wearTool();
       } else if (r.kind === 'node') {
         const take = Math.min(tool.gather.ore, r.amt);
-        r.amt -= take;
+        r.amt -= take; this.world.dirty.add(r);
         const T = RT[r.type];
         const om = this.buffs.ore ? 1.5 : 1;
         if (T.ore === 'stone') this.give('stone', take * om);
@@ -989,7 +1001,7 @@ export class Game {
         }
         this.wearTool();
       } else if (r.kind === 'barrel') {
-        r.amt -= tool.dmg || 5;
+        r.amt -= tool.dmg || 5; this.world.dirty.add(r);
         sfx('thud');
         this.particles.burst(h.point, '#2f5a7a', 6);
         if (r.amt <= 0) {
@@ -1098,11 +1110,11 @@ export class Game {
           this.inv.take(cost);
         }
         const pg = this.creative && !DOORLIKE[P.pl.p.t] ? (this.creativeGrade || 'twig') : 'twig';
-        this.building.add(Object.assign({}, P.pl.p, { g: pg }));
+        this.building.add(Object.assign({}, P.pl.p, { g: pg, own: this.net ? this.pid : undefined }));
         this.credit('build', P.pl.p.t);
         if (this.grass && P.pl.p.t === 'foundation') this.grass.cx = 1e9;
       } else {
-        this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_armored' ? 'armored' : it.id === 'door_metal' || it.id === 'garage_door' || it.id === 'window_bars' || it.id === 'double_door_metal' ? 'metal' : 'wood' }));
+        this.building.add(Object.assign({}, P.pl.p, { g: it.id === 'door_armored' ? 'armored' : it.id === 'door_metal' || it.id === 'garage_door' || it.id === 'window_bars' || it.id === 'double_door_metal' ? 'metal' : 'wood', own: this.net ? this.pid : undefined }));
         if (!this.creative) { it.n -= 1; if (it.n <= 0) this.inv.s[this.active] = null; }
         this.credit('door', P.pl.p.t);
       }

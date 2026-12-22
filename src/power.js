@@ -100,7 +100,7 @@ export class Power {
     if (key !== this.key) { this.key = key; this.rebuild(nodes); }
     this.t += dt;
     if (this.t < 0.5) return;
-    const T = this.t; this.t = 0;
+    const T = this.t; this.t = 0; const cl = g.isClient; // istemcide şarj ve yakıt sunucudan gelir
     for (const grid of this.grids) {
       let prod = 0, need = 0, store = 0, cap = 0, outMax = 0;
       const bats = [];
@@ -110,12 +110,13 @@ export class Power {
       for (const e of grid) {
         const D = ELEC[e.type];
         prod += this.prodOf(e);
-        if (D.cap) { bats.push(e); e.charge = Math.min(D.cap, e.charge || 0); store += e.charge; cap += D.cap; outMax += D.out; }
+        if (D.cap) { bats.push(e); if (!cl) e.charge = Math.min(D.cap, e.charge || 0); store += e.charge; cap += D.cap; outMax += D.out; }
         need += cut ? 0 : this.wants(e);
       }
       if (g.creative) prod = Math.max(prod, need);
       let ok;
-      if (prod >= need) {
+      if (cl) ok = prod >= need || (store > 1 && outMax >= need - prod);
+      else if (prod >= need) {
         ok = true;
         // fazlası akülere
         let extra = (prod - need) * T;
@@ -128,7 +129,7 @@ export class Power {
       const gen = { prod, need, store, cap, ok };
       for (const e of grid) {
         e.grid = gen;
-        const D = ELEC[e.type];
+        const D = ELEC[e.type]; if (cl) continue;
         e.powered = !cut && ok && (D.use ? (e.type === 'autoturret' || e.on) : false);
       }
     }

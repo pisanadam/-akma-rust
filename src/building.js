@@ -545,7 +545,7 @@ export class Building {
   }
 
   serialize() {
-    return this.pieces.map((p) => ({ id: p.id, t: p.t, g: p.g, x: p.x, y: p.y, z: p.z, yb: p.yb, o: p.o, open: p.open, hp: p.hp, lock: p.lock }));
+    return this.pieces.map((p) => ({ id: p.id, t: p.t, g: p.g, x: p.x, y: p.y, z: p.z, yb: p.yb, o: p.o, open: p.open, hp: p.hp, lock: p.lock, la: p.lock ? p.la : undefined, own: p.own || undefined }));
   }
 
   load(arr) {

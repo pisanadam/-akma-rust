@@ -172,7 +172,7 @@ export class World {
     this.res = [];
     this.grid = new Map();
     this.chunks = [];
-    this.dead = new Set();
+    this.dirty = new Set(); this.dead = new Set();
     this.falling = [];
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     // Grafik ayrıntısı: { hd: gerçekçi ağaç/kaya/zemin, dense: yoğun yaprak }
@@ -424,6 +424,7 @@ export class World {
   }
 
   deplete(r, gameTime, fallDir) {
+    this.dirty.add(r); r.fd = r.kind === 'tree' ? fallDir : undefined;
     r.alive = false;
     r.amt = 0;
     r.respawn = gameTime + RT[r.type].respawn * (0.8 + Math.random() * 0.4);
@@ -436,6 +437,7 @@ export class World {
   }
 
   revive(r) {
+    this.dirty.add(r); r.fd = undefined; r.cont = null;
     r.alive = true; r.amt = r.max;
     this.dead.delete(r);
     r.im.setMatrixAt(r.ii, this.composeMatrix(r)); r.im.instanceMatrix.needsUpdate = true;

@@ -6,6 +6,8 @@ import { Menu } from './menu.js';
 import { Game } from './game.js';
 import { initAudio, setVolume, tickAudio, suspendAudio } from './audio.js';
 import { installEmojiReplacer } from './icons.js';
+import { Joiner, Client, worldArgs } from './netclient.js';
+import { openServer } from './nethub.js';
 
 class App {
   constructor() {
@@ -22,8 +24,12 @@ class App {
     this.last = performance.now();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 300));
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.game) { this.game.save(); if (!this.game.dead) this.pause(); } });
-    window.onAppPause = () => { if (this.game) { this.game.save(); if (!this.game.dead) this.pause(); } };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.toBack(); else this.toFront(); });
+    window.onAppPause = () => this.toBack();
+    window.onAppResume = () => this.toFront();
+    window.addEventListener('pagehide', () => { if (this.game && this.game.net) this.game.save(); });
+    // Arka planda çizim durur: çok oyunculuda dünya yine de işlesin
+    setInterval(() => this.bgTick(), 100);
     window.onAppBack = () => this.back();
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !this.game) this.back(); });
     document.getElementById('rotate').querySelector('button').onclick = () => document.body.classList.add('norotate');
@@ -45,7 +51,19 @@ class App {
     if (this.game) this.game.applySettings(); else this.resize();
   }
 
-  startWorld(meta, data) {
+  toBack() {
+    suspendAudio(true); const g = this.game; if (!g) return;
+    g.save(); if (g.net) g.controls.reset(); else if (!g.dead) this.pause();
+  }
+  toFront() { suspendAudio(false); this.last = performance.now(); }
+  bgTick() {
+    const g = this.game, now = performance.now(); if (!g || !g.net || now - this.last < 400) { this.bgT = now; return; }
+    let dt = Math.min(1.2, (now - (this.bgT || now)) / 1000); this.bgT = now;
+    try { while (dt > 0.001 && this.game === g) { g.update(Math.min(0.1, dt)); dt -= 0.1; } } catch (e) { this.reportError(e); }
+  }
+
+  // then: dünya açıldıktan sonra çalışır
+  startWorld(meta, data, then) {
     const ld = document.getElementById('loading');
     ld.querySelector('.lt').textContent = data ? 'Dünya yükleniyor…' : 'Dünya oluşturuluyor…';
     ld.classList.add('show');
@@ -58,14 +76,53 @@ class App {
         document.body.classList.add('ingame');
         this.resize();
         this.last = performance.now();
+        if (then) then(this.game);
       } catch (err) {
         console.error(err);
+        if (this.game) { try { this.game.dispose(); } catch (e) { /* */ } }
+        this.clearHud(); this.game = null;
         alert('Dünya yüklenemedi: ' + err.message);
-        this.game = null;
         this.menu.show('main');
       }
       ld.classList.remove('show');
     }, 80);
+  }
+
+  // ---------- Çok oyunculu ----------
+  joinServer(addr, pass) {
+    const M = this.menu, a = { ip: addr.ip, port: addr.port }; if (this.joiner) this.joiner.cancel();
+    const j = this.joiner = new Joiner(a, pass || '', {
+      state: (st, name) => M.waitState({ fresh: st === 'connect', st, name, addr: a, join: this.joiner || null, fail: null }),
+      fail: (r, x) => M.waitState({ fresh: true, addr: a, pass: r === 'pass' ? '' : j.pass, fail: M.failText(r, x) }),
+      world: (w, jn) => {
+        let args; try { args = worldArgs(w); } catch (e) { jn.fail('lost'); return; }
+        this.startWorld(args.meta, args.data, (g) => { new Client(g, jn, w); g.hud.notify(`🌐 <b>${jn.title}</b> sunucusuna katıldın · 💬 sohbet, 👥 oyuncular`, 'big'); });
+      },
+    });
+    if (M.wst) M.wst.join = j;
+  }
+  openLan(opts) {
+    const g = this.game; if (!g || g.net) return;
+    this.menu.hidePause(); this.menu.hide(); g.paused = false; this.controls.reset();
+    openServer(g, opts, () => { if (this.game === g) g.hud.notify('⚠️ Sunucu kapandı. Dünya tek kişilik olarak sürüyor.', 'warn'); }).then((h) => {
+      if (this.game !== g) { h.close(); return; }
+      g.hud.notify(`🏠 Sunucu açıldı: <b>${h.title}</b>${opts.addr.length ? `<br>Yerel ağ adresi: <b>${opts.addr[0]}:${opts.port}</b>` : ` · port ${opts.port}`}<br>${opts.mode === 'ask' ? 'Katılmak isteyenler ekranda belirecek.' : opts.mode === 'pass' ? 'Katılmak için şifre gerekir.' : 'Herkes katılabilir.'}`, 'big');
+      h.system(`Sunucu açık · ${opts.addr.length ? opts.addr.map((x) => x + ':' + opts.port).join(', ') : 'port ' + opts.port}`);
+    }).catch((e) => { console.error(e); if (this.game === g) g.hud.notify(`⚠️ Sunucu açılamadı: ${e.message}`, 'warn'); });
+  }
+  closeLan() { const g = this.game; if (g && g.net && !g.isClient) { g.save(); g.net.close(); g.net = null; g.hud.notify('🏠 Sunucu kapatıldı'); } }
+  // Sunucuyla bağlantı bitti: menüye dön, yeniden bağlanmayı öner
+  netLost(addr, r, x) {
+    if (!this.game) return; this.game.net = null; this.leaveGame();
+    this.menu.waitState({ fresh: true, addr, title: 'Bağlantı kesildi', fail: this.menu.failText(r, x) });
+  }
+  clearHud() {
+    document.body.classList.remove('ingame'); document.getElementById('hud').innerHTML = '';
+    for (const id of ['panel', 'popup', 'death']) document.getElementById(id).classList.remove('show');
+  }
+  leaveGame() {
+    this.game.dispose(); this.game = null; this.clearHud(); this.menu.hidePause();
+    this.renderer.setClearColor('#000'); this.renderer.clear();
   }
 
   pause() {
@@ -90,17 +147,8 @@ class App {
   exitToMenu() {
     if (!this.game) return;
     this.game.save();
-    this.game.dispose();
-    this.game = null;
-    document.body.classList.remove('ingame');
-    document.getElementById('hud').innerHTML = '';
-    document.getElementById('panel').classList.remove('show');
-    document.getElementById('popup').classList.remove('show');
-    document.getElementById('death').classList.remove('show');
-    this.menu.hidePause();
+    this.leaveGame();
     this.menu.show('main');
-    this.renderer.setClearColor('#000');
-    this.renderer.clear();
   }
 
   back() {
@@ -115,7 +163,8 @@ class App {
       else this.pause();
       return;
     }
-    if (this.menu.screen !== 'main') this.menu.show('main');
+    if (this.menu.screen === 'waiting' && this.joiner) this.joiner.cancel();
+    if (this.menu.screen !== 'main') this.menu.show(['serverForm', 'direct', 'hostNew', 'waiting'].includes(this.menu.screen) ? 'multi' : 'main');
     else if (window.AndroidApp) window.AndroidApp.exit();
   }
 
@@ -149,8 +198,8 @@ class App {
     if (this.game) {
       // beklenmedik bir hata oyunu dondurmasın: çizmeye devam et, oyuncuya bir kez bildir
       try { this.game.update(dt); } catch (e) { this.reportError(e); }
-      try { this.game.render(); } catch (e) { this.reportError(e); }
-    }
+      try { if (this.game) this.game.render(); } catch (e) { this.reportError(e); }
+    } else tickAudio(null, dt);
   }
 }
 
