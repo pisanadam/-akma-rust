@@ -2087,7 +2087,7 @@ export class Game {
     this.stepD = (this.stepD || 0) + Math.hypot(this.vel.x, this.vel.z) * dt;
     if (this.stepD < (this.sprinting ? 2.3 : this.crouch ? 1.5 : 1.8)) return;
     this.stepD = 0;
-    sfx('step_' + this.surface(this.pos.x, this.pos.y, this.pos.z, this.hardG), this.crouch ? 0.18 : this.sprinting ? 0.75 : 0.45);
+    sfx('step_' + this.surface(this.pos.x, this.pos.y, this.pos.z, this.hardG), this.crouch ? 0.28 : this.sprinting ? 1 : 0.7);
   }
   surface(x, y, z, hard) {
     if (hard) {

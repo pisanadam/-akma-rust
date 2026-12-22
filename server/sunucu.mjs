@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // YABAN bilgisayar sunucusu — ek paket gerekmez, Node 18+ yeterli.
 //   node server/sunucu.mjs [--port 7777] [--anahtar GIZLI]
+// Tek başına da çalışır: YABAN-sunucu.mjs ile YABAN.html dosyalarını aynı klasöre koy.
 // Oyunu bu bilgisayardan yayınlar ve oyuncuları birbirine bağlar. Dünya, "Sunucu Aç" diyen tarayıcı sekmesinde çalışır.
 // Bağlantı kuralları telefondaki sunucuyla (Relay.java) aynıdır.
 import http from 'http';
@@ -24,7 +25,7 @@ export function localIps() {
 export function startServer({ port = 7777, key = '', html = null, lan = true, log = () => {} } = {}) {
   let host = null, info = null, nextId = 1;
   const clients = new Map();
-  const page = () => { try { return html != null ? html : fs.readFileSync(path.join(HERE, '..', 'dist', 'index.html')); } catch (e) { return null; } };
+  const page = () => { if (html != null) return html; for (const f of ['YABAN.html', '../dist/index.html']) { try { return fs.readFileSync(path.join(HERE, f)); } catch (e) { /* sıradaki */ } } return null; };
 
   const srv = http.createServer((q, r) => {
     const u = q.url.split('?')[0];
@@ -33,7 +34,7 @@ export function startServer({ port = 7777, key = '', html = null, lan = true, lo
     if (u === '/info') { r.writeHead(info ? 200 : 503, { ...H, 'Content-Type': 'application/json; charset=utf-8' }); r.end(info || '{}'); return; }
     if (u === '/' || u === '/index.html') {
       const b = page();
-      if (!b) { r.writeHead(500, { ...H, 'Content-Type': 'text/plain; charset=utf-8' }); r.end('dist/index.html yok — önce: npm run build'); return; }
+      if (!b) { r.writeHead(500, { ...H, 'Content-Type': 'text/plain; charset=utf-8' }); r.end('Oyun dosyası bulunamadı: YABAN.html dosyasını sunucuyla aynı klasöre koy (ya da depoda: npm run build)'); return; }
       r.writeHead(200, { ...H, 'Content-Type': 'text/html; charset=utf-8' }); r.end(b); return;
     }
     r.writeHead(404, H); r.end();

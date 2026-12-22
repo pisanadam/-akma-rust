@@ -53,6 +53,7 @@ jobs:
           mkdir -p out
           cp android/app/build/outputs/apk/release/app-release.apk out/YABAN.apk
           cp dist/index.html out/YABAN.html
+          cp server/sunucu.mjs out/YABAN-sunucu.mjs
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,6 +70,8 @@ jobs:
           body: |
             📱 **YABAN.apk** → Android telefona indirip kur (bilinmeyen kaynaklara izin vermen gerekebilir).
             🌐 **YABAN.html** → Herhangi bir tarayıcıda açıp oyna (internet gerekmez).
+            🖥️ **YABAN-sunucu.mjs** → Bilgisayardan sunucu açmak için: YABAN.html ile aynı klasöre koy, `node YABAN-sunucu.mjs` çalıştır (Node 18+).
           files: |
             out/YABAN.apk
             out/YABAN.html
+            out/YABAN-sunucu.mjs

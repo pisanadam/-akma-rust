@@ -10,7 +10,7 @@ export const VEH = { boat: 1, minicopter: 1, rhib: 1, submarine: 1, scrap_heli: 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 export const isPiece = (o) => o.type === undefined;
-export const keyOf = (o) => (isPiece(o) ? 'p' + o.id : o.nk || o.id);
+export const keyOf = (o) => { if (!isPiece(o)) return o.nk || o.id; if (o._ki !== o.id) { o._ki = o.id; o._k = 'p' + o.id; } return o._k; };
 
 // ---------- Durum özeti ----------
 // Yalnız dolu alanlar yazılır; eksik alan = 0/boş demektir.
@@ -200,11 +200,16 @@ export class WorldSync {
     for (const [k, o] of seen) {
       const h = this.sh.get(k);
       if (!h) { const rec = recOf(o), c = origin && origin.get(k); if (c) { rec.c = c; origin.delete(k); } out.ne.push(rec); this.remember(o); this.force.delete(k); continue; }
-      const s = snapOf(o), fo = this.force.get(k);
+      const fo = this.force.get(k), P = isPiece(o);
+      // Büyük üsler telefonu yormasın: parça yalnız ham alanları değiştiyse, uzaktaki eşya 5 adımda bir özetlenir
+      if (P) { if (!fo && h.g === o.g && h.hp === o.hp && h.op === o.open && h.lk === o.lock && h.la === o.la && h.ln === (o.la ? o.la.length : 0) && h.own === o.own) continue; h.g = o.g; h.hp = o.hp; h.op = o.open; h.lk = o.lock; h.la = o.la; h.ln = o.la ? o.la.length : 0; h.own = o.own; }
+      const nr = !P && near(o.x, o.z);
+      if (!P && !fo && !nr && o.drv == null && !o.falling && (this.tick + (o.id || 0)) % 5) continue;
+      const s = snapOf(o);
       let d = WorldSync.diff(h.s, s);
       if (fo) for (const f of fo) if (f[0] !== '#') { d = d || {}; d[f] = own(s, f) ? s[f] : null; }
       if (d) { out.e.push([k, d]); h.s = s; }
-      if (o.inv && (fo || o.on || (this.tick + (o.id || 0)) % 12 === 0 || near(o.x, o.z))) this.invDiff(k, o.inv, h, fo, out.i);
+      if (o.inv && (fo || o.on || (this.tick + (o.id || 0)) % 15 === 0 || nr)) this.invDiff(k, o.inv, h, fo, out.i);
       if (fo) this.force.delete(k);
     }
     for (const k of this.sh.keys()) if (!seen.has(k) && !(typeof k === 'string' && k[0] === 'r')) { out.de.push(k); }

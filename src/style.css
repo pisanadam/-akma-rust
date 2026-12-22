@@ -128,7 +128,7 @@ body.ingame #hud{display:block}
 .logo h1{font-size:clamp(56px,11vw,120px);font-weight:900;letter-spacing:.12em;color:#d8623a;text-shadow:0 4px 0 #5a2010,0 10px 30px rgba(0,0,0,.6);line-height:1}
 .logo .tag{letter-spacing:.25em;font-size:12px;color:#b6a690;margin-top:8px}
 .mbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(400px,92vw)}.mbtns .w2{grid-column:1/-1}
-.mbtns button{white-space:nowrap;justify-content:flex-start}.mbtns small{margin-left:auto}
+.mmain .mbtns button{white-space:nowrap;justify-content:flex-start}.mbtns small{margin-left:auto}
 .mbtns button,.mpanel>button{background:rgba(58,48,40,.92);padding:13px 18px;border-radius:4px;text-align:left;font-weight:700;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-left:3px solid transparent}
 .mbtns button:active,.mpanel>button:active{border-left-color:#c4572b}
 .mbtns small{font-weight:400;color:#c9b8a0;font-size:12px}
@@ -169,7 +169,7 @@ body.ingame #hud{display:block}
 .edhud .mv{cursor:move;outline:2px dashed rgba(255,255,255,.35);touch-action:none}
 .edhud .mv.edsel{outline:3px solid #ffb35a}
 .edhud #stats{pointer-events:auto!important}
-.edhud #crosshair,.edhud #hint,.edhud #topinfo,.edhud #notes,.edhud #queue,.edhud #dmg{display:none}
+.edhud #crosshair,.edhud #ammo,.edhud #quest,.edhud #chatlog,.edhud #chatbox,.edhud #reqs,.edhud #hint,.edhud #topinfo,.edhud #notes,.edhud #queue,.edhud #dmg{display:none}
 .edbar{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:rgba(20,15,11,.92);padding:8px 12px;border-radius:6px;display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap;z-index:5}
 .edbar input{width:130px;accent-color:#c4572b}
 .edbar button{background:#4a3d30;padding:8px 10px;border-radius:4px;font-weight:700}

@@ -82,7 +82,7 @@ export const RecMenu = {
         <button id="bi-add" class="prime">➕ ${c ? 'Kopya Olarak Ekle' : 'Yükle'}</button>${c ? '<button id="bi-over" class="red">⚠️ Cihazdakinin Üzerine Yaz</button>' : ''}`;
       $('#bi-add').onclick = () => done(false);
       const o = $('#bi-over'); if (o) o.onclick = () => { if (o.dataset.sure) done(true); else { o.dataset.sure = '1'; o.textContent = 'Cihazdaki kayıt silinecek. Emin misin?'; } };
-      out.scrollIntoView({ block: 'end' });
+      requestAnimationFrame(() => out.lastElementChild.scrollIntoView({ block: 'center' }));
     };
     $('#bi-pick').onclick = () => { sfx('ui'); f.click(); };
     f.onchange = () => { const x = f.files && f.files[0]; f.value = ''; if (!x) return; if (x.size > 40e6) { out.innerHTML = '<div class="warnb">⚠️ Dosya çok büyük.</div>'; return; } const r = new FileReader(); r.onload = () => open(String(r.result)); r.onerror = () => { out.innerHTML = '<div class="warnb">⚠️ Dosya okunamadı.</div>'; }; r.readAsText(x); };
